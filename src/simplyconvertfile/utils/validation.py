@@ -75,6 +75,13 @@ class FileValidator:
 
         format_group = format_config.get_format_group(file_format)
         if not format_group:
+            if format_config.get_available_formats(file_format):
+                logger.debug(
+                    "Unknown source format {} is supported by special conversion rules",
+                    file_format,
+                )
+                return True, None
+
             logger.debug("Unsupported format: {}", file_format)
             return False, text.Validation.UNSUPPORTED_FORMAT_ERROR_MESSAGE.format(
                 extension=file_format
@@ -215,6 +222,9 @@ class FileValidator:
             if format_group:
                 valid_files.append(file_path)
                 detected_groups.add(format_group)
+            elif format_config.get_available_formats(file_format):
+                valid_files.append(file_path)
+                detected_groups.add("SPECIAL")
 
         logger.debug(
             "File list validation complete: {} valid files, {} groups, {} errors",
