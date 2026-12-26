@@ -179,14 +179,20 @@ jobs:
           path: artifacts/rpm/
 
       # The release and its tag are recreated on every run, so the assets and
-      # the tag always match this commit instead of piling up.
+      # the tag always match this commit instead of piling up. The tag is
+      # deleted on its own because it can outlive its release, and a release
+      # created on an existing tag keeps the tag where it was.
       - name: Publish rolling dev pre-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           if gh release view dev-latest >/dev/null 2>&1; then
-            gh release delete dev-latest --cleanup-tag --yes
+            gh release delete dev-latest --yes
+          fi
+
+          if gh api "repos/${GH_REPO}/git/ref/tags/dev-latest" >/dev/null 2>&1; then
+            gh api --method DELETE "repos/${GH_REPO}/git/refs/tags/dev-latest"
           fi
 
           printf 'Automated development build from the `development` branch.\nCommit: %s\n' \
