@@ -10,7 +10,7 @@ nav_order: 2
 SimplyConvertFile is built on top of many excellent open-source projects:
 
 - Originally built for the [Cinnamon Desktop](https://github.com/linuxmint/cinnamon) environment as a Nemo action
-- [Python](https://www.python.org/) 3.8+ for implementation
+- [Python](https://www.python.org/) 3.11+ for implementation
 - [GTK](https://www.gtk.org/) for the user interface
 - [FFmpeg](https://ffmpeg.org/) for multimedia processing
 - [ImageMagick](https://imagemagick.org/) for image manipulation

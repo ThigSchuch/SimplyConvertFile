@@ -18,7 +18,7 @@ nav_order: 2
 
 ## Core Requirements
 
-- **[Python 3](https://www.python.org/)** — Core runtime (3.8 or higher)
+- **[Python 3](https://www.python.org/)** — Core runtime (3.11 or higher)
 - **[GTK 3](https://www.gtk.org/)** — User interface library
 - **[GObject Introspection](https://gi.readthedocs.io/)** — Python bindings for GTK (`python3-gi` package)
 

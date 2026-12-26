@@ -112,7 +112,7 @@ Version: ${APP_VERSION}
 Section: utils
 Priority: optional
 Architecture: ${ARCH}
-Depends: python3 (>= 3.8), python3-gi, gir1.2-gtk-3.0, libnotify-bin, ffmpeg, imagemagick
+Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-3.0, libnotify-bin, ffmpeg, imagemagick
 Suggests: libreoffice-writer, libreoffice-calc, libreoffice-impress, pandoc, p7zip-full, calibre, poppler-utils, rar, lzop, xz-utils
 Installed-Size: ${INSTALLED_SIZE}
 Maintainer: ${MAINTAINER}

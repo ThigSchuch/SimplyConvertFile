@@ -113,7 +113,7 @@ fpm -s dir -t rpm \
     --url "$HOMEPAGE" \
     --maintainer "$MAINTAINER" \
     --license "GPL-3.0-or-later" \
-    --depends "python3 >= 3.8" \
+    --depends "python3 >= 3.11" \
     --depends "python3-gobject" \
     --depends "gtk3" \
     --depends "libnotify" \
