@@ -9,7 +9,19 @@ nav_order: 1
 
 ---
 
-## Version 2.0.1 (Latest)
+## Version 2.1.0 (Latest)
+
+- **Faster** — Each conversion no longer waits on a polling delay, and progress dialogs close as soon as the work ends (a batch of 40 small images went from 4.1 s to 0.5 s, a single small file from 106 ms to 12 ms). The batch dialog no longer freezes the window in 100 ms slices, and startup is about 10 ms faster
+- **Fixed** — 105 bugs found by the new automated test suite
+- **New** — Settings files are validated against a schema when they are loaded
+- **New** — Files whose format is only handled by special conversion rules are accepted as sources
+- **New** — Debug log lines carry a millisecond timestamp
+- **Changed** — Conversion commands run as argument lists instead of shell strings
+- **Changed** — Requires Python 3.11 or newer
+- **Translations** — All 17 translations are complete, including the file validation and corrupted user settings messages
+- **Build** — The AppImage builds again, and releases are only built after the tests pass
+
+## Version 2.0.1
 
 - **New** — Added `--help` and `--version` flags for terminal usage
 - **Fixed** — Filenames containing apostrophes (e.g., `It's fun time.7z`) no longer cause conversion failures

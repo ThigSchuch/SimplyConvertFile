@@ -311,7 +311,7 @@ class TestEnsureUserConfigExists:
             == (shipped_directory / "settings.json").read_bytes()
         )
 
-    @pytest.mark.parametrize("installed_version", ["2.0.2", "10.0", "99.0"])
+    @pytest.mark.parametrize("installed_version", ["10.0", "99.0"])
     def test_system_file_with_a_newer_version_is_kept(
         self,
         installed_version: str,
@@ -321,6 +321,23 @@ class TestEnsureUserConfigExists:
     ) -> None:
         """Settings newer than the shipped ones are not downgraded."""
         installed = {"version": installed_version, "marker": "installed"}
+        write_json_config("settings.json", installed)
+
+        manager_factory()
+
+        assert json.loads(system_file.read_text()) == installed
+
+    def test_system_file_one_release_ahead_of_the_shipped_one_is_kept(
+        self,
+        shipped_settings: Dict[str, Any],
+        write_json_config: Callable[[str, Any], Path],
+        system_file: Path,
+        manager_factory: Callable[[], SettingsManager],
+    ) -> None:
+        """The smallest step above the shipped version is still not downgraded."""
+        version_parts = shipped_settings["version"].split(".")
+        version_parts[-1] = str(int(version_parts[-1]) + 1)
+        installed = {"version": ".".join(version_parts), "marker": "installed"}
         write_json_config("settings.json", installed)
 
         manager_factory()
