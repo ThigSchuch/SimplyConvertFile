@@ -91,11 +91,10 @@ class ConverterFactory:
             output_dir,
         )
 
-        if not context.formats.get_conversion_rule(
-            source_format, target_format
-        ) and not context.formats.get_default_converter_type(
-            source_format, target_format
-        ):
+        offered_targets = context.formats.normalize_format_set(
+            set(context.formats.get_available_formats(source_format))
+        )
+        if context.formats.get_canonical_format(target_format) not in offered_targets:
             context.logger.debug(
                 "No conversion available for {} -> {}", source_format, target_format
             )

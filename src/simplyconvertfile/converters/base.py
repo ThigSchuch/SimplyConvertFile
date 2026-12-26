@@ -106,7 +106,7 @@ class Converter:
         self.conversion_manager = ConversionManager(
             context,
             batch_mode=self.batch_mode,
-            external_cancel_check=self.progress_tracker._external_cancel_check,
+            external_cancel_check=self.progress_tracker.create_cancel_check(),
         )
 
         self.target_file = self.file_manager.ensure_unique_filename(self.target_file)
@@ -209,6 +209,7 @@ class Converter:
         )
         try:
             self.progress_tracker.reset()
+            self.error_manager.clear_error()
 
             validation_error = self.conversion_manager.validate_tools(self.steps)
             if validation_error:
@@ -222,6 +223,8 @@ class Converter:
                 else:
                     missing_tool_name = "unknown_tool"
                     install_command = ""
+                    missing_names: List[str] = []
+                    missing_commands: List[str] = []
 
                     if "Missing Tool:" in validation_error:
                         tool_line = (
@@ -235,16 +238,17 @@ class Converter:
                                 "Install Command:\n"
                             )[1].split("\n\n")[0]
                     elif "Missing required tools:" in validation_error:
-                        lines = validation_error.split("\n")
-                        for line in lines:
+                        for line in validation_error.split("\n"):
                             if line.startswith("• "):
                                 parts = line.split(": ", 1)
                                 if len(parts) == 2:
-                                    missing_tool_name = (
+                                    missing_names.append(
                                         parts[0].replace("• ", "").strip()
                                     )
-                                    install_command = parts[1].strip()
-                                break
+                                    missing_commands.append(parts[1].strip())
+                        if missing_names:
+                            missing_tool_name = ", ".join(missing_names)
+                            install_command = "\n".join(missing_commands)
 
                     self.conversion_manager.show_missing_tool_dialog(
                         missing_tool_name,
@@ -357,7 +361,7 @@ class Converter:
         Returns:
             None
         """
-        self.file_manager.delete_target_file(self.target_file, self.output_dir)
+        self.file_manager.delete_target_file(self.target_file)
 
     def cancel(self) -> None:
         """Cancel the currently running conversion.

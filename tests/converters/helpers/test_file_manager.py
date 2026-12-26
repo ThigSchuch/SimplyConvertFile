@@ -453,7 +453,7 @@ class TestDeleteTargetFile:
         (unrelated,) = make_files(tmp_path / "in", "a.png")
         manager = FileManager(context, source, "PNG", tmp_path / "in" / "converted")
 
-        manager.delete_target_file(target, tmp_path / "in" / "converted")
+        manager.delete_target_file(target)
 
         assert not target.exists()
         assert source.exists()
@@ -469,14 +469,14 @@ class TestDeleteTargetFile:
         output_dir.mkdir()
         manager = FileManager(context, source, "PNG", output_dir)
 
-        manager.delete_target_file(output_dir / "a.png", output_dir)
+        manager.delete_target_file(output_dir / "a.png")
 
         assert unrelated.exists()
 
     def test_nothing_else_is_touched_without_an_output_directory(
         self, tmp_path: Path, make_files: Callable[..., List[Path]], context: AppContext
     ) -> None:
-        """Without an output directory only the target path is considered."""
+        """Only the target path is considered, never a file next to the source."""
         (source,) = make_files(tmp_path / "in", "a.jpg")
         (unrelated,) = make_files(tmp_path / "in", "a.png")
         manager = FileManager(context, source, "PNG")
@@ -486,14 +486,14 @@ class TestDeleteTargetFile:
         assert source.exists()
         assert unrelated.exists()
 
-    def test_unexpected_errors_in_the_fallback_are_suppressed(
+    def test_unusual_target_objects_do_not_raise(
         self, tmp_path: Path, context: AppContext
     ) -> None:
         """Cleanup never raises, whatever the target object looks like."""
         manager = FileManager(context, tmp_path / "a.jpg", "PNG", tmp_path)
         target = SimpleNamespace(exists=lambda: False)
 
-        manager.delete_target_file(target, tmp_path)
+        manager.delete_target_file(target)
 
 
 class TestTempManagerHandling:

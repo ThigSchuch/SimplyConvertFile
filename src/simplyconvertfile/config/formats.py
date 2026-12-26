@@ -373,12 +373,22 @@ class FormatConfiguration:
             - Excludes output-restricted formats unless user has special rules
             - Returns canonical formats by default (configurable)
             - Excludes the source format itself from results
+            - An alias such as JPG gets the same targets as its canonical format,
+              and rules, restrictions and exclusions apply to a format's aliases
+              as well
+            - An empty source has no targets
         """
         self.logger.debug("Getting available formats for source: {}", source_format)
         source_format = source_format.upper()
+        if not source_format:
+            return ()
+
+        canonical_source = self.get_canonical_format(source_format)
         available_formats = set()
 
-        source_group_name = self.get_format_group(source_format)
+        source_group_name = self.get_format_group(
+            source_format
+        ) or self.get_format_group(canonical_source)
         if source_group_name:
             source_group = self._format_groups[source_group_name]
             if source_group.internal_conversions:
@@ -386,35 +396,43 @@ class FormatConfiguration:
                 available_formats.discard(source_format)
 
         for rule in self._conversion_rules:
-            if rule.from_format.upper() == source_format:
+            if self.get_canonical_format(rule.from_format) == canonical_source:
                 available_formats.add(rule.to_format.upper())
 
-        output_restricted_formats = (
-            self.settings_manager.get_output_restricted_formats()
-        )
-
-        user_special_rules = self.settings_manager.get_special_rules()
         user_allowed_targets = {
-            rule["to"].upper()
-            for rule in user_special_rules
-            if rule.get("from", "").upper() == source_format
+            self.get_canonical_format(rule["to"])
+            for rule in self.settings_manager.get_special_rules()
+            if rule.get("to")
+            and self.get_canonical_format(rule.get("from", "")) == canonical_source
         }
 
-        formats_to_exclude = output_restricted_formats - user_allowed_targets
-        available_formats -= formats_to_exclude
+        blocked_targets = {
+            self.get_canonical_format(format_name)
+            for format_name in self.settings_manager.get_output_restricted_formats()
+        } - user_allowed_targets
 
         conversion_exclusions = self.settings_manager.get("conversion_exclusions", [])
         for exclusion in conversion_exclusions:
-            if exclusion.get("from", "").upper() == source_format:
-                excluded_target = exclusion.get("to", "").upper()
-                if excluded_target not in user_allowed_targets:
-                    available_formats.discard(excluded_target)
-                    self.logger.debug(
-                        "Excluded conversion: {} -> {} (reason: {})",
-                        source_format,
-                        excluded_target,
-                        exclusion.get("reason", "Not specified"),
-                    )
+            excluded_target = self.get_canonical_format(exclusion.get("to", ""))
+            if (
+                excluded_target
+                and self.get_canonical_format(exclusion.get("from", ""))
+                == canonical_source
+                and excluded_target not in user_allowed_targets
+            ):
+                blocked_targets.add(excluded_target)
+                self.logger.debug(
+                    "Excluded conversion: {} -> {} (reason: {})",
+                    source_format,
+                    excluded_target,
+                    exclusion.get("reason", "Not specified"),
+                )
+
+        available_formats = {
+            format_name
+            for format_name in available_formats
+            if self.get_canonical_format(format_name) not in blocked_targets
+        }
 
         use_canonical: bool = self.settings_manager.get("use_canonical_formats", True)
         if not use_canonical:
@@ -587,10 +605,10 @@ class FormatConfiguration:
             return ""
 
         default_formats = self._format_groups[group_name].default_formats
-        source_upper = source_format.upper()
+        canonical_source = self.get_canonical_format(source_format)
 
         for fmt in default_formats:
-            if fmt != source_upper:
+            if self.get_canonical_format(fmt) != canonical_source:
                 self.logger.debug("Default format found: {}", fmt)
                 return fmt
 

@@ -76,9 +76,12 @@ class BatchFileProcessor:
         """Clean up the thread pool executor.
 
         Ensures the ThreadPoolExecutor is properly shut down when the
-        processor instance is garbage collected.
+        processor instance is garbage collected. Does nothing when the
+        constructor failed before the executor was created.
         """
-        self.executor.shutdown(wait=False)
+        executor = getattr(self, "executor", None)
+        if executor is not None:
+            executor.shutdown(wait=False)
 
     def start_conversion(
         self,

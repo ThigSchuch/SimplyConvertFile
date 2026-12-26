@@ -287,13 +287,18 @@ def main() -> None:
             logger.info("Starting batch conversion with {} files", len(file_paths))
             action = BatchAction(context, file_paths)
 
-        action.run()
-        logger.info("Conversion action completed successfully")
+        succeeded = action.run()
 
     except Exception as e:
         logger.error("Conversion failed with error: {}", str(e))
         logger.error("Traceback:\n{}", traceback.format_exc())
         raise
+
+    if not succeeded:
+        logger.error("Conversion action did not complete successfully")
+        sys.exit(1)
+
+    logger.info("Conversion action completed successfully")
 
 
 if __name__ == "__main__":

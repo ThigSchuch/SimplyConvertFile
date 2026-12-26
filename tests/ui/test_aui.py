@@ -231,14 +231,14 @@ class TestInfoDialog:
 
         dialog.add_buttons.assert_called_once_with("OK", fake_gtk.ResponseType.OK)
 
-    def test_message_label_is_centered_selectable_markup(
+    def test_message_label_is_centered_selectable_plain_text(
         self, fake_gtk: ModuleType, context: AppContext
     ) -> None:
-        """The message is shown as selectable, centred, padded markup."""
+        """The message is shown as selectable, centred, padded plain text."""
         dialog = self.build(context, message="<b>Done</b>")
 
         label = dialog.label
-        label.set_markup.assert_called_once_with("<b>Done</b>")
+        label.set_markup.assert_called_once_with("&lt;b&gt;Done&lt;/b&gt;")
         label.set_selectable.assert_called_once_with(True)
         label.set_halign.assert_called_once_with(fake_gtk.Align.CENTER)
         label.set_valign.assert_called_once_with(fake_gtk.Align.CENTER)
@@ -635,9 +635,8 @@ class TestProgressbarDialogLayout:
         """Without message text only the progress bar is packed."""
         window = ProgressbarDialogWindow(context, timeout_callback, message=message)
 
-        attributes = vars(window.dialog)
-        assert "message_label" not in attributes
-        assert "message_box" not in attributes
+        assert window.dialog.message_label is None
+        assert "message_box" not in vars(window.dialog)
         assert window.dialog.box.pack_start.call_args_list == [
             call(window.dialog.progressbar, True, True, 0)
         ]

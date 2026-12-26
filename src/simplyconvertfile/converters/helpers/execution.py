@@ -7,7 +7,9 @@ progress tracking, cancellation, and different execution modes.
 """
 
 import contextlib
+import os
 import shlex
+import signal
 import subprocess
 import threading
 import time
@@ -20,6 +22,9 @@ from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
 from .commands import Step
 from .constants import SHELL_BUILTINS
 from .sanitizer import CommandSanitizer
+
+# How long to wait for a killed command to be reaped (seconds)
+PROCESS_REAP_TIMEOUT_SECONDS = 2
 
 
 class CommandExecutionResult:
@@ -434,7 +439,9 @@ class CommandExecutor:
                 stderr=subprocess.PIPE,
                 stdin=subprocess.DEVNULL,
                 text=True,
+                errors="replace",
                 cwd=str(cwd) if cwd else None,
+                start_new_session=True,
             )
 
             # Drain stdout/stderr in background threads to prevent
@@ -467,8 +474,7 @@ class CommandExecutor:
                 for _ in range(5):
                     if cancel_check and cancel_check():
                         self.logger.info("Command cancelled during execution")
-                        with contextlib.suppress(Exception):
-                            process.kill()
+                        self._kill_process_tree(process)
                         # Wait for drain threads to finish after kill
                         stdout_thread.join(timeout=2)
                         stderr_thread.join(timeout=2)
@@ -506,6 +512,25 @@ class CommandExecutor:
                 command=cmd_str,
                 failed_message=self.text.Operations.FAILED_MESSAGE,
             )
+
+    @staticmethod
+    def _kill_process_tree(process: subprocess.Popen) -> None:
+        """Kill a command and every process it started.
+
+        The command runs in its own session, so its process group holds the
+        command and the children of wrapper scripts and shells.
+
+        Args:
+            process: The command to stop.
+        """
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except OSError:
+            with contextlib.suppress(Exception):
+                process.kill()
+
+        with contextlib.suppress(Exception):
+            process.wait(timeout=PROCESS_REAP_TIMEOUT_SECONDS)
 
     def _is_cancelled(self) -> bool:
         """Check if the current operation has been cancelled.

@@ -170,12 +170,12 @@ class _InfoDialog(Gtk.Dialog):
         Args:
             context: Application services.
             *args: Variable arguments passed to Gtk.Dialog.
-            message: Main message text to display (supports markup).
+            message: Main message text to display (plain text).
             title: Dialog window title.
             width: Dialog width in pixels.
             height: Dialog height in pixels.
             expander_label: Label for expandable section (empty for no expander).
-            expanded_text: Text to show when expander is expanded.
+            expanded_text: Text to show when expander is expanded (plain text).
             **kwargs: Keyword arguments passed to Gtk.Dialog.
 
         Returns:
@@ -197,7 +197,7 @@ class _InfoDialog(Gtk.Dialog):
         self.label.set_yalign(0.5)
         self.label.set_justify(Gtk.Justification.CENTER)
         self.label.set_selectable(True)
-        self.label.set_markup(message)
+        self.label.set_markup(GLib.markup_escape_text(message))
 
         self._box.pack_start(self.label, True, True, 0)
 
@@ -207,7 +207,7 @@ class _InfoDialog(Gtk.Dialog):
         if expander_label:
             self.expander = Gtk.Expander(label=expander_label)
             self.expanded_text_label = Gtk.Label()
-            self.expanded_text_label.set_markup(expanded_text)
+            self.expanded_text_label.set_markup(GLib.markup_escape_text(expanded_text))
             self.expanded_text_label.set_halign(Gtk.Align.START)
             self.expanded_text_label.set_margin_top(8)
             self.expanded_text_label.set_margin_start(8)
@@ -242,7 +242,7 @@ class InfoDialogWindow(DialogWindow):
 
         Args:
             context: Application services.
-            message: Main message text to display (supports markup).
+            message: Main message text to display (plain text).
             title: Dialog window title.
             window_icon_path: Path to window icon file.
             width: Dialog width in pixels.
@@ -490,9 +490,9 @@ class _ProgressbarDialog(Gtk.Dialog):
         Args:
             context: Application services.
             title: Dialog window title.
-            message: Message text above the progress bar (supports markup).
+            message: Message text above the progress bar (plain text).
             expander_label: Label for expandable details section.
-            expanded_text: Text to show when expander is expanded.
+            expanded_text: Text to show when expander is expanded (plain text).
             width: Dialog width in pixels.
             height: Dialog height in pixels.
             **kwargs: Keyword arguments passed to Gtk.Dialog.
@@ -511,9 +511,10 @@ class _ProgressbarDialog(Gtk.Dialog):
         self.progressbar.set_margin_start(8)
         self.progressbar.set_margin_end(8)
 
+        self.message_label = None
         if message:
             self.message_label = Gtk.Label()
-            self.message_label.set_markup(message)
+            self.message_label.set_markup(GLib.markup_escape_text(message))
             self.message_label.set_halign(Gtk.Align.CENTER)
             self.message_label.set_valign(Gtk.Align.CENTER)
             self.message_label.set_justify(Gtk.Justification.CENTER)
@@ -536,7 +537,7 @@ class _ProgressbarDialog(Gtk.Dialog):
             self.expander.set_margin_start(8)
             self.expander.set_margin_end(8)
             self.expanded_text_label = Gtk.Label()
-            self.expanded_text_label.set_markup(expanded_text)
+            self.expanded_text_label.set_markup(GLib.markup_escape_text(expanded_text))
             self.expanded_text_label.set_halign(Gtk.Align.START)
             self.expanded_text_label.set_margin_top(8)
             self.expanded_text_label.set_margin_start(8)
@@ -615,14 +616,14 @@ class ProgressbarDialogWindow(DialogWindow):
         """Update the message text above the progress bar.
 
         Args:
-            message: New message text (supports markup).
+            message: New message text (plain text).
         """
         self.logger.debug(
             "Progress dialog message updated: {}",
             message[:50] + "..." if len(message) > 50 else message,
         )
         if self.dialog.message_label is not None:
-            self.dialog.message_label.set_markup(message)
+            self.dialog.message_label.set_markup(GLib.markup_escape_text(message))
 
     def run(self) -> Union[int, str, None]:
         """Run the dialog with periodic callback updates."""
@@ -667,11 +668,11 @@ class ProgressbarDialogWindow(DialogWindow):
         """Update the text in the expandable details section.
 
         Args:
-            text: New text for the expanded section (supports markup).
+            text: New text for the expanded section (plain text).
         """
         self.logger.debug("Progress dialog expanded text updated: {} chars", len(text))
         if self.dialog.expanded_text_label is not None:
-            self.dialog.expanded_text_label.set_markup(text)
+            self.dialog.expanded_text_label.set_markup(GLib.markup_escape_text(text))
 
 
 class RadioChoiceButton:

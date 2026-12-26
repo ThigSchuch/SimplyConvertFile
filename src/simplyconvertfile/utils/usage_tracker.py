@@ -81,14 +81,41 @@ class UsageTracker:
 
         try:
             with open(self._usage_file, "r", encoding="utf-8") as file:
-                self._usage_data = json.load(file)
+                self._usage_data = self._keep_valid_entries(json.load(file))
             self.logger.debug(
                 "Usage statistics loaded successfully: {} source formats tracked",
                 len(self._usage_data),
             )
-        except (json.JSONDecodeError, IOError) as e:
+        except (ValueError, OSError) as e:
             self.logger.error("Failed to load usage statistics: {}", str(e))
             self._usage_data = {}
+
+    @staticmethod
+    def _keep_valid_entries(loaded_data: object) -> Dict[str, Dict[str, int]]:
+        """Keep the part of a loaded history that has the expected shape.
+
+        Args:
+            loaded_data: Whatever the tracking file contained.
+
+        Returns:
+            Dict[str, Dict[str, int]]: The source formats whose targets map to
+                whole-number counts. Anything else is left out.
+        """
+        if not isinstance(loaded_data, dict):
+            return {}
+
+        valid_data: Dict[str, Dict[str, int]] = {}
+        for source_format, targets in loaded_data.items():
+            if not isinstance(targets, dict):
+                continue
+
+            valid_data[source_format] = {
+                target_format: count
+                for target_format, count in targets.items()
+                if isinstance(count, int) and not isinstance(count, bool)
+            }
+
+        return valid_data
 
     def _save_usage_data(self) -> None:
         """Save usage statistics to the tracking file.

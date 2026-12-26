@@ -126,6 +126,7 @@ class TestGetCommonFormats:
                     "HEIC",
                     "HEIF",
                     "ICO",
+                    "PDF",
                     "PNG",
                     "SVG",
                     "TIFF",

@@ -33,7 +33,6 @@
         "DOC": "DOCX",
         "HTM": "HTML",
         "JPG": "JPEG",
-        "MK3D": "MKV",
         "MPG": "MPEG",
         "M4V": "MP4",
         "PPT": "PPTX",
@@ -264,7 +263,6 @@
     "video_rules": {
         "by_target": {
             "AVI": "ffmpeg -i '{input}' -codec:v mpeg4 -q:v 3 -codec:a libmp3lame -b:a 192k '{output}'",
-            "FLV": "ffmpeg -i '{input}' -codec:v libx264 -crf 23 -codec:a aac -b:a 128k '{output}'",
             "MKV": "ffmpeg -i '{input}' -codec:v libx265 -crf 23 -preset medium -codec:a aac -b:a 192k '{output}'",
             "MOV": "ffmpeg -i '{input}' -codec:v libx264 -crf 20 -preset medium -codec:a aac -b:a 192k -movflags +faststart '{output}'",
             "MPEG": "ffmpeg -i '{input}' -codec:v mpeg2video -q:v 2 -codec:a mp2 -b:a 192k '{output}'",

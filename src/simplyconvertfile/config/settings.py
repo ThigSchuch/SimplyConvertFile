@@ -15,6 +15,7 @@ Settings are merged with user customizations taking precedence.
 """
 
 import json
+import re
 import shutil
 import subprocess
 import threading
@@ -39,6 +40,41 @@ REMOTE_SETTINGS_URL = (
 DEFAULT_CHECK_INTERVAL_DAYS = 7
 # Timeout for remote settings fetch (seconds)
 REMOTE_FETCH_TIMEOUT = 3
+SECONDS_PER_DAY = 24 * 60 * 60
+VERSION_NUMBER_PATTERN = re.compile(r"\d+")
+# Used when the settings have no ``default_formats`` entry for a group.
+FALLBACK_DEFAULT_FORMATS: Dict[str, Tuple[str, ...]] = {
+    "IMAGE": ("PNG", "JPEG"),
+    "VIDEO": ("MP4", "MKV"),
+    "AUDIO": ("MP3", "AAC"),
+    "DOCUMENT": ("PDF", "DOCX"),
+    "ARCHIVE": ("ZIP", "ISO"),
+    "OFFICE": ("PDF", "DOCX"),
+    "SPREADSHEET": ("XLSX", "CSV"),
+    "PRESENTATION": ("PPTX", "PDF"),
+    "MARKUP": ("HTML", "MD"),
+    "DATA": ("JSON", "TXT"),
+}
+
+
+def _parse_version(version: object) -> Optional[Tuple[int, ...]]:
+    """Read the numbers of a version string such as ``"2.0.1"``.
+
+    Args:
+        version: Value of a ``version`` setting.
+
+    Returns:
+        Optional[Tuple[int, ...]]: The numeric parts in order, or ``None`` when
+            the value has no numbers.
+    """
+    if not isinstance(version, str):
+        return None
+
+    numbers = VERSION_NUMBER_PATTERN.findall(version)
+    if not numbers:
+        return None
+
+    return tuple(int(number) for number in numbers)
 
 
 class SettingsManager:
@@ -130,12 +166,13 @@ class SettingsManager:
             interval_days = self.get(
                 "settings_check_interval_days", DEFAULT_CHECK_INTERVAL_DAYS
             )
-            interval_seconds = interval_days * 24 * 60 * 60
+            interval_seconds = interval_days * SECONDS_PER_DAY
 
             timestamp_file = self._user_config_dir / ".last_settings_check"
-            if timestamp_file.exists():
-                last_check = float(timestamp_file.read_text().strip())
-                if time.time() - last_check < interval_seconds:
+            last_check = self._read_last_check_time(timestamp_file)
+            if last_check is not None:
+                elapsed_seconds = time.time() - last_check
+                if 0 <= elapsed_seconds < interval_seconds:
                     self.logger.debug(
                         "Skipping remote settings check (checked recently)"
                     )
@@ -178,6 +215,21 @@ class SettingsManager:
 
         except Exception as e:
             self.logger.debug("Remote settings check failed (non-fatal): {}", str(e))
+
+    def _read_last_check_time(self, timestamp_file: Path) -> Optional[float]:
+        """Read when the remote settings were last checked.
+
+        Args:
+            timestamp_file: File holding the time of the last check.
+
+        Returns:
+            Optional[float]: The time of the last check, or ``None`` when there
+                is no readable timestamp, so the check runs again.
+        """
+        try:
+            return float(timestamp_file.read_text(encoding="utf-8").strip())
+        except (OSError, ValueError):
+            return None
 
     def _ensure_user_config_exists(self) -> None:
         """Ensure user configuration directory and files exist.
@@ -305,7 +357,8 @@ class SettingsManager:
             Dict[str, Any]: New dictionary with merged values.
 
         Note:
-            For lists, override items are prepended to base items.
+            For lists, the override items come first, in the order the
+            override gives them, followed by the base items it does not repeat.
             For nested dictionaries, the merge is performed recursively.
         """
         result = base.copy()
@@ -316,9 +369,9 @@ class SettingsManager:
                     result[key] = self._deep_merge_dicts(result[key], value)
 
                 elif isinstance(result[key], list) and isinstance(value, list):
-                    result[key] = [
-                        item for item in value if item not in result[key]
-                    ] + result[key]
+                    result[key] = value + [
+                        item for item in result[key] if item not in value
+                    ]
 
                 else:
                     result[key] = value
@@ -393,7 +446,15 @@ class SettingsManager:
             self._merged_settings = system_settings
             self.logger.debug("Using system settings only")
 
+        self._clear_derived_caches()
+
         return self._merged_settings
+
+    def _clear_derived_caches(self) -> None:
+        """Forget the results computed from settings that were just replaced."""
+        SettingsManager.find_special_rule.cache_clear()
+        SettingsManager.get_output_restricted_formats.cache_clear()
+        SettingsManager.get_default_formats.cache_clear()
 
     def _needs_version_update(
         self, user_settings: Dict[str, Any], default_settings: Dict[str, Any]
@@ -401,7 +462,9 @@ class SettingsManager:
         """Check if system settings need to be updated based on version.
 
         Compares version numbers between installed system settings and
-        default settings to determine if an update is needed.
+        default settings to determine if an update is needed. Versions are
+        compared number by number, so "1.10" is newer than "1.9". Versions
+        without numbers are only compared for equality.
 
         Args:
             user_settings: Current system settings from user directory.
@@ -413,7 +476,16 @@ class SettingsManager:
         user_version = user_settings.get("version", "0.0.0")
         default_version = default_settings.get("version", "1.0.0")
 
-        return user_version != default_version
+        installed = _parse_version(user_version)
+        available = _parse_version(default_version)
+        if installed is None or available is None:
+            return user_version != default_version
+
+        width = max(len(installed), len(available))
+        installed += (0,) * (width - len(installed))
+        available += (0,) * (width - len(available))
+
+        return installed < available
 
     def get_special_rules(self) -> List[Dict[str, Any]]:
         """Get list of special conversion rules.
@@ -426,7 +498,8 @@ class SettingsManager:
             List[Dict[str, Any]]: List of special rule dictionaries, each containing
                                 'from_format', 'to_format', and command information.
         """
-        return self.get("special_rules", [])
+        special_rules = self.get("special_rules", [])
+        return special_rules if isinstance(special_rules, list) else []
 
     @lru_cache(maxsize=256)
     def find_special_rule(
@@ -451,6 +524,8 @@ class SettingsManager:
         """
         from_format = from_format.upper()
         to_format = to_format.upper()
+        if not from_format or not to_format:
+            return None
 
         return next(
             (
@@ -463,6 +538,24 @@ class SettingsManager:
             ),
             None,
         )
+
+    def _find_special_rule_through_aliases(
+        self, from_format: str, to_format: str
+    ) -> Optional[Dict[str, Any]]:
+        """Find a special rule written for the canonical names of two formats.
+
+        Args:
+            from_format: Source format, possibly an alias such as JPG.
+            to_format: Target format, possibly an alias.
+
+        Returns:
+            Optional[Dict[str, Any]]: The rule, or ``None`` if there is none.
+        """
+        aliases = self.get("format_aliases", {})
+        canonical_from = aliases.get(from_format.upper(), from_format)
+        canonical_to = aliases.get(to_format.upper(), to_format)
+
+        return self.find_special_rule(canonical_from, canonical_to)
 
     def get(self, key: str, default: Any = None) -> Any:
         """Get a setting value with a default fallback.
@@ -521,18 +614,14 @@ class SettingsManager:
             >>> "PNG" in formats
             True
         """
-        fallback_defaults = {
-            "IMAGE": ("PNG", "JPEG"),
-            "VIDEO": ("MP4", "MKV"),
-            "AUDIO": ("MP3", "AAC"),
-            "DOCUMENT": ("PDF", "DOCX"),
-            "ARCHIVE": ("ZIP", "ISO"),
+        group_key = group_name.upper()
+        default_formats_config: dict = self.get("default_formats", {})
+        configured_formats = {
+            name.upper(): formats for name, formats in default_formats_config.items()
         }
 
-        default_formats_config: dict = self.get("default_formats", {})
-
-        formats = default_formats_config.get(
-            group_name, fallback_defaults.get(group_name, [])
+        formats = configured_formats.get(
+            group_key, FALLBACK_DEFAULT_FORMATS.get(group_key, ())
         )
 
         return [fmt.upper() for fmt in formats]
@@ -572,7 +661,9 @@ class SettingsManager:
         settings = self.load_settings()
 
         if converter_type == "special":
-            rule = self.find_special_rule(source_format, target_format)
+            rule = self.find_special_rule(
+                source_format, target_format
+            ) or self._find_special_rule_through_aliases(source_format, target_format)
             if not rule:
                 self.logger.warning(
                     "No special rule found for {} -> {}", source_format, target_format

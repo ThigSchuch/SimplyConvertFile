@@ -45,6 +45,11 @@ class ErrorHandler:
         self.last_command: Optional[str] = None
         self._dialog_shown: bool = False
 
+    def clear_error(self) -> None:
+        """Forget the last error and command, as before a new conversion."""
+        self.last_error = None
+        self.last_command = None
+
     def set_error(self, error: str, command: Optional[str] = None) -> None:
         """Set the current error state with message and optional command.
 

@@ -55,10 +55,10 @@ class _SelectDropdownDialog(Gtk.Dialog):
         Returns:
             None
         """
-        context.logger.debug(
-            "Initializing dropdown selection dialog with {} choices", len(list(choices))
-        )
         choices = list(choices)
+        context.logger.debug(
+            "Initializing dropdown selection dialog with {} choices", len(choices)
+        )
         super().__init__(**kwargs)
         self.logger = context.logger
         self.text = context.text
@@ -221,7 +221,7 @@ class _ErrorDialog(Gtk.Dialog):
 
         Args:
             context: Application services.
-            message: Main error message to display (supports markup).
+            message: Main error message to display (plain text).
             error_details: Detailed error information for expandable section.
             copy_content: Content to copy to clipboard (defaults to error_details).
             copy_button_label: Custom label for copy button.
@@ -290,7 +290,9 @@ class _ErrorDialog(Gtk.Dialog):
         self.box = Gtk.VBox(spacing=8)
 
         self.label = Gtk.Label()
-        self.label.set_markup(f"<span weight='bold'>{message}</span>")
+        self.label.set_markup(
+            f"<span weight='bold'>{GLib.markup_escape_text(message)}</span>"
+        )
         self.label.set_margin_top(8)
         self.label.set_margin_start(8)
         self.label.set_margin_end(8)
@@ -346,7 +348,9 @@ class _ErrorDialog(Gtk.Dialog):
         details_container.pack_start(scrolled_window, True, True, 0)
 
         self.copy_confirmation = Gtk.Label()
-        self.copy_confirmation.set_markup(f"<i>{self._copy_confirmation_message}</i>")
+        self.copy_confirmation.set_markup(
+            f"<i>{GLib.markup_escape_text(self._copy_confirmation_message)}</i>"
+        )
         self.copy_confirmation.set_halign(Gtk.Align.START)
         self.copy_confirmation.set_margin_start(8)
         self.copy_confirmation.set_no_show_all(True)
@@ -422,7 +426,8 @@ class _ErrorDialog(Gtk.Dialog):
             try:
                 import webbrowser
 
-                webbrowser.open(github_url)
+                if not webbrowser.open(github_url):
+                    raise RuntimeError("no web browser was started")
                 self.logger.debug("GitHub issues page opened via webbrowser")
             except Exception:
                 self.logger.warning("Browser opening failed, copying URL to clipboard")
@@ -499,7 +504,7 @@ class ErrorDialogWindow(DialogWindow):
 
         Args:
             context: Application services.
-            message: Main error message to display (supports markup).
+            message: Main error message to display (plain text).
             error_details: Detailed error information for expandable section.
             copy_content: Content to copy to clipboard (defaults to error_details).
             copy_button_label: Custom label for copy button.

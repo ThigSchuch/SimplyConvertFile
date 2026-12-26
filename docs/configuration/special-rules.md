@@ -65,7 +65,6 @@ Map file extension aliases to their canonical format names:
     "DOC": "DOCX",
     "HTM": "HTML",
     "JPG": "JPEG",
-    "MK3D": "MKV",
     "MPG": "MPEG",
     "M4V": "MP4",
     "PPT": "PPTX",

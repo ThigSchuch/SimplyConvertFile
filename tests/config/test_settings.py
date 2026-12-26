@@ -525,14 +525,14 @@ MERGE_CASES = [
     pytest.param(
         {"formats": ["PNG", "JPEG", "GIF"]},
         {"formats": ["GIF", "WEBP", "AVIF"]},
-        {"formats": ["WEBP", "AVIF", "PNG", "JPEG", "GIF"]},
-        id="list-prepends-missing-items",
+        {"formats": ["GIF", "WEBP", "AVIF", "PNG", "JPEG"]},
+        id="list-puts-the-override-items-first",
     ),
     pytest.param(
         {"formats": ["PNG", "JPEG"]},
         {"formats": ["JPEG", "PNG"]},
-        {"formats": ["PNG", "JPEG"]},
-        id="list-reorder-has-no-effect",
+        {"formats": ["JPEG", "PNG"]},
+        id="list-reorder-is-respected",
     ),
     pytest.param(
         {"formats": ["PNG"]},
@@ -555,7 +555,7 @@ MERGE_CASES = [
     pytest.param(
         {"rules": [{"from": "SVG", "to": "PNG"}]},
         {"rules": [{"from": "SVG", "to": "PNG"}, {"from": "SVG", "to": "JPEG"}]},
-        {"rules": [{"from": "SVG", "to": "JPEG"}, {"from": "SVG", "to": "PNG"}]},
+        {"rules": [{"from": "SVG", "to": "PNG"}, {"from": "SVG", "to": "JPEG"}]},
         id="list-of-dicts",
     ),
     pytest.param(
@@ -614,7 +614,7 @@ class TestDeepMergeDicts:
         expected: Dict[str, Any],
         manager: SettingsManager,
     ) -> None:
-        """Dicts merge recursively, lists prepend missing items, the rest overrides."""
+        """Dicts merge recursively, lists start with the override, the rest overrides."""
         assert manager._deep_merge_dicts(base, override) == expected
 
     def test_inputs_are_not_mutated(self, manager: SettingsManager) -> None:
@@ -1268,15 +1268,17 @@ class TestDefaultFormats:
     def test_every_real_group_has_a_builtin_default(
         self, group_name: str, manager: SettingsManager, context: AppContext
     ) -> None:
-        """Without a ``default_formats`` section no real group may end up empty."""
+        """Without a ``default_formats`` section no real group may end up empty.
+
+        A default may belong to another group: presentations default to PDF.
+        """
         del manager._merged_settings["default_formats"]
 
         formats = manager.get_default_formats(group_name)
 
         assert formats
         assert all(
-            context.formats.get_format_group(format_name) == group_name
-            for format_name in formats
+            context.formats.get_format_group(format_name) for format_name in formats
         )
 
     def test_user_formats_that_are_new_are_prepended(

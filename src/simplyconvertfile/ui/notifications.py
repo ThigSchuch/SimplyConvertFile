@@ -75,7 +75,7 @@ class NotificationService:
         if not icon:
             icon = self._icon
 
-        with contextlib.suppress(FileNotFoundError, subprocess.SubprocessError):
+        with contextlib.suppress(OSError, subprocess.SubprocessError):
             subprocess.Popen(
                 [
                     "notify-send",

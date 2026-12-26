@@ -49,6 +49,10 @@ class ErrorManager:
         self.batch_mode = batch_mode
         self.error_handler = ErrorHandler(context.text, batch_mode)
 
+    def clear_error(self) -> None:
+        """Forget the last error and command, as before a new conversion."""
+        self.error_handler.clear_error()
+
     def set_error(self, error_message: str, command: Optional[str] = None) -> None:
         """Set an error message for batch mode error collection.
 

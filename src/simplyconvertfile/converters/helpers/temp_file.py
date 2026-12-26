@@ -10,7 +10,7 @@ import contextlib
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from simplyconvertfile.config.settings import SettingsManager
 
@@ -27,6 +27,7 @@ class TempFileManager:
         prefix: File prefix for temporary files.
         directory: Directory where temporary files should be created.
         path: The created temporary file/directory path (set during __enter__).
+        companions: Other managers that are cleaned up together with this one.
 
     Examples:
         >>> # Create a temporary file
@@ -56,15 +57,19 @@ class TempFileManager:
             settings_manager: Source of the default directory, suffix and prefix.
             is_dir: If True, create a temporary directory instead of a file.
             suffix: File extension for temporary files (uses default if empty).
-            prefix: Prefix for temporary file/directory names (uses default if empty).
+            prefix: Prefix for temporary file/directory names (uses the
+                ``directory_prefix`` setting for directories and the
+                ``file_prefix`` setting for files if empty).
             directory: Directory to create temporary files in (uses default if None).
         """
         temporary_settings = settings_manager.get("temporary", {})
         self.is_dir = is_dir
         self.suffix = suffix or temporary_settings.get("file_suffix", ".tmp")
-        self.prefix = prefix or temporary_settings.get("file_prefix", "convert_file_")
+        prefix_setting = "directory_prefix" if is_dir else "file_prefix"
+        self.prefix = prefix or temporary_settings.get(prefix_setting, "convert_file_")
         self.directory = directory or Path(temporary_settings.get("directory", "/tmp"))
         self.path: Optional[Path] = None
+        self.companions: List["TempFileManager"] = []
 
         if not self.directory.exists():
             self.directory.mkdir(parents=True, exist_ok=True)
@@ -94,8 +99,9 @@ class TempFileManager:
     def __exit__(self, *_) -> None:
         """Clean up temporary file or directory.
 
-        Removes the temporary file or directory created during __enter__.
-        Suppresses OSError exceptions to ensure cleanup doesn't raise errors.
+        Removes the temporary file or directory created during __enter__, and
+        those of its companions. Suppresses OSError exceptions to ensure cleanup
+        doesn't raise errors.
 
         Args:
             *_: Exception information (ignored, cleanup always attempted).
@@ -106,3 +112,6 @@ class TempFileManager:
                     shutil.rmtree(self.path)
                 else:
                     self.path.unlink()
+
+        for companion in self.companions:
+            companion.__exit__(None, None, None)

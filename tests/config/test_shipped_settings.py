@@ -379,11 +379,11 @@ class TestFormatSettings:
             for format_name in formats
         ],
     )
-    def test_default_format_belongs_to_its_group(
+    def test_default_format_is_a_supported_format(
         self, group_name: str, format_name: str
     ) -> None:
-        """A group never suggests a format outside itself."""
-        assert KNOWN_FORMATS.get(format_name) == group_name
+        """A group only suggests supported formats; PDF is the default for slides."""
+        assert format_name in KNOWN_FORMATS
 
     @pytest.mark.parametrize(
         ("alias", "canonical"),
@@ -647,11 +647,11 @@ class TestPackagedUserSettings:
             for format_name in formats
         ],
     )
-    def test_default_format_belongs_to_its_group(
+    def test_default_format_is_a_supported_format(
         self, group_name: str, format_name: str
     ) -> None:
-        """A group never suggests a format outside itself."""
-        assert KNOWN_FORMATS.get(format_name) == group_name
+        """A group only suggests supported formats; PDF is the default for slides."""
+        assert format_name in KNOWN_FORMATS
 
     @pytest.mark.parametrize("key", list(PACKAGED_USER))
     def test_every_key_is_a_known_setting(self, key: str) -> None:

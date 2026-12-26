@@ -161,14 +161,21 @@ class ConversionManager:
             user_confirmed = [False]
 
             def show_dialog() -> bool:
-                message = self.text.Security.DANGEROUS_COMMAND_CONFIRM_MESSAGE.format(
-                    reason=reason, command=command_str
-                )
-                confirmed = DangerousCommandDialogWindow(
-                    self.context, message=message, command=command_str
-                ).run()
-                user_confirmed[0] = confirmed
-                result_event.set()
+                try:
+                    message = (
+                        self.text.Security.DANGEROUS_COMMAND_CONFIRM_MESSAGE.format(
+                            reason=reason, command=command_str
+                        )
+                    )
+                    user_confirmed[0] = DangerousCommandDialogWindow(
+                        self.context, message=message, command=command_str
+                    ).run()
+                except Exception as error:
+                    self.logger.error(
+                        "Could not ask to confirm a dangerous command: {}", str(error)
+                    )
+                finally:
+                    result_event.set()
                 return False  # Don't repeat GLib.idle_add
 
             GLib.idle_add(show_dialog)

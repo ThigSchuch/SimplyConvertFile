@@ -88,6 +88,11 @@ class FileValidator:
             )
 
         file_format = self.get_file_format(file_path)
+        if not file_format:
+            self.logger.debug("File has an empty extension: {}", file_path)
+            return False, self.text.Validation.MISSING_EXTENSION_MESSAGE.format(
+                path=file_path
+            )
 
         format_group = self.formats.get_format_group(file_format)
         if not format_group:

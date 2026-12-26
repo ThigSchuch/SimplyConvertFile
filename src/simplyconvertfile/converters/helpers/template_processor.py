@@ -149,15 +149,16 @@ class TemplateProcessor:
         self.logger.debug("Processing template: {}", template)
         parsed_template = CommandTemplate.parse(template)
 
-        temp_manager: Optional[TempFileManager] = None
+        temp_dir_manager: Optional[TempFileManager] = None
+        temp_file_manager: Optional[TempFileManager] = None
         temp_dir_path: Optional[Path] = None
         temp_file_path: Optional[Path] = None
 
         try:
             if parsed_template.uses("temp_dir"):
                 self.logger.debug("Template requires temp directory")
-                temp_manager = TempFileManager(self.settings_manager, is_dir=True)
-                temp_dir_path = temp_manager.__enter__()
+                temp_dir_manager = TempFileManager(self.settings_manager, is_dir=True)
+                temp_dir_path = temp_dir_manager.__enter__()
                 self.logger.debug("Created temp dir: {}", temp_dir_path)
 
             if parsed_template.uses("temp_file"):
@@ -167,9 +168,15 @@ class TemplateProcessor:
                 )
                 if rule:
                     suffix = rule.get("temp_file_suffix", suffix)
-                temp_manager = TempFileManager(self.settings_manager, suffix=suffix)
-                temp_file_path = temp_manager.__enter__()
+                temp_file_manager = TempFileManager(
+                    self.settings_manager, suffix=suffix
+                )
+                temp_file_path = temp_file_manager.__enter__()
                 self.logger.debug("Created temp file: {}", temp_file_path)
+
+            temp_manager = temp_file_manager or temp_dir_manager
+            if temp_file_manager and temp_dir_manager:
+                temp_file_manager.companions.append(temp_dir_manager)
 
             steps = parsed_template.render(
                 self._placeholder_values(
@@ -188,9 +195,10 @@ class TemplateProcessor:
 
         except Exception as error:
             self.logger.error("Template processing failed: {}", str(error))
-            if temp_manager:
-                with contextlib.suppress(Exception):
-                    temp_manager.__exit__(None, None, None)
+            for created_manager in (temp_file_manager, temp_dir_manager):
+                if created_manager:
+                    with contextlib.suppress(Exception):
+                        created_manager.__exit__(None, None, None)
             raise error
 
     def _placeholder_values(

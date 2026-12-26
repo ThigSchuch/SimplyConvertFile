@@ -431,13 +431,14 @@ class BatchAction(BaseAction):
                 total=len(self.valid_files),
                 is_batch=True,
             )
-            self._cleanup_empty_output_directory()
         else:
             self.notification.notify_batch_finished(
                 extension=self.target_format or "",
                 completed=self.state_manager.state.successful_conversions,
                 total=len(self.valid_files),
             )
+
+        self._cleanup_empty_output_directory()
 
         if not self.state_manager.is_cancelled() and self.error_handler.has_errors():
             self._show_batch_errors()

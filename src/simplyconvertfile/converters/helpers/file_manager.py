@@ -133,48 +133,30 @@ class FileManager:
 
         return target_file
 
-    def delete_target_file(
-        self, target_file: Path, output_dir: Optional[Path] = None
-    ) -> None:
+    def delete_target_file(self, target_file: Path) -> None:
         """Delete the target file with retries for stubborn files.
 
         Attempts to delete the target file with multiple retries and permission
-        fixes for files that may be locked or have permission issues. Also
-        attempts fallback deletion from the source directory if specified.
+        fixes for files that may be locked or have permission issues. Nothing
+        else is deleted, whatever its name.
 
         Args:
             target_file: The file to delete.
-            output_dir: Optional output directory for fallback deletion attempts.
 
         Examples:
             >>> target = Path("/tmp/converted.mp3")
             >>> manager.delete_target_file(target)
             # File is deleted with retries if needed
         """
-        target_deleted = False
         for attempt in range(5):
             try:
                 if target_file.exists():
                     target_file.chmod(0o666)
                     target_file.unlink()
-                    target_deleted = True
                     break
             except OSError:
                 if attempt < 4:
                     time.sleep(0.2)
-
-        if not target_deleted and output_dir:
-            with contextlib.suppress(Exception):
-                source_file = self.source_file.parent / target_file.name
-                for attempt in range(5):
-                    try:
-                        if source_file.exists():
-                            source_file.chmod(0o666)
-                            source_file.unlink()
-                            break
-                    except OSError:
-                        if attempt < 4:
-                            time.sleep(0.2)
 
     def cleanup_temp_files(self) -> None:
         """Clean up any temporary files created during conversion.
