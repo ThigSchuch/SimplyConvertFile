@@ -30,8 +30,17 @@ Install only the tools you need for your desired conversion types.
 
 - **[ImageMagick](https://imagemagick.org/)** (`convert` command)
   - Handles most image format conversions
-  - Required for: JPEG, PNG, WEBP, AVIF, HEIC, BMP, TIFF, ICO, GIF
+  - Required for: JPEG, PNG, WEBP, AVIF, BMP, TIFF, ICO, GIF
   - Installation: `sudo apt install imagemagick`
+
+- **[librsvg](https://wiki.gnome.org/Projects/LibRsvg)** (`rsvg-convert` command, optional)
+  - Renders SVG to PNG and JPEG, with gradients, clipping and text that ImageMagick's built-in renderer drops
+  - Installation: `sudo apt install librsvg2-bin`
+
+- **[libheif](https://github.com/strukturag/libheif)** (`heif-enc` command, optional)
+  - Required for: HEIC and HEIF output
+  - Installation: `sudo apt install libheif-examples`
+  - It also needs an HEVC encoder: on recent Debian and Ubuntu install `libheif-plugin-x265`
 
 ### Audio & Video Conversions
 
@@ -45,13 +54,18 @@ Install only the tools you need for your desired conversion types.
 
 - **[LibreOffice](https://www.libreoffice.org/)** (headless mode)
   - Converts office documents: DOC, DOCX, ODT, XLS, XLSX, PPT, PPTX → PDF
+  - Also converts PDF to DOCX, ODT and RTF through the Writer import filter
+  - Needs the `libreoffice-writer`, `libreoffice-calc` and `libreoffice-impress` components, not only the core package
   - Installation: `sudo apt install libreoffice`
 
 - **[Pandoc](https://pandoc.org/)** (optional)
   - Extended document format support: Markdown, HTML, RTF, EPUB
   - Installation: `sudo apt install pandoc`
   - For PDF output from Markdown, XML and TXT: also install `texlive-latex-recommended` (provides `pdflatex`)
-  - For PDF output from HTML: also install `wkhtmltopdf`
+
+- **[WeasyPrint](https://weasyprint.org/)** (optional)
+  - Required for: HTML to PDF
+  - Installation: `sudo apt install weasyprint`
 
 - **[Calibre](https://calibre-ebook.com/)** (optional)
   - Advanced ebook format support: EPUB, MOBI conversions
@@ -60,7 +74,7 @@ Install only the tools you need for your desired conversion types.
 
 - **[Poppler Utils](https://poppler.freedesktop.org/)** (optional)
   - PDF processing tools: `pdftotext`, `pdftohtml`
-  - Required for: PDF to text and PDF to HTML conversions
+  - Required for: PDF to text and PDF to HTML conversions, and for presentations to TXT, MD, DOCX and ODT
   - Installation: `sudo apt install poppler-utils`
 
 ### Data Conversions
@@ -88,6 +102,10 @@ Install only the tools you need for your desired conversion types.
   - RPM package extraction: `rpm2cpio`, `cpio`
   - Installation: `sudo apt install rpm2cpio cpio`
 
+- **dpkg** (optional)
+  - DEB package extraction: `dpkg-deb`
+  - Installation: `sudo apt install dpkg` (already present on Debian-based systems)
+
 - **Advanced compression tools** (optional)
   - LZOP: `sudo apt install lzop`
   - XZ Utils: `sudo apt install xz-utils`
@@ -96,7 +114,6 @@ Install only the tools you need for your desired conversion types.
   - `zip`/`unzip` for ZIP files
   - `tar` for TAR archives
   - `gzip`, `bzip2`, `xz` for compression
-  - `ar` (`binutils`) for DEB packages
 
 ## Quick Install Commands
 
@@ -104,7 +121,7 @@ Install only the tools you need for your desired conversion types.
 
 ```bash
 # Install all dependencies
-sudo apt install imagemagick ffmpeg libreoffice pandoc texlive-latex-recommended wkhtmltopdf calibre poppler-utils python3-yaml python3-bs4 p7zip-full rar genisoimage rpm2cpio cpio lzop xz-utils zip binutils
+sudo apt install imagemagick ffmpeg libreoffice pandoc texlive-latex-recommended weasyprint librsvg2-bin libheif-examples calibre poppler-utils python3-yaml python3-bs4 p7zip-full rar genisoimage rpm2cpio cpio lzop xz-utils zip
 
 # Minimal install (images and basic conversions only)
 sudo apt install imagemagick ffmpeg
@@ -116,13 +133,13 @@ sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-notify-0.7
 ### Fedora / RHEL
 
 ```bash
-sudo dnf install ImageMagick ffmpeg libreoffice pandoc calibre poppler-tools p7zip rpm cpio lzop xz
+sudo dnf install ImageMagick ffmpeg libreoffice pandoc calibre poppler-tools weasyprint librsvg2-tools libheif-tools dpkg p7zip rpm cpio lzop xz
 ```
 
 ### Arch Linux
 
 ```bash
-sudo pacman -S imagemagick ffmpeg libreoffice-fresh pandoc calibre poppler p7zip rpm-tools cpio lzop xz
+sudo pacman -S imagemagick ffmpeg libreoffice-fresh pandoc calibre poppler python-weasyprint librsvg libheif dpkg p7zip rpm-tools cpio lzop xz
 ```
 
 ## Dependency Management

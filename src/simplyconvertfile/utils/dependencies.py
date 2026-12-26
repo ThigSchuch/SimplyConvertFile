@@ -6,8 +6,8 @@ for required dependencies.
 
 Supported tools:
 - Media: ffmpeg
-- Documents: libreoffice, pandoc, ebook-convert (calibre)
-- Images: imagemagick
+- Documents: libreoffice, pandoc, ebook-convert (calibre), weasyprint, sed
+- Images: imagemagick, rsvg-convert, heif-enc
 - Archives: 7z, zip, unzip, tar, rar, dpkg-deb, rpm2cpio, cpio, genisoimage, lzop, xz
 """
 
@@ -108,6 +108,30 @@ PACKAGE_NAMES = {
         "zypper": "poppler-tools",
         "emerge": "media-libs/poppler",
         "default": "poppler-utils",
+    },
+    "sed": {"default": "sed"},
+    "weasyprint": {
+        "pacman": "python-weasyprint",
+        "emerge": "dev-python/weasyprint",
+        "default": "weasyprint",
+    },
+    "rsvg-convert": {
+        "dnf": "librsvg2-tools",
+        "yum": "librsvg2-tools",
+        "pacman": "librsvg",
+        "zypper": "rsvg-convert",
+        "emerge": "gnome-base/librsvg",
+        "apk": "rsvg-convert",
+        "default": "librsvg2-bin",
+    },
+    "heif-enc": {
+        "dnf": "libheif-tools",
+        "yum": "libheif-tools",
+        "pacman": "libheif",
+        "zypper": "libheif-tools",
+        "emerge": "media-libs/libheif",
+        "apk": "libheif-tools",
+        "default": "libheif-examples",
     },
 }
 

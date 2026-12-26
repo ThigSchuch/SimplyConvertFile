@@ -100,6 +100,28 @@ LONE_MANAGER_COMMANDS = [
     pytest.param("emerge", "rar", "sudo emerge app-arch/rar", id="emerge-rar"),
     pytest.param("emerge", "cpio", "sudo emerge app-arch/cpio", id="emerge-cpio"),
     pytest.param("emerge", "lzop", "sudo emerge app-arch/lzop", id="emerge-lzop"),
+    pytest.param(
+        "apt", "weasyprint", "sudo apt install weasyprint", id="apt-weasyprint"
+    ),
+    pytest.param(
+        "pacman",
+        "weasyprint",
+        "sudo pacman -S python-weasyprint",
+        id="pacman-weasyprint",
+    ),
+    pytest.param(
+        "apt", "rsvg-convert", "sudo apt install librsvg2-bin", id="apt-rsvg-convert"
+    ),
+    pytest.param(
+        "dnf", "rsvg-convert", "sudo dnf install librsvg2-tools", id="dnf-rsvg-convert"
+    ),
+    pytest.param(
+        "apt", "heif-enc", "sudo apt install libheif-examples", id="apt-heif-enc"
+    ),
+    pytest.param(
+        "dnf", "heif-enc", "sudo dnf install libheif-tools", id="dnf-heif-enc"
+    ),
+    pytest.param("apt", "sed", "sudo apt install sed", id="apt-sed"),
 ]
 
 REALISTIC_SYSTEMS = [
