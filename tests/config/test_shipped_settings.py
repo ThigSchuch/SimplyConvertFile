@@ -7,10 +7,11 @@ from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Set, Tuple
 
 import pytest
+from testsupport.services import shared_context
 
-from simplyconvertfile.config import ConverterType, SettingsManager, format_config
+from simplyconvertfile.config import ConverterType, SettingsManager
 from simplyconvertfile.config import settings as settings_module
-from simplyconvertfile.config import settings_manager
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.sanitizer import CommandSanitizer
 from simplyconvertfile.converters.helpers.template_processor import TemplateProcessor
@@ -26,11 +27,11 @@ PACKAGED_USER: Dict[str, Any] = json.loads(
 
 GROUP_CONVERTER_TYPES: Dict[str, str] = {
     group_name: group.default_converter.value
-    for group_name, group in format_config._format_groups.items()
+    for group_name, group in shared_context().formats._format_groups.items()
 }
 KNOWN_FORMATS: Dict[str, str] = {
     format_name: group_name
-    for group_name, group in format_config._format_groups.items()
+    for group_name, group in shared_context().formats._format_groups.items()
     for format_name in group.formats
 }
 
@@ -105,7 +106,9 @@ def collect_templates() -> List[TemplateCase]:
 
 SPECIAL_RULES = special_rule_entries()
 TEMPLATES = collect_templates()
-TEMPLATE_CASES = [pytest.param(case.label, case.template, id=case.label) for case in TEMPLATES]
+TEMPLATE_CASES = [
+    pytest.param(case.label, case.template, id=case.label) for case in TEMPLATES
+]
 SPECIAL_RULE_CASES = [
     pytest.param(rule, id=f"{rule.get('from')}->{rule.get('to')}")
     for rule in SPECIAL_RULES
@@ -141,7 +144,7 @@ def render_step(step: str, awkward: bool = False) -> List[Step]:
         List[Step]: The steps the line produces, one per ``&&`` chain element.
     """
     input_file, output_file = AWKWARD_PATHS if awkward else PLAIN_PATHS
-    values = TemplateProcessor("image", "PNG")._placeholder_values(
+    values = TemplateProcessor(shared_context(), "image", "PNG")._placeholder_values(
         input_file, output_file, TEMP_DIRECTORY, TEMP_FILE
     )
     return CommandTemplate.parse(step).render(values)
@@ -243,9 +246,7 @@ class TestFileStructure:
             ("special_rules", list),
         ],
     )
-    def test_setting_has_the_expected_type(
-        self, key: str, expected_type: type
-    ) -> None:
+    def test_setting_has_the_expected_type(self, key: str, expected_type: type) -> None:
         """Every documented setting exists with the right JSON type."""
         assert key in SHIPPED
         assert type(SHIPPED[key]) is expected_type
@@ -294,16 +295,12 @@ class TestFileStructure:
 
         assert "enabled" in notifications
         assert all(isinstance(value, bool) for value in notifications.values())
-        assert all(
-            key == "enabled" or key.startswith("on_") for key in notifications
-        )
+        assert all(key == "enabled" or key.startswith("on_") for key in notifications)
 
     def test_rule_sections_match_the_converter_types(self) -> None:
         """Every converter type has a section and every section a type."""
         sections = {
-            key
-            for key in SHIPPED
-            if key.endswith("_rules") and key != "special_rules"
+            key for key in SHIPPED if key.endswith("_rules") and key != "special_rules"
         }
 
         assert sections == set(RULE_SECTIONS)
@@ -359,7 +356,11 @@ class TestFormatSettings:
 
     @pytest.mark.parametrize(
         "group_name",
-        [name for name in SHIPPED.get("default_formats", {}) if name in KNOWN_FORMATS.values()],
+        [
+            name
+            for name in SHIPPED.get("default_formats", {})
+            if name in KNOWN_FORMATS.values()
+        ],
     )
     def test_default_formats_are_clean_lists(self, group_name: str) -> None:
         """Upper-case, unique and not empty."""
@@ -434,12 +435,16 @@ class TestSpecialRules:
             if "_COMMENT_" in entry:
                 valid = set(entry) == {"_COMMENT_"} and entry["_COMMENT_"].strip()
             else:
-                valid = {"from", "to", "command"} <= set(entry) <= {
-                    "from",
-                    "to",
-                    "command",
-                    "temp_file_suffix",
-                }
+                valid = (
+                    {"from", "to", "command"}
+                    <= set(entry)
+                    <= {
+                        "from",
+                        "to",
+                        "command",
+                        "temp_file_suffix",
+                    }
+                )
             if not valid:
                 offenders.append(entry)
 
@@ -471,11 +476,11 @@ class TestSpecialRules:
 
     @pytest.mark.parametrize("rule", SPECIAL_RULE_CASES)
     def test_rule_target_is_offered_in_the_format_menu(
-        self, rule: Dict[str, Any]
+        self, rule: Dict[str, Any], context: AppContext
     ) -> None:
         """A rule that never shows up in the menu cannot be used."""
-        restricted = settings_manager.get_output_restricted_formats()
-        offered = format_config.get_available_formats(rule["from"])
+        restricted = context.settings.get_output_restricted_formats()
+        offered = context.formats.get_available_formats(rule["from"])
 
         if rule["to"] in restricted:
             assert rule["to"] in offered
@@ -604,7 +609,7 @@ class TestTemplates:
     @pytest.mark.parametrize(("label", "template"), TEMPLATE_CASES)
     @pytest.mark.parametrize("awkward", [False, True], ids=["plain", "awkward"])
     def test_no_formatted_step_is_blocked_by_the_sanitizer(
-        self, label: str, template: Template, awkward: bool
+        self, label: str, template: Template, awkward: bool, context: AppContext
     ) -> None:
         """Shipped conversions must pass the security gate, alone and chained."""
         steps = [
@@ -613,7 +618,7 @@ class TestTemplates:
             for rendered in render_step(step, awkward=awkward)
         ]
 
-        assert CommandSanitizer().check_steps(steps) is None
+        assert CommandSanitizer(context.logger, context.text).check_steps(steps) is None
 
     @pytest.mark.parametrize("tool", sorted(collect_tools() - SYSTEM_TOOLS))
     def test_tool_has_install_instructions(self, tool: str) -> None:

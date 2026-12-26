@@ -15,6 +15,7 @@ import subprocess
 from pathlib import Path
 from typing import List, Optional
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers import (
     ConversionManager,
     ErrorManager,
@@ -23,9 +24,6 @@ from simplyconvertfile.converters.helpers import (
     Step,
     TemplateProcessor,
 )
-from simplyconvertfile.ui import notification
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
 
 
 class Converter:
@@ -52,10 +50,9 @@ class Converter:
         template_processor: Processes command templates from settings.
     """
 
-    notification = notification
-
     def __init__(
         self,
+        context: AppContext,
         file: Path,
         format: str,
         batch_mode: bool = False,
@@ -68,6 +65,7 @@ class Converter:
         Creates the target file path and builds the initial conversion command.
 
         Args:
+            context: Application services.
             file: Path to the input file to be converted.
             format: Target format for conversion (will be uppercased).
             batch_mode: Whether this conversion is part of a batch operation.
@@ -82,14 +80,19 @@ class Converter:
         Note:
             The build_command() method is called automatically during initialization.
         """
+        self.context = context
+        self.logger = context.logger
+        self.notification = context.notification
         self.steps: List[Step] = []
         self.file: Path = file
         self.format: str = format.upper()
         self.batch_mode: bool = batch_mode
         self.output_dir: Optional[Path] = output_dir
 
-        self.file_manager = FileManager(self.file, self.format, self.output_dir)
-        self.error_manager = ErrorManager(self.batch_mode)
+        self.file_manager = FileManager(
+            context, self.file, self.format, self.output_dir
+        )
+        self.error_manager = ErrorManager(context, self.batch_mode)
         self.progress_tracker = ProgressTracker(kwargs.get("cancel_check"))
 
         self.target_file: Path = self.file_manager.get_target_file()
@@ -98,9 +101,10 @@ class Converter:
         self._process: Optional[subprocess.Popen] = None
 
         self.template_processor = TemplateProcessor(
-            self.get_converter_type(), self.format
+            context, self.get_converter_type(), self.format
         )
         self.conversion_manager = ConversionManager(
+            context,
             batch_mode=self.batch_mode,
             external_cancel_check=self.progress_tracker._external_cancel_check,
         )
@@ -121,7 +125,7 @@ class Converter:
         """
         template_used = self.build_command_from_template()
         if not template_used and not self.steps:
-            logger.warning(
+            self.logger.warning(
                 "No command template found for {} conversion to {}",
                 self.get_converter_type(),
                 self.format,
@@ -138,19 +142,17 @@ class Converter:
             str: The converter type (e.g., 'audio', 'video', 'image', 'office', 'archive').
 
         Examples:
-            >>> converter = Converter(Path("test.jpg"), "PNG")
+            >>> converter = Converter(context, Path("test.jpg"), "PNG")
             >>> converter.get_converter_type()
             'image'
         """
-        from simplyconvertfile.config import format_config
+        source_format = self.context.validator.get_file_format(self.file)
 
-        source_format = FileValidator.get_file_format(self.file)
-
-        rule = format_config.get_conversion_rule(source_format, self.format)
+        rule = self.context.formats.get_conversion_rule(source_format, self.format)
         if rule and rule.converter_type:
             return rule.converter_type.value
 
-        converter_type = format_config.get_default_converter_type(
+        converter_type = self.context.formats.get_default_converter_type(
             source_format, self.format
         )
         if converter_type:
@@ -201,8 +203,8 @@ class Converter:
             Handles all user interaction including progress dialogs and error messages.
             Automatically cleans up temporary files on completion.
         """
-        logger.info("Starting conversion: {} -> {}", self.file, self.target_file)
-        logger.debug(
+        self.logger.info("Starting conversion: {} -> {}", self.file, self.target_file)
+        self.logger.debug(
             "Converter: {}, Batch mode: {}", self.__class__.__name__, self.batch_mode
         )
         try:
@@ -210,10 +212,10 @@ class Converter:
 
             validation_error = self.conversion_manager.validate_tools(self.steps)
             if validation_error:
-                logger.error("Tool validation failed: {}", validation_error)
+                self.logger.error("Tool validation failed: {}", validation_error)
                 command_str = self.command_line
 
-                logger.debug("Command that failed validation: {}", command_str)
+                self.logger.debug("Command that failed validation: {}", command_str)
 
                 if self.batch_mode:
                     self.error_manager.set_error(validation_error, command_str)
@@ -254,7 +256,7 @@ class Converter:
 
             cancel_callback = self.progress_tracker.create_cancel_callback()
 
-            logger.debug("Executing conversion command")
+            self.logger.debug("Executing conversion command")
             result = self.conversion_manager.execute_conversion(
                 self.steps,
                 self.file.name,
@@ -263,15 +265,15 @@ class Converter:
             )
 
             if result.success:
-                logger.info("Conversion completed successfully")
+                self.logger.info("Conversion completed successfully")
                 return True
             elif result.cancelled:
-                logger.info("Conversion was cancelled by user")
+                self.logger.info("Conversion was cancelled by user")
                 self.conversion_manager.handle_cancellation(self.format)
                 self._delete_target_file()
                 return False
             else:
-                logger.error("Conversion failed")
+                self.logger.error("Conversion failed")
                 error_message = self.conversion_manager.handle_conversion_error(
                     result, self.file.name, self.format, self.batch_mode
                 )
@@ -324,7 +326,7 @@ class Converter:
         Returns:
             None
         """
-        source_format = FileValidator.get_file_format(self.file)
+        source_format = self.context.validator.get_file_format(self.file)
 
         self.error_manager.show_error_dialog(
             error_message or "Conversion failed",
@@ -402,7 +404,7 @@ class Converter:
             str: String representation showing the conversion operation.
 
         Examples:
-            >>> converter = Converter(Path("input.jpg"), "PNG")
+            >>> converter = Converter(context, Path("input.jpg"), "PNG")
             >>> repr(converter)
             "Converter(input.jpg -> output.png)"
         """

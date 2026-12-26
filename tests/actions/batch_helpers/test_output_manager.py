@@ -7,10 +7,10 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.actions.batch_helpers import OutputManager
 from simplyconvertfile.actions.batch_helpers import (
-    output_manager as output_manager_module,
+    OutputManager,
 )
+from simplyconvertfile.context import AppContext
 
 
 @pytest.fixture
@@ -29,7 +29,7 @@ def base_directory(tmp_path: Path) -> Path:
 
 
 @pytest.fixture
-def manager(base_directory: Path) -> OutputManager:
+def manager(base_directory: Path, context: AppContext) -> OutputManager:
     """Return a manager working in ``base_directory``.
 
     Args:
@@ -38,7 +38,7 @@ def manager(base_directory: Path) -> OutputManager:
     Returns:
         OutputManager: A fresh instance.
     """
-    return OutputManager(base_directory)
+    return OutputManager(context, base_directory)
 
 
 def listing(directory: Path) -> List[str]:
@@ -204,10 +204,10 @@ class TestCreateOutputDirectory:
         assert manager.get_output_directory() == created[-1]
 
     def test_missing_base_directory_is_created_with_its_parents(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """The folder is created even when its parent does not exist yet."""
-        manager = OutputManager(tmp_path / "not" / "there")
+        manager = OutputManager(context, tmp_path / "not" / "there")
 
         output_dir = manager.create_output_directory(10)
 
@@ -252,7 +252,7 @@ class TestCreationFailure:
         (folder wanted but not created), because both return None.
         """
         logger = MagicMock(name="logger")
-        monkeypatch.setattr(output_manager_module, "logger", logger)
+        monkeypatch.setattr(manager, "logger", logger)
         error = OSError(errno.ENOSPC, "No space left on device")
         monkeypatch.setattr(Path, "mkdir", MagicMock(side_effect=error))
 

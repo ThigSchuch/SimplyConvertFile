@@ -11,6 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Callable, Optional, Tuple
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.base import Converter
 from simplyconvertfile.core import ConverterFactory
 
@@ -46,20 +47,22 @@ class BatchFileProcessor:
     MAX_WORKERS = 1
     THREAD_NAME_PREFIX = "batch-convert"
 
-    def __init__(self, max_workers: Optional[int] = None) -> None:
+    def __init__(self, context: AppContext, max_workers: Optional[int] = None) -> None:
         """Initialize the batch file processor.
 
         Creates a ThreadPoolExecutor with the specified number of workers
         for handling asynchronous file conversions.
 
         Args:
+            context: Application services.
             max_workers: Maximum number of worker threads. If None, uses
                         MAX_WORKERS class constant (default: 1).
 
         Examples:
-            >>> processor = BatchFileProcessor(max_workers=2)
+            >>> processor = BatchFileProcessor(context, max_workers=2)
             >>> print(f"Workers: {processor.max_workers}")  # 2
         """
+        self.context = context
         if max_workers is None:
             max_workers = self.MAX_WORKERS
         self.max_workers = max_workers
@@ -112,6 +115,7 @@ class BatchFileProcessor:
         self.cancel_current_conversion()
 
         self.current_converter = ConverterFactory.create_converter(
+            self.context,
             file_path,
             target_format,
             batch_mode=True,
@@ -143,7 +147,9 @@ class BatchFileProcessor:
 
         Examples:
             >>> processor = BatchFileProcessor()
-            >>> converter = ConverterFactory.create_converter(Path("/tmp/test.mp4"), "MP3")
+            >>> converter = ConverterFactory.create_converter(
+            ...     context, Path("/tmp/test.mp4"), "MP3"
+            ... )
             >>> if converter:
             ...     result = processor._convert_file(converter)
             ...     print(f"Success: {result[0]}")

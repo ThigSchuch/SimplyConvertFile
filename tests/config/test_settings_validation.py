@@ -2,7 +2,7 @@
 
 import json
 from pathlib import Path
-from typing import Any, Callable, Dict, Type
+from typing import Any, Callable, Dict
 from unittest.mock import MagicMock
 
 from simplyconvertfile.config.settings import SettingsManager
@@ -16,7 +16,7 @@ class TestInvalidUserSettings:
     def test_invalid_entry_is_ignored_and_the_default_applies(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -35,7 +35,7 @@ class TestInvalidUserSettings:
     def test_valid_entries_next_to_an_invalid_one_still_apply(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
     ) -> None:
         """Only the offending value is dropped."""
@@ -57,7 +57,7 @@ class TestInvalidUserSettings:
     def test_dangerous_commands_stay_blocked_for_a_text_flag(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
     ) -> None:
         """``"false"`` is a non-empty string and would read as true if it were kept."""
@@ -70,7 +70,7 @@ class TestInvalidUserSettings:
     def test_output_folder_cannot_leave_the_source_folder(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -89,7 +89,7 @@ class TestInvalidUserSettings:
     def test_broken_special_rule_is_dropped_and_good_ones_are_kept(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -106,7 +106,7 @@ class TestInvalidUserSettings:
     def test_user_is_told_once_about_invalid_entries(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
     ) -> None:
         """The same notification as for a corrupt file, however many entries fail."""
@@ -123,7 +123,7 @@ class TestInvalidUserSettings:
     def test_every_invalid_entry_is_logged_with_its_location(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
         logger_warning: MagicMock,
     ) -> None:
@@ -138,7 +138,7 @@ class TestInvalidUserSettings:
     def test_valid_settings_raise_no_notification_or_warning(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
         logger_warning: MagicMock,
     ) -> None:

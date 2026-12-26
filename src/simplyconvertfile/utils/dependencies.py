@@ -15,8 +15,8 @@ import shutil
 from functools import lru_cache
 from typing import Optional
 
-from .logging import logger
-from .text import text
+from .logging import Logger
+from .text import Text
 
 PACKAGE_MANAGERS = {
     "apt": "sudo apt install {package}",
@@ -130,16 +130,22 @@ class DependencyManager:
         'sudo apt install pandoc'
     """
 
-    def __init__(self) -> None:
+    def __init__(self, logger: Logger, text: Text) -> None:
         """Initialize the dependency manager.
 
         Package manager detection is deferred until first needed.
 
+        Args:
+            logger: Logger used for debug output.
+            text: Translated messages.
+
         Returns:
             None
         """
+        self.logger = logger
+        self.text = text
         self._detected_manager: Optional[str] = None
-        logger.debug("Initializing dependency manager")
+        self.logger.debug("Initializing dependency manager")
 
     def detect_package_manager(self) -> Optional[str]:
         """Detects the first available package manager from the predefined list.
@@ -155,14 +161,14 @@ class DependencyManager:
             >>> manager.detect_package_manager()
             'apt'
         """
-        logger.debug("Detecting package manager")
+        self.logger.debug("Detecting package manager")
         for manager in PACKAGE_MANAGERS:
             if shutil.which(manager):
                 self._detected_manager = manager
-                logger.debug("Detected package manager: {}", manager)
+                self.logger.debug("Detected package manager: {}", manager)
                 return manager
         self._detected_manager = None
-        logger.debug("No package manager detected")
+        self.logger.debug("No package manager detected")
         return None
 
     def is_installed(self, dependency: str) -> bool:
@@ -184,7 +190,7 @@ class DependencyManager:
             False
         """
         installed = shutil.which(dependency) is not None
-        logger.debug("Dependency '{}' installed: {}", dependency, installed)
+        self.logger.debug("Dependency '{}' installed: {}", dependency, installed)
         return installed
 
     @lru_cache(maxsize=128)
@@ -206,21 +212,21 @@ class DependencyManager:
             >>> manager.get_install_command("unknown_tool")
             None
         """
-        logger.debug("Getting install command for dependency: {}", dependency)
+        self.logger.debug("Getting install command for dependency: {}", dependency)
         if dependency not in PACKAGE_NAMES.keys():
-            logger.debug("Dependency '{}' not supported", dependency)
+            self.logger.debug("Dependency '{}' not supported", dependency)
             return None
 
         if self._detected_manager is None:
             self.detect_package_manager()
 
         if self._detected_manager is None:
-            logger.debug("No package manager detected for install command")
+            self.logger.debug("No package manager detected for install command")
             return None
 
         package_name = self._get_package_name(dependency)
         command = PACKAGE_MANAGERS[self._detected_manager].format(package=package_name)
-        logger.debug("Generated install command: {}", command)
+        self.logger.debug("Generated install command: {}", command)
         return command
 
     @lru_cache(maxsize=128)
@@ -243,19 +249,19 @@ class DependencyManager:
             >>> manager.get_install_instructions("installed_tool")
             None
         """
-        logger.debug("Getting install instructions for dependency: {}", dependency)
+        self.logger.debug("Getting install instructions for dependency: {}", dependency)
         if self.is_installed(dependency):
-            logger.debug("Dependency '{}' already installed", dependency)
+            self.logger.debug("Dependency '{}' already installed", dependency)
             return None
 
         command = self.get_install_command(dependency)
 
         if command:
-            logger.debug("Returning package manager install command")
+            self.logger.debug("Returning package manager install command")
             return command
         else:
-            logger.debug("Returning manual installation message")
-            return text.UI.MANUAL_INSTALLATION_REQUIRED_MESSAGE.format(
+            self.logger.debug("Returning manual installation message")
+            return self.text.UI.MANUAL_INSTALLATION_REQUIRED_MESSAGE.format(
                 dependency=dependency
             )
 
@@ -280,13 +286,10 @@ class DependencyManager:
         package_name = mapping.get(
             self._detected_manager, mapping.get("default", dependency)
         )
-        logger.debug(
+        self.logger.debug(
             "Package name for '{}' with manager '{}': {}",
             dependency,
             self._detected_manager,
             package_name,
         )
         return package_name
-
-
-dependency_manager = DependencyManager()

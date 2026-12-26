@@ -7,33 +7,39 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.actions import BaseAction
 from simplyconvertfile.actions import base as base_module
-from simplyconvertfile.actions import batch as batch_module
-from simplyconvertfile.actions.batch_helpers import BatchStateManager
-from simplyconvertfile.actions.batch_helpers import state_manager as state_manager_module
+from simplyconvertfile.actions.batch_helpers import (
+    BatchStateManager,
+)
+from simplyconvertfile.actions.batch_helpers import (
+    state_manager as state_manager_module,
+)
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import Gtk
-
-# Importing here, while HOME is still the session home, keeps the lazy import
-# inside ``BaseAction._select_format`` from creating the singleton elsewhere.
-from simplyconvertfile.utils import usage_tracker as usage_tracker_module
+from simplyconvertfile.ui.notifications import NotificationService
 
 MAX_PROGRESS_TICKS = 5000
 
 
 @pytest.fixture(autouse=True)
-def usage_tracker_mock(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """Replace the shared usage tracker so no test reads or writes real history.
+def usage_tracker_mock(
+    context: AppContext, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
+    """Replace the usage tracker methods so no test reads or writes real history.
 
     Args:
-        monkeypatch: Pytest fixture used to patch the module attribute.
+        context: Application services holding the tracker.
+        monkeypatch: Pytest fixture used to patch the tracker instance.
 
     Returns:
         MagicMock: Tracker double that reports no usage history.
     """
     tracker = MagicMock(name="usage_tracker")
     tracker.get_most_used_format.return_value = None
-    monkeypatch.setattr(usage_tracker_module, "usage_tracker", tracker)
+    monkeypatch.setattr(
+        context.usage, "get_most_used_format", tracker.get_most_used_format
+    )
+    monkeypatch.setattr(context.usage, "record_conversion", tracker.record_conversion)
     return tracker
 
 
@@ -113,18 +119,24 @@ def choose_format(
 
 
 @pytest.fixture
-def notification_mock(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """Replace the notification service used by the single and batch actions.
+def notification_mock(
+    context: AppContext, monkeypatch: pytest.MonkeyPatch
+) -> MagicMock:
+    """Replace the ``notify_*`` methods of the notification service with mocks.
 
     Args:
-        monkeypatch: Pytest fixture used to patch the class and module attributes.
+        context: Application services holding the notification service.
+        monkeypatch: Pytest fixture used to patch the service instance.
 
     Returns:
-        MagicMock: Mock standing in for ``notification``.
+        MagicMock: Mock whose children record the calls to each ``notify_*`` method.
     """
     service = MagicMock(name="notification")
-    monkeypatch.setattr(BaseAction, "notification", service)
-    monkeypatch.setattr(batch_module, "notification", service)
+    for method_name in dir(NotificationService):
+        if method_name.startswith("notify_"):
+            monkeypatch.setattr(
+                context.notification, method_name, getattr(service, method_name)
+            )
     return service
 
 

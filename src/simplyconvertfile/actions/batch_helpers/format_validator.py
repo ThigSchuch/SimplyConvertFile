@@ -9,9 +9,7 @@ for batch file conversion operations.
 from pathlib import Path
 from typing import List, Set, Tuple
 
-from simplyconvertfile.config import format_config
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
+from simplyconvertfile.context import AppContext
 
 
 class FormatValidator:
@@ -21,22 +19,31 @@ class FormatValidator:
     and validating batch conversion compatibility. Handles both single-format
     and mixed-format batch operations with special conversion rules.
 
-    This class contains only static methods and should not be instantiated.
-
     Examples:
+        >>> validator = FormatValidator(context)
         >>> # Validate files for batch conversion
         >>> files = [Path("/tmp/video1.mp4"), Path("/tmp/video2.mp4")]
-        >>> valid_files, groups, errors = FormatValidator.validate_batch_files(files)
+        >>> valid_files, groups, errors = validator.validate_batch_files(files)
         >>> print(f"Valid files: {len(valid_files)}, Groups: {groups}")
 
         >>> # Find common target formats
         >>> formats = ["MP4", "AVI"]
-        >>> common = FormatValidator.get_common_formats(formats)
+        >>> common = validator.get_common_formats(formats)
         >>> print(f"Common formats: {common}")
     """
 
-    @staticmethod
+    def __init__(self, context: AppContext) -> None:
+        """Initialize the validator.
+
+        Args:
+            context: Application services.
+        """
+        self.logger = context.logger
+        self.formats = context.formats
+        self.file_validator = context.validator
+
     def validate_batch_files(
+        self,
         file_paths: List[Path],
     ) -> Tuple[List[Path], Set[str], List[str]]:
         """Validate files for batch conversion.
@@ -55,13 +62,13 @@ class FormatValidator:
 
         Examples:
             >>> files = [Path("/tmp/video.mp4"), Path("/tmp/audio.mp3")]
-            >>> valid, groups, errors = FormatValidator.validate_batch_files(files)
+            >>> valid, groups, errors = validator.validate_batch_files(files)
             >>> print(f"Valid: {len(valid)}, Groups: {groups}, Errors: {len(errors)}")
         """
-        logger.debug("Validating {} files for batch conversion", len(file_paths))
-        result = FileValidator.validate_file_list(file_paths)
+        self.logger.debug("Validating {} files for batch conversion", len(file_paths))
+        result = self.file_validator.validate_file_list(file_paths)
         valid_files, groups, errors = result
-        logger.debug(
+        self.logger.debug(
             "Batch validation result: {} valid files, {} groups, {} errors",
             len(valid_files),
             len(groups),
@@ -69,8 +76,7 @@ class FormatValidator:
         )
         return result
 
-    @staticmethod
-    def get_common_formats(source_formats: List[str]) -> Tuple[str, ...]:
+    def get_common_formats(self, source_formats: List[str]) -> Tuple[str, ...]:
         """Get formats that are available for conversion from ALL source formats.
 
         For mixed format batches, also include source formats that can be reached
@@ -86,20 +92,22 @@ class FormatValidator:
 
         Examples:
             >>> # Single format batch
-            >>> common = FormatValidator.get_common_formats(["MP4"])
+            >>> common = validator.get_common_formats(["MP4"])
             >>> print("MP3" in common)  # True (MP4 can convert to MP3)
 
             >>> # Mixed format batch
-            >>> common = FormatValidator.get_common_formats(["MP4", "AVI"])
+            >>> common = validator.get_common_formats(["MP4", "AVI"])
             >>> print("MP3" in common)  # True (both can convert to MP3)
         """
-        logger.debug("Getting common formats for source formats: {}", source_formats)
+        self.logger.debug(
+            "Getting common formats for source formats: {}", source_formats
+        )
         if not source_formats:
-            logger.debug("No source formats provided")
+            self.logger.debug("No source formats provided")
             return ()
 
         all_available_formats = [
-            set(format_config.get_available_formats(fmt)) for fmt in source_formats
+            set(self.formats.get_available_formats(fmt)) for fmt in source_formats
         ]
 
         common_formats = (
@@ -107,18 +115,15 @@ class FormatValidator:
         )
 
         if len(source_formats) > 1:
-            cross_formats = FormatValidator._get_cross_format_conversions(
-                source_formats
-            )
+            cross_formats = self._get_cross_format_conversions(source_formats)
             common_formats.update(cross_formats)
-            logger.debug("Added {} cross-format conversions", len(cross_formats))
+            self.logger.debug("Added {} cross-format conversions", len(cross_formats))
 
         result = tuple(sorted(common_formats))
-        logger.debug("Common formats result: {}", result)
+        self.logger.debug("Common formats result: {}", result)
         return result
 
-    @staticmethod
-    def _get_cross_format_conversions(source_formats: List[str]) -> Set[str]:
+    def _get_cross_format_conversions(self, source_formats: List[str]) -> Set[str]:
         """Get source formats that can be converted to by other source formats.
 
         This handles special conversion rules where one source format can be
@@ -134,7 +139,7 @@ class FormatValidator:
 
         Examples:
             >>> # If MP4 and AVI are both sources, and AVI can convert to MP4
-            >>> cross = FormatValidator._get_cross_format_conversions(["MP4", "AVI"])
+            >>> cross = validator._get_cross_format_conversions(["MP4", "AVI"])
             >>> print("MP4" in cross)  # True if AVI can convert to MP4
         """
         if len(source_formats) <= 1:
@@ -144,12 +149,11 @@ class FormatValidator:
 
         all_producible_formats = set()
         for fmt in source_formats:
-            all_producible_formats.update(format_config.get_available_formats(fmt))
+            all_producible_formats.update(self.formats.get_available_formats(fmt))
 
         return source_set & all_producible_formats
 
-    @staticmethod
-    def check_format_groups_compatibility(format_groups: Set[str]) -> bool:
+    def check_format_groups_compatibility(self, format_groups: Set[str]) -> bool:
         """Check if format groups are compatible for batch conversion.
 
         Validates whether the detected format groups can be processed together
@@ -166,7 +170,7 @@ class FormatValidator:
 
         Examples:
             >>> groups = {"video", "audio"}
-            >>> compatible = FormatValidator.check_format_groups_compatibility(groups)
+            >>> compatible = validator.check_format_groups_compatibility(groups)
             >>> print(f"Mixed groups compatible: {compatible}")  # True
         """
 

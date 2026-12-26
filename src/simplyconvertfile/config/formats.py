@@ -14,9 +14,9 @@ import contextlib
 from functools import lru_cache
 from typing import Dict, List, Optional, Tuple
 
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.utils.logging import Logger
 
-from .settings import settings_manager
+from .settings import SettingsManager
 from .types import ConversionRule, ConverterType, FormatGroup
 
 
@@ -45,28 +45,33 @@ class FormatConfiguration:
         ('PNG', 'BMP', 'TIFF', 'WebP')
     """
 
-    def __init__(self) -> None:
+    def __init__(self, settings_manager: SettingsManager, logger: Logger) -> None:
         """Initialize the format configuration system.
 
         Loads format groups, special conversion rules from settings, and builds
         internal mappings for efficient format lookups and conversions.
 
+        Args:
+            settings_manager: Source of aliases, defaults and special rules.
+            logger: Logger used for debug output.
+
         Returns:
             None
         """
-        logger.debug("Initializing format configuration system")
+        self.settings_manager = settings_manager
+        self.logger = logger
+        self.logger.debug("Initializing format configuration system")
         self._format_groups = self._initialize_format_groups()
         self._conversion_rules = self._setup_special_rules()
         self._format_to_group = self._build_format_mapping()
-        logger.debug(
+        self.logger.debug(
             "Format configuration initialized with {} groups and {} special rules",
             len(self._format_groups),
             len(self._conversion_rules),
         )
 
-    @staticmethod
     @lru_cache(maxsize=128)
-    def get_canonical_format(format_name: str) -> str:
+    def get_canonical_format(self, format_name: str) -> str:
         """Get the canonical format name, resolving aliases.
 
         Converts format aliases to their canonical representations
@@ -79,21 +84,22 @@ class FormatConfiguration:
             str: Canonical format name in uppercase.
 
         Examples:
-            >>> FormatConfiguration.get_canonical_format("jpg")
+            >>> format_config.get_canonical_format("jpg")
             'JPEG'
-            >>> FormatConfiguration.get_canonical_format("tif")
+            >>> format_config.get_canonical_format("tif")
             'TIFF'
         """
         format_upper = format_name.upper()
-        canonical = settings_manager.get("format_aliases", {}).get(
+        canonical = self.settings_manager.get("format_aliases", {}).get(
             format_upper, format_upper
         )
         if canonical != format_upper:
-            logger.debug("Resolved format alias: {} -> {}", format_upper, canonical)
+            self.logger.debug(
+                "Resolved format alias: {} -> {}", format_upper, canonical
+            )
         return canonical
 
-    @staticmethod
-    def normalize_format_set(formats: set) -> set:
+    def normalize_format_set(self, formats: set) -> set:
         """Normalize a set of formats to use only canonical names.
 
         Removes format aliases and ensures all formats use their canonical
@@ -107,10 +113,10 @@ class FormatConfiguration:
 
         Examples:
             >>> formats = {"JPG", "JPEG", "PNG"}
-            >>> FormatConfiguration.normalize_format_set(formats)
+            >>> format_config.normalize_format_set(formats)
             {'JPEG', 'PNG'}
         """
-        return {FormatConfiguration.get_canonical_format(fmt) for fmt in formats}
+        return {self.get_canonical_format(fmt) for fmt in formats}
 
     def _initialize_format_groups(self) -> Dict[str, FormatGroup]:
         """Initialize format groups with comprehensive format support.
@@ -142,7 +148,7 @@ class FormatConfiguration:
                     "ZIP",
                 },
                 default_converter=ConverterType.ARCHIVE,
-                default_formats=settings_manager.get_default_formats("ARCHIVE"),
+                default_formats=self.settings_manager.get_default_formats("ARCHIVE"),
             ),
             "AUDIO": FormatGroup(
                 name="AUDIO",
@@ -162,7 +168,7 @@ class FormatConfiguration:
                     "WMA",
                 },
                 default_converter=ConverterType.AUDIO,
-                default_formats=settings_manager.get_default_formats("AUDIO"),
+                default_formats=self.settings_manager.get_default_formats("AUDIO"),
             ),
             "DATA": FormatGroup(
                 name="DATA",
@@ -173,7 +179,7 @@ class FormatConfiguration:
                     "YML",
                 },
                 default_converter=ConverterType.DATA,
-                default_formats=settings_manager.get_default_formats("DATA"),
+                default_formats=self.settings_manager.get_default_formats("DATA"),
             ),
             "IMAGE": FormatGroup(
                 name="IMAGE",
@@ -195,7 +201,7 @@ class FormatConfiguration:
                     "WEBP",
                 },
                 default_converter=ConverterType.IMAGE,
-                default_formats=settings_manager.get_default_formats("IMAGE"),
+                default_formats=self.settings_manager.get_default_formats("IMAGE"),
             ),
             "MARKUP": FormatGroup(
                 name="MARKUP",
@@ -206,7 +212,7 @@ class FormatConfiguration:
                     "XML",
                 },
                 default_converter=ConverterType.MARKUP,
-                default_formats=settings_manager.get_default_formats("MARKUP"),
+                default_formats=self.settings_manager.get_default_formats("MARKUP"),
             ),
             "OFFICE": FormatGroup(
                 name="OFFICE",
@@ -220,7 +226,7 @@ class FormatConfiguration:
                     "RTF",
                 },
                 default_converter=ConverterType.OFFICE,
-                default_formats=settings_manager.get_default_formats("OFFICE"),
+                default_formats=self.settings_manager.get_default_formats("OFFICE"),
             ),
             "PRESENTATION": FormatGroup(
                 name="PRESENTATION",
@@ -230,7 +236,9 @@ class FormatConfiguration:
                     "PPTX",
                 },
                 default_converter=ConverterType.PRESENTATION,
-                default_formats=settings_manager.get_default_formats("PRESENTATION"),
+                default_formats=self.settings_manager.get_default_formats(
+                    "PRESENTATION"
+                ),
             ),
             "SPREADSHEET": FormatGroup(
                 name="SPREADSHEET",
@@ -241,7 +249,9 @@ class FormatConfiguration:
                     "XLSX",
                 },
                 default_converter=ConverterType.SPREADSHEET,
-                default_formats=settings_manager.get_default_formats("SPREADSHEET"),
+                default_formats=self.settings_manager.get_default_formats(
+                    "SPREADSHEET"
+                ),
             ),
             "VIDEO": FormatGroup(
                 name="VIDEO",
@@ -259,7 +269,7 @@ class FormatConfiguration:
                     "WMV",
                 },
                 default_converter=ConverterType.VIDEO,
-                default_formats=settings_manager.get_default_formats("VIDEO"),
+                default_formats=self.settings_manager.get_default_formats("VIDEO"),
             ),
         }
 
@@ -278,7 +288,7 @@ class FormatConfiguration:
             Handles both string and list command templates.
         """
         try:
-            special_rules_data = settings_manager.get_special_rules()
+            special_rules_data = self.settings_manager.get_special_rules()
 
             conversion_rules = []
 
@@ -342,7 +352,7 @@ class FormatConfiguration:
             'VIDEO'
         """
         group = self._format_to_group.get(file_format.upper())
-        logger.debug("Format group for {}: {}", file_format, group)
+        self.logger.debug("Format group for {}: {}", file_format, group)
         return group
 
     @lru_cache(maxsize=256)
@@ -364,7 +374,7 @@ class FormatConfiguration:
             - Returns canonical formats by default (configurable)
             - Excludes the source format itself from results
         """
-        logger.debug("Getting available formats for source: {}", source_format)
+        self.logger.debug("Getting available formats for source: {}", source_format)
         source_format = source_format.upper()
         available_formats = set()
 
@@ -379,9 +389,11 @@ class FormatConfiguration:
             if rule.from_format.upper() == source_format:
                 available_formats.add(rule.to_format.upper())
 
-        output_restricted_formats = settings_manager.get_output_restricted_formats()
+        output_restricted_formats = (
+            self.settings_manager.get_output_restricted_formats()
+        )
 
-        user_special_rules = settings_manager.get_special_rules()
+        user_special_rules = self.settings_manager.get_special_rules()
         user_allowed_targets = {
             rule["to"].upper()
             for rule in user_special_rules
@@ -391,23 +403,25 @@ class FormatConfiguration:
         formats_to_exclude = output_restricted_formats - user_allowed_targets
         available_formats -= formats_to_exclude
 
-        conversion_exclusions = settings_manager.get("conversion_exclusions", [])
+        conversion_exclusions = self.settings_manager.get("conversion_exclusions", [])
         for exclusion in conversion_exclusions:
             if exclusion.get("from", "").upper() == source_format:
                 excluded_target = exclusion.get("to", "").upper()
                 if excluded_target not in user_allowed_targets:
                     available_formats.discard(excluded_target)
-                    logger.debug(
+                    self.logger.debug(
                         "Excluded conversion: {} -> {} (reason: {})",
                         source_format,
                         excluded_target,
                         exclusion.get("reason", "Not specified"),
                     )
 
-        use_canonical: bool = settings_manager.get("use_canonical_formats", True)
+        use_canonical: bool = self.settings_manager.get("use_canonical_formats", True)
         if not use_canonical:
             result = tuple(sorted(available_formats))
-            logger.debug("Available formats (non-canonical): {} formats", len(result))
+            self.logger.debug(
+                "Available formats (non-canonical): {} formats", len(result)
+            )
             return result
 
         canonical_formats = self.normalize_format_set(available_formats)
@@ -416,7 +430,7 @@ class FormatConfiguration:
         canonical_formats.discard(canonical_source)
 
         result = tuple(sorted(canonical_formats))
-        logger.debug("Available formats (canonical): {} formats", len(result))
+        self.logger.debug("Available formats (canonical): {} formats", len(result))
         return result
 
     def get_conversion_rule(
@@ -443,7 +457,7 @@ class FormatConfiguration:
         to_format = to_format.upper()
 
         with contextlib.suppress(ImportError):
-            user_rule = settings_manager.find_special_rule(from_format, to_format)
+            user_rule = self.settings_manager.find_special_rule(from_format, to_format)
             if user_rule:
                 command_template = user_rule.get("command")
                 if isinstance(command_template, list):
@@ -476,7 +490,7 @@ class FormatConfiguration:
 
         if canonical_from != from_format or canonical_to != to_format:
             with contextlib.suppress(ImportError):
-                user_rule = settings_manager.find_special_rule(
+                user_rule = self.settings_manager.find_special_rule(
                     canonical_from, canonical_to
                 )
                 if user_rule:
@@ -566,10 +580,10 @@ class FormatConfiguration:
             >>> config.get_default_format("MP4")
             'MKV'
         """
-        logger.debug("Getting default format for source: {}", source_format)
+        self.logger.debug("Getting default format for source: {}", source_format)
         group_name = self.get_format_group(source_format)
         if not group_name:
-            logger.debug("No group found for format: {}", source_format)
+            self.logger.debug("No group found for format: {}", source_format)
             return ""
 
         default_formats = self._format_groups[group_name].default_formats
@@ -577,12 +591,9 @@ class FormatConfiguration:
 
         for fmt in default_formats:
             if fmt != source_upper:
-                logger.debug("Default format found: {}", fmt)
+                self.logger.debug("Default format found: {}", fmt)
                 return fmt
 
         result = default_formats[0] if default_formats else ""
-        logger.debug("Default format result: {}", result)
+        self.logger.debug("Default format result: {}", result)
         return result
-
-
-format_config = FormatConfiguration()

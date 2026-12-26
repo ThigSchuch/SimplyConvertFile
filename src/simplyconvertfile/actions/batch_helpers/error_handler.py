@@ -9,9 +9,8 @@ for batch file conversion operations.
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.base import Converter
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
 
 
 class BatchErrorHandler:
@@ -34,8 +33,14 @@ class BatchErrorHandler:
         >>> print(f"Errors recorded: {handler.get_error_count()}")
     """
 
-    def __init__(self) -> None:
-        """Initialize the batch error handler."""
+    def __init__(self, context: AppContext) -> None:
+        """Initialize the batch error handler.
+
+        Args:
+            context: Application services.
+        """
+        self.logger = context.logger
+        self.validator = context.validator
         self.errors: List[Dict[str, str]] = []
 
     def record_error(
@@ -68,23 +73,23 @@ class BatchErrorHandler:
             ...     stderr="ffmpeg: Invalid data found when processing input"
             ... )
         """
-        logger.debug("Recording batch conversion error for file: {}", file_path)
+        self.logger.debug("Recording batch conversion error for file: {}", file_path)
         conversion_info = ""
         if converter:
-            source_format = FileValidator.get_file_format(converter.file) or "UNKNOWN"
+            source_format = self.validator.get_file_format(converter.file) or "UNKNOWN"
             target_format = converter.format
             conversion_info = f"{source_format} → {target_format}"
-            logger.debug("Error conversion info: {}", conversion_info)
+            self.logger.debug("Error conversion info: {}", conversion_info)
 
         error_parts = [f"Error: {error_msg}"]
 
         if command:
             error_parts.append(f"\nCommand:\n{command}")
-            logger.debug("Error command: {}", command)
+            self.logger.debug("Error command: {}", command)
 
         if stderr and stderr != error_msg:
             error_parts.append(f"\n\nCommand output:\n{stderr}")
-            logger.debug("Error stderr captured")
+            self.logger.debug("Error stderr captured")
 
         self.errors.append(
             {
@@ -93,7 +98,9 @@ class BatchErrorHandler:
                 "message": "\n".join(error_parts),
             }
         )
-        logger.info("Batch error recorded for file: {} - {}", file_path.name, error_msg)
+        self.logger.info(
+            "Batch error recorded for file: {} - {}", file_path.name, error_msg
+        )
 
     def has_errors(self) -> bool:
         """Check if any errors have been recorded.

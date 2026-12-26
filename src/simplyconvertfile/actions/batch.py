@@ -12,11 +12,8 @@ from pathlib import Path
 from typing import List, Optional
 
 from simplyconvertfile.actions import BaseAction
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.base import Converter
-from simplyconvertfile.ui import notification
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
 
 from .batch_helpers import (
     BatchErrorHandler,
@@ -51,14 +48,15 @@ class BatchAction(BaseAction):
         output_manager: Manages output directory creation and cleanup.
 
     Examples:
-        >>> action = BatchAction(["file1.jpg", "file2.png", "file3.bmp"])
+        >>> action = BatchAction(context, ["file1.jpg", "file2.png", "file3.bmp"])
         >>> success = action.run()  # Returns True even if some files fail
     """
 
-    def __init__(self, file_paths: List[str]) -> None:
+    def __init__(self, context: AppContext, file_paths: List[str]) -> None:
         """Initialize the batch conversion action.
 
         Args:
+            context: Application services.
             file_paths: List of file paths to be converted. All files should
                        belong to the same format group (e.g., all images).
 
@@ -69,13 +67,14 @@ class BatchAction(BaseAction):
             File paths are converted to Path objects but not validated until
             run() is called.
         """
-        super().__init__()
+        super().__init__(context)
         self.file_paths = [Path(path) for path in file_paths]
         self.valid_files: List[Path] = []
         self.target_format: Optional[str] = None
 
-        self.error_handler = BatchErrorHandler()
-        self.file_processor = BatchFileProcessor()
+        self.format_validator = FormatValidator(context)
+        self.error_handler = BatchErrorHandler(context)
+        self.file_processor = BatchFileProcessor(context)
         self.state_manager: Optional[BatchStateManager] = None
         self.output_manager: Optional[OutputManager] = None
 
@@ -99,27 +98,29 @@ class BatchAction(BaseAction):
             as the batch process itself completes. Use error_handler to check
             for individual file errors.
         """
-        logger.info("Starting batch conversion with {} files", len(self.file_paths))
-        logger.debug("Batch files: {}", self.file_paths)
+        self.logger.info(
+            "Starting batch conversion with {} files", len(self.file_paths)
+        )
+        self.logger.debug("Batch files: {}", self.file_paths)
         try:
             if not self._validate_files():
-                logger.error("Batch file validation failed")
+                self.logger.error("Batch file validation failed")
                 return False
 
             if not self._select_target_format():
-                logger.info("User cancelled target format selection")
+                self.logger.info("User cancelled target format selection")
                 return False
 
             if not self._setup_output_directory():
-                logger.error("Failed to setup output directory")
+                self.logger.error("Failed to setup output directory")
                 return False
 
             self._perform_batch_conversion()
-            logger.info("Batch conversion process completed")
+            self.logger.info("Batch conversion process completed")
             return True
 
         except Exception as e:
-            logger.error("Exception during batch conversion: {}", str(e))
+            self.logger.error("Exception during batch conversion: {}", str(e))
             self._show_unexpected_error(e)
             return False
 
@@ -145,16 +146,16 @@ class BatchAction(BaseAction):
             Populates self.valid_files with successfully validated files.
             Shows combined error dialog for all validation failures.
         """
-        logger.debug("Validating {} batch files", len(self.file_paths))
+        self.logger.debug("Validating {} batch files", len(self.file_paths))
         if not self.file_paths:
-            logger.warning("No file paths provided for batch validation")
+            self.logger.warning("No file paths provided for batch validation")
             return False
 
         self.valid_files, format_groups, error_messages = (
-            FormatValidator.validate_batch_files(self.file_paths)
+            self.format_validator.validate_batch_files(self.file_paths)
         )
 
-        logger.debug(
+        self.logger.debug(
             "Batch validation results: {} valid files, {} format groups, {} errors",
             len(self.valid_files),
             len(format_groups),
@@ -162,21 +163,21 @@ class BatchAction(BaseAction):
         )
 
         if error_messages:
-            logger.error("Batch validation errors: {}", error_messages)
+            self.logger.error("Batch validation errors: {}", error_messages)
             combined_errors = "\n".join(f"• {error}" for error in error_messages)
             self._show_error(
-                message=text.Validation.ERRORS_MESSAGE.format(
+                message=self.text.Validation.ERRORS_MESSAGE.format(
                     error_count=len(error_messages), errors=combined_errors
                 )
             )
 
-        compatibility_result = FormatValidator.check_format_groups_compatibility(
+        compatibility_result = self.format_validator.check_format_groups_compatibility(
             format_groups
         )
         if not compatibility_result:
-            logger.warning("Format groups are not compatible for batch conversion")
+            self.logger.warning("Format groups are not compatible for batch conversion")
         else:
-            logger.info(
+            self.logger.info(
                 "Format groups are compatible, proceeding with batch conversion"
             )
 
@@ -202,16 +203,16 @@ class BatchAction(BaseAction):
 
         source_formats = set()
         for file_path in self.valid_files:
-            format_ext = FileValidator.get_file_format(file_path)
+            format_ext = self.validator.get_file_format(file_path)
             if format_ext:
                 source_formats.add(format_ext)
 
-        format_list = FormatValidator.get_common_formats(list(source_formats))
+        format_list = self.format_validator.get_common_formats(list(source_formats))
         if not format_list:
             self._show_error(
-                message=text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
+                message=self.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
                     extension=", ".join(sorted(source_formats)),
-                    filename=text.UI.MIXED_FORMATS_PLACEHOLDER,
+                    filename=self.text.UI.MIXED_FORMATS_PLACEHOLDER,
                 )
             )
             return False
@@ -236,7 +237,7 @@ class BatchAction(BaseAction):
             return False
 
         base_directory = self.valid_files[0].parent
-        self.output_manager = OutputManager(base_directory)
+        self.output_manager = OutputManager(self.context, base_directory)
 
         output_dir = self.output_manager.create_output_directory(len(self.valid_files))
         return output_dir is not None or True
@@ -257,11 +258,13 @@ class BatchAction(BaseAction):
         if not self.valid_files or not self.target_format:
             return
 
-        self.state_manager = BatchStateManager(self.valid_files, self.target_format)
+        self.state_manager = BatchStateManager(
+            self.context, self.valid_files, self.target_format
+        )
         self.state_manager.set_cancel_callback(self._handle_cancellation)
         self.state_manager.set_progress_update_callback(self._handle_progress_update)
 
-        notification.notify_batch_started(
+        self.notification.notify_batch_started(
             extension=self.target_format, total=len(self.valid_files)
         )
 
@@ -333,7 +336,7 @@ class BatchAction(BaseAction):
         if success:
             self.state_manager.increment_success_count()
             if self.target_format:
-                notification.notify_batch_step_success(
+                self.notification.notify_batch_step_success(
                     file_name=current_file.name, extension=self.target_format
                 )
         else:
@@ -363,7 +366,7 @@ class BatchAction(BaseAction):
         def cancel_check() -> bool:
             return self.state_manager.is_cancelled() if self.state_manager else False
 
-        notification.notify_batch_step_start(
+        self.notification.notify_batch_step_start(
             file_name=next_file.name, extension=self.target_format
         )
 
@@ -405,7 +408,7 @@ class BatchAction(BaseAction):
             and not self.state_manager.is_cancelled()
             and self.target_format
         ):
-            notification.notify_batch_step_failure(
+            self.notification.notify_batch_step_failure(
                 file_name=file_path.name, extension=self.target_format
             )
 
@@ -422,7 +425,7 @@ class BatchAction(BaseAction):
             return
 
         if self.state_manager.is_cancelled():
-            notification.notify_cancelled_conversion(
+            self.notification.notify_cancelled_conversion(
                 extension=self.target_format or "",
                 completed=self.state_manager.state.successful_conversions,
                 total=len(self.valid_files),
@@ -430,7 +433,7 @@ class BatchAction(BaseAction):
             )
             self._cleanup_empty_output_directory()
         else:
-            notification.notify_batch_finished(
+            self.notification.notify_batch_finished(
                 extension=self.target_format or "",
                 completed=self.state_manager.state.successful_conversions,
                 total=len(self.valid_files),
@@ -463,10 +466,10 @@ class BatchAction(BaseAction):
         error_list = self.error_handler.get_formatted_errors()
 
         self._show_error(
-            message=text.Operations.BATCH_CONVERSION_COMPLETED_WITH_ERRORS_MESSAGE.format(
+            message=self.text.Operations.BATCH_CONVERSION_COMPLETED_WITH_ERRORS_MESSAGE.format(
                 error_count=self.error_handler.get_error_count()
             ),
-            details=text.Errors.FAILED_CONVERSIONS_PLACEHOLDER.format(
+            details=self.text.Errors.FAILED_CONVERSIONS_PLACEHOLDER.format(
                 errors=error_list
             ),
         )

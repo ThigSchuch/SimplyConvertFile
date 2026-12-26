@@ -14,17 +14,13 @@ import traceback
 from pathlib import Path
 from typing import Optional, Tuple
 
-from simplyconvertfile.config.settings import settings_manager
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import (
     ErrorDialogWindow,
     Gtk,
     InfoDialogWindow,
     SelectDropdownDialogWindow,
-    notification,
 )
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
 
 
 class BaseAction:
@@ -37,6 +33,7 @@ class BaseAction:
     patterns used by both single-file and batch conversion workflows.
 
     Attributes:
+        context: Application services.
         notification: Reference to the notification system for user feedback.
 
     Note:
@@ -44,7 +41,19 @@ class BaseAction:
         Use Action for single files or BatchAction for multiple files instead.
     """
 
-    notification = notification
+    def __init__(self, context: AppContext) -> None:
+        """Initialize the action with the application services.
+
+        Args:
+            context: Application services.
+        """
+        self.context = context
+        self.logger = context.logger
+        self.text = context.text
+        self.settings_manager = context.settings
+        self.validator = context.validator
+        self.usage = context.usage
+        self.notification = context.notification
 
     def _show_error(self, message: str, details: Optional[str] = None) -> None:
         """Display an error dialog to the user.
@@ -64,9 +73,9 @@ class BaseAction:
             >>> self._show_error("Conversion failed", "ffmpeg returned error code 1")
         """
         dialog = (
-            ErrorDialogWindow(message=message, error_details=details)
+            ErrorDialogWindow(self.context, message=message, error_details=details)
             if details
-            else InfoDialogWindow(message=message)
+            else InfoDialogWindow(self.context, message=message)
         )
         dialog.run()
         dialog.destroy()
@@ -86,11 +95,11 @@ class BaseAction:
         error_msg = str(error)
         traceback_str = traceback.format_exc()
 
-        logger.error("Unexpected error occurred: {}", error_msg)
-        logger.error("Traceback:\n{}", traceback_str)
+        self.logger.error("Unexpected error occurred: {}", error_msg)
+        self.logger.error("Traceback:\n{}", traceback_str)
 
         self._show_error(
-            message=text.Errors.UNEXPECTED_ERROR_MESSAGE,
+            message=self.text.Errors.UNEXPECTED_ERROR_MESSAGE,
             details=f"Error: {error_msg}\n\nTraceback:\n{traceback_str}",
         )
 
@@ -113,7 +122,7 @@ class BaseAction:
             >>> self._get_file_format(Path("document.pdf"))
             'PDF'
         """
-        return FileValidator.get_file_format(file_path)
+        return self.validator.get_file_format(file_path)
 
     def _validate_single_file(self, file_path: Path) -> bool:
         """Validate that a single file exists and is convertible.
@@ -133,13 +142,13 @@ class BaseAction:
         Note:
             Displays an error dialog to the user if validation fails.
         """
-        logger.debug("Validating single file: {}", file_path)
-        is_valid, error_msg = FileValidator.validate_single_file(file_path)
+        self.logger.debug("Validating single file: {}", file_path)
+        is_valid, error_msg = self.validator.validate_single_file(file_path)
         if not is_valid and error_msg:
-            logger.error("File validation failed: {}", error_msg)
+            self.logger.error("File validation failed: {}", error_msg)
             self._show_error(message=error_msg)
         else:
-            logger.debug("File validation passed for: {}", file_path)
+            self.logger.debug("File validation passed for: {}", file_path)
         return is_valid
 
     def _show_no_conversion_options_error(
@@ -158,7 +167,7 @@ class BaseAction:
             None
         """
         self._show_error(
-            message=text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
+            message=self.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
                 extension=source_format, filename=file_path.name
             ),
         )
@@ -179,7 +188,7 @@ class BaseAction:
             >>> self._get_available_formats('JPEG')
             ('PNG', 'BMP', 'TIFF', 'WebP')
         """
-        return FileValidator.get_available_formats(source_format)
+        return self.validator.get_available_formats(source_format)
 
     def _select_format(
         self, source_format: str, available_formats: Tuple[str, ...]
@@ -203,44 +212,48 @@ class BaseAction:
             source format when possible. If preselect_format_by_usage is enabled,
             it will pre-select based on usage history.
         """
-        logger.debug(
+        self.logger.debug(
             "Selecting target format for source format: {} with available formats: {}",
             source_format,
             available_formats,
         )
 
         if not source_format or not available_formats:
-            logger.warning("No source format or available formats provided")
+            self.logger.warning("No source format or available formats provided")
             return None
 
-        preselect_format_by_usage = settings_manager.get(
+        preselect_format_by_usage = self.settings_manager.get(
             "preselect_format_by_usage", False
         )
         default_choice = ""
-        from simplyconvertfile.utils.usage_tracker import usage_tracker
 
         if preselect_format_by_usage:
-            most_used = usage_tracker.get_most_used_format(source_format)
+            most_used = self.usage.get_most_used_format(source_format)
             if most_used and most_used in available_formats:
                 default_choice = most_used
-                logger.debug("Using most used format from history: {}", default_choice)
+                self.logger.debug(
+                    "Using most used format from history: {}", default_choice
+                )
 
         if not default_choice:
-            default_format = FileValidator.get_default_format(source_format)
+            default_format = self.validator.get_default_format(source_format)
             default_choice = (
                 default_format
                 if default_format in available_formats
                 else available_formats[0] if available_formats else ""
             )
-            logger.debug("Using default choice from configuration: {}", default_choice)
+            self.logger.debug(
+                "Using default choice from configuration: {}", default_choice
+            )
 
-        logger.debug("Final default choice: {}", default_choice)
+        self.logger.debug("Final default choice: {}", default_choice)
 
         dialog = SelectDropdownDialogWindow(
-            label=text.UI.FORMAT_SELECTION_LABEL,
+            self.context,
+            label=self.text.UI.FORMAT_SELECTION_LABEL,
             choices=available_formats,
             default_choice=default_choice,
-            ok_button_label=text.UI.START_BUTTON_LABEL,
+            ok_button_label=self.text.UI.START_BUTTON_LABEL,
         )
 
         response = dialog.run()
@@ -250,14 +263,14 @@ class BaseAction:
         dialog.destroy()
 
         if target_format:
-            logger.info(
+            self.logger.info(
                 "User selected target format: {} for source: {}",
                 target_format,
                 source_format,
             )
             if preselect_format_by_usage:
-                usage_tracker.record_conversion(source_format, target_format)
+                self.usage.record_conversion(source_format, target_format)
         else:
-            logger.info("User cancelled format selection")
+            self.logger.info("User cancelled format selection")
 
         return target_format

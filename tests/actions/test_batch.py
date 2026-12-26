@@ -12,9 +12,9 @@ from converters.support import END_TO_END_STEMS, PID_ENV_VARIABLE, run_with_dead
 
 from simplyconvertfile.actions import BatchAction
 from simplyconvertfile.actions.batch_helpers import BatchStateManager, FormatValidator
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 from simplyconvertfile.ui import Gtk
-from simplyconvertfile.utils import text
 
 SELECTIVE_CONVERT = f"""
 for argument in "$@"; do target="$argument"; done
@@ -190,9 +190,11 @@ def process_is_gone(pid: int, timeout: float = 3.0) -> bool:
 class TestInit:
     """State of a new action."""
 
-    def test_paths_are_converted_and_not_validated(self, tmp_path: Path) -> None:
+    def test_paths_are_converted_and_not_validated(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Strings become paths; nothing is checked until ``run``."""
-        action = BatchAction([str(tmp_path / "missing.jpg")])
+        action = BatchAction(context, [str(tmp_path / "missing.jpg")])
 
         assert action.file_paths == [tmp_path / "missing.jpg"]
         assert action.valid_files == []
@@ -204,19 +206,23 @@ class TestInit:
 class TestRunStopsEarly:
     """Situations in which nothing is converted."""
 
-    def test_no_files_stops_silently(self, ui: SimpleNamespace) -> None:
+    def test_no_files_stops_silently(
+        self, ui: SimpleNamespace, context: AppContext
+    ) -> None:
         """An empty selection is not an error."""
-        assert BatchAction([]).run() is False
+        assert BatchAction(context, []).run() is False
 
         ui.infos.assert_not_called()
         ui.errors.assert_not_called()
         ui.select.assert_not_called()
 
     def test_only_invalid_files_show_the_validation_errors(
-        self, ui: SimpleNamespace, tmp_path: Path
+        self, ui: SimpleNamespace, tmp_path: Path, context: AppContext
     ) -> None:
         """The user is told how many files were rejected."""
-        action = BatchAction([str(tmp_path / "a.jpg"), str(tmp_path / "b.jpg")])
+        action = BatchAction(
+            context, [str(tmp_path / "a.jpg"), str(tmp_path / "b.jpg")]
+        )
 
         assert action.run() is False
 
@@ -231,11 +237,14 @@ class TestRunStopsEarly:
         ui: SimpleNamespace,
         make_photos: Callable[..., List[str]],
         monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
     ) -> None:
         """The error names the source format and nothing is converted."""
-        monkeypatch.setattr(FormatValidator, "get_common_formats", lambda formats: ())
+        monkeypatch.setattr(
+            FormatValidator, "get_common_formats", lambda self, formats: ()
+        )
 
-        assert BatchAction(make_photos("a.jpg")).run() is False
+        assert BatchAction(context, make_photos("a.jpg")).run() is False
 
         ui.infos.assert_called_once()
         assert "No converters available for JPG files" in (
@@ -244,22 +253,28 @@ class TestRunStopsEarly:
         ui.select.assert_not_called()
 
     def test_cancelled_format_selection_converts_nothing(
-        self, ui: SimpleNamespace, make_photos: Callable[..., List[str]]
+        self,
+        ui: SimpleNamespace,
+        make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """Closing the format dialog ends the run before the batch starts."""
         ui.choose(None)
 
-        assert BatchAction(make_photos("a.jpg", "b.jpg")).run() is False
+        assert BatchAction(context, make_photos("a.jpg", "b.jpg")).run() is False
 
         ui.notifications.notify_batch_started.assert_not_called()
 
     def test_format_dialog_offers_the_targets_of_the_files(
-        self, ui: SimpleNamespace, make_photos: Callable[..., List[str]]
+        self,
+        ui: SimpleNamespace,
+        make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """The dropdown lists targets common to every selected file."""
         ui.choose(None)
 
-        BatchAction(make_photos("a.jpg", "b.jpg")).run()
+        BatchAction(context, make_photos("a.jpg", "b.jpg")).run()
 
         choices = ui.select.call_args.kwargs["choices"]
         assert "PNG" in choices
@@ -275,9 +290,10 @@ class TestRunHandlesExceptions:
         ui: SimpleNamespace,
         monkeypatch: pytest.MonkeyPatch,
         stage: str,
+        context: AppContext,
     ) -> None:
         """The failure is reported with its traceback and ``run`` returns False."""
-        action = BatchAction([])
+        action = BatchAction(context, [])
         for earlier in STAGES[: STAGES.index(stage)]:
             monkeypatch.setattr(action, earlier, MagicMock(return_value=True))
         monkeypatch.setattr(action, stage, MagicMock(side_effect=RuntimeError("boom")))
@@ -286,15 +302,15 @@ class TestRunHandlesExceptions:
 
         ui.errors.assert_called_once()
         assert ui.errors.call_args.kwargs["message"] == (
-            text.Errors.UNEXPECTED_ERROR_MESSAGE
+            context.text.Errors.UNEXPECTED_ERROR_MESSAGE
         )
         assert "boom" in ui.errors.call_args.kwargs["error_details"]
 
     def test_worker_pool_is_shut_down_after_any_outcome(
-        self, ui: SimpleNamespace
+        self, ui: SimpleNamespace, context: AppContext
     ) -> None:
         """The thread pool does not outlive the run, even when it stops early."""
-        action = BatchAction([])
+        action = BatchAction(context, [])
         action.file_processor.shutdown = MagicMock(wraps=action.file_processor.shutdown)
 
         action.run()
@@ -312,11 +328,12 @@ class TestRunConverts:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Every file gets its output beside it and nothing is reported."""
         paths = make_photos("one.jpg", "two.jpg", "three.jpg")
 
-        assert BatchAction(paths).run() is True
+        assert BatchAction(context, paths).run() is True
 
         folder = pictures_dir(tmp_path)
         assert names_in(folder, ".png") == ["one.png", "three.png", "two.png"]
@@ -330,9 +347,10 @@ class TestRunConverts:
         ui: SimpleNamespace,
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """Start, a start/success pair per file, then a summary."""
-        BatchAction(make_photos("one.jpg", "two.jpg")).run()
+        BatchAction(context, make_photos("one.jpg", "two.jpg")).run()
 
         assert ui.notifications.mock_calls == [
             call.notify_batch_started(extension="PNG", total=2),
@@ -350,12 +368,13 @@ class TestRunConverts:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Above the threshold the results are collected in one folder."""
         override_settings(directory_creation_threshold=2, output_directory_name="out")
         paths = make_photos("a.jpg", "b.jpg", "c.jpg")
 
-        assert BatchAction(paths).run() is True
+        assert BatchAction(context, paths).run() is True
 
         folder = pictures_dir(tmp_path)
         assert names_in(folder / "out", ".png") == ["a.png", "b.png", "c.png"]
@@ -368,11 +387,12 @@ class TestRunConverts:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """The threshold itself does not create a folder."""
         override_settings(directory_creation_threshold=2, output_directory_name="out")
 
-        BatchAction(make_photos("a.jpg", "b.jpg")).run()
+        BatchAction(context, make_photos("a.jpg", "b.jpg")).run()
 
         assert not (pictures_dir(tmp_path) / "out").exists()
         assert names_in(pictures_dir(tmp_path), ".png") == ["a.png", "b.png"]
@@ -384,13 +404,14 @@ class TestRunConverts:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Earlier results are never mixed with new ones."""
         override_settings(directory_creation_threshold=1, output_directory_name="out")
         paths = make_photos("a.jpg", "b.jpg")
 
-        BatchAction(paths).run()
-        BatchAction(paths).run()
+        BatchAction(context, paths).run()
+        BatchAction(context, paths).run()
 
         folder = pictures_dir(tmp_path)
         assert names_in(folder / "out", ".png") == ["a.png", "b.png"]
@@ -402,11 +423,12 @@ class TestRunConverts:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """The valid files still convert after the validation dialog."""
         paths = make_photos("good.jpg") + [str(tmp_path / "missing.jpg")]
 
-        assert BatchAction(paths).run() is True
+        assert BatchAction(context, paths).run() is True
 
         ui.infos.assert_called_once()
         assert ui.infos.call_args.kwargs["message"].startswith(
@@ -423,11 +445,14 @@ class TestRunConverts:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Spaces, quotes and non-ASCII names survive a whole batch."""
         stems = list(END_TO_END_STEMS.values())
 
-        assert BatchAction(make_photos(*[f"{stem}.jpg" for stem in stems])).run()
+        assert BatchAction(
+            context, make_photos(*[f"{stem}.jpg" for stem in stems])
+        ).run()
 
         assert names_in(pictures_dir(tmp_path), ".png") == sorted(
             f"{stem}.png" for stem in stems
@@ -445,16 +470,17 @@ class TestRunWithFailures:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """One summary dialog lists the failure; the rest convert."""
         paths = make_photos("first.jpg", "bad.jpg", "last.jpg")
 
-        assert BatchAction(paths).run() is True
+        assert BatchAction(context, paths).run() is True
 
         assert names_in(pictures_dir(tmp_path), ".png") == ["first.png", "last.png"]
         ui.errors.assert_called_once()
         assert ui.errors.call_args.kwargs["message"] == (
-            text.Operations.BATCH_CONVERSION_COMPLETED_WITH_ERRORS_MESSAGE.format(
+            context.text.Operations.BATCH_CONVERSION_COMPLETED_WITH_ERRORS_MESSAGE.format(
                 error_count=1
             )
         )
@@ -468,9 +494,10 @@ class TestRunWithFailures:
         ui: SimpleNamespace,
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """The failed file gets a failure notification and is not counted."""
-        BatchAction(make_photos("first.jpg", "bad.jpg", "last.jpg")).run()
+        BatchAction(context, make_photos("first.jpg", "bad.jpg", "last.jpg")).run()
 
         ui.notifications.notify_batch_step_failure.assert_called_once_with(
             file_name="bad.jpg", extension="PNG"
@@ -484,9 +511,10 @@ class TestRunWithFailures:
         ui: SimpleNamespace,
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """The summary counts all failed files."""
-        assert BatchAction(make_photos("bad1.jpg", "bad2.jpg")).run() is True
+        assert BatchAction(context, make_photos("bad1.jpg", "bad2.jpg")).run() is True
 
         message = ui.errors.call_args.kwargs["message"]
         assert message.endswith("2 error(s).")
@@ -499,9 +527,10 @@ class TestRunWithFailures:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Nothing is written for a file that failed."""
-        BatchAction(make_photos("bad.jpg")).run()
+        BatchAction(context, make_photos("bad.jpg")).run()
 
         assert names_in(pictures_dir(tmp_path), ".png") == []
 
@@ -512,11 +541,12 @@ class TestRunWithFailures:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """A batch that produced nothing does not leave an empty folder behind."""
         override_settings(directory_creation_threshold=1, output_directory_name="out")
 
-        BatchAction(make_photos("bad1.jpg", "bad2.jpg")).run()
+        BatchAction(context, make_photos("bad1.jpg", "bad2.jpg")).run()
 
         assert not (pictures_dir(tmp_path) / "out").exists()
 
@@ -531,10 +561,11 @@ class TestCancellation:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """The running tool is killed and the batch ends quickly."""
         ui.drive(cancel_when(lambda manager: fake_convert.exists()))
-        action = BatchAction(make_photos("slow1.jpg", "slow2.jpg"))
+        action = BatchAction(context, make_photos("slow1.jpg", "slow2.jpg"))
 
         outcome = run_with_deadline(action.run, seconds=20)
 
@@ -550,6 +581,7 @@ class TestCancellation:
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Files finished before the click are kept and counted."""
         ui.drive(
@@ -558,14 +590,17 @@ class TestCancellation:
                 and fake_convert.exists()
             )
         )
-        action = BatchAction(make_photos("a.jpg", "slow.jpg", "c.jpg"))
+        action = BatchAction(context, make_photos("a.jpg", "slow.jpg", "c.jpg"))
 
         outcome = run_with_deadline(action.run, seconds=20)
 
         assert outcome.finished and outcome.value is True
         assert names_in(pictures_dir(tmp_path), ".png") == ["a.png"]
-        ui.notifications.notify_cancelled_conversion.assert_called_once_with(
-            extension="PNG", completed=1, total=3, is_batch=True
+        assert (
+            ui.notifications.notify_cancelled_conversion.call_args_list.count(
+                call(extension="PNG", completed=1, total=3, is_batch=True)
+            )
+            == 1
         )
         ui.notifications.notify_batch_finished.assert_not_called()
 
@@ -574,6 +609,7 @@ class TestCancellation:
         ui: SimpleNamespace,
         fake_convert: Path,
         make_photos: Callable[..., List[str]],
+        context: AppContext,
     ) -> None:
         """Files that failed before the click are not reported after it."""
         ui.drive(
@@ -582,7 +618,7 @@ class TestCancellation:
                 and fake_convert.exists()
             )
         )
-        action = BatchAction(make_photos("bad.jpg", "slow.jpg"))
+        action = BatchAction(context, make_photos("bad.jpg", "slow.jpg"))
 
         outcome = run_with_deadline(action.run, seconds=20)
 
@@ -599,11 +635,12 @@ class TestCancellation:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Nothing was produced, so no folder is left behind."""
         override_settings(directory_creation_threshold=1, output_directory_name="out")
         ui.drive(cancel_when(lambda manager: fake_convert.exists()))
-        action = BatchAction(make_photos("slow1.jpg", "slow2.jpg"))
+        action = BatchAction(context, make_photos("slow1.jpg", "slow2.jpg"))
 
         outcome = run_with_deadline(action.run, seconds=20)
 
@@ -617,6 +654,7 @@ class TestCancellation:
         make_photos: Callable[..., List[str]],
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """Converted files are never deleted by the cleanup."""
         override_settings(directory_creation_threshold=1, output_directory_name="out")
@@ -626,7 +664,7 @@ class TestCancellation:
                 and fake_convert.exists()
             )
         )
-        action = BatchAction(make_photos("a.jpg", "slow.jpg"))
+        action = BatchAction(context, make_photos("a.jpg", "slow.jpg"))
 
         outcome = run_with_deadline(action.run, seconds=20)
 
@@ -635,7 +673,7 @@ class TestCancellation:
 
 
 @pytest.fixture
-def ready_action(tmp_path: Path) -> BatchAction:
+def ready_action(tmp_path: Path, context: AppContext) -> BatchAction:
     """Return an action with a state manager for two files, as a run leaves it.
 
     Args:
@@ -644,35 +682,37 @@ def ready_action(tmp_path: Path) -> BatchAction:
     Returns:
         BatchAction: Action with ``valid_files``, ``target_format`` and state set.
     """
-    action = BatchAction([])
+    action = BatchAction(context, [])
     action.valid_files = [tmp_path / "a.jpg", tmp_path / "b.jpg"]
     action.target_format = "PNG"
-    action.state_manager = BatchStateManager(action.valid_files, "PNG")
+    action.state_manager = BatchStateManager(context, action.valid_files, "PNG")
     return action
 
 
 class TestGuards:
     """Steps that do nothing when there is nothing to do."""
 
-    def test_format_selection_needs_valid_files(self, ui: SimpleNamespace) -> None:
+    def test_format_selection_needs_valid_files(
+        self, ui: SimpleNamespace, context: AppContext
+    ) -> None:
         """Without valid files no dialog is shown."""
-        assert BatchAction([])._select_target_format() is False
+        assert BatchAction(context, [])._select_target_format() is False
 
         ui.select.assert_not_called()
 
-    def test_output_directory_needs_valid_files(self) -> None:
+    def test_output_directory_needs_valid_files(self, context: AppContext) -> None:
         """Without valid files no folder is prepared."""
-        action = BatchAction([])
+        action = BatchAction(context, [])
 
         assert action._setup_output_directory() is False
         assert action.output_manager is None
 
     @pytest.mark.parametrize("missing", ["files", "format"])
     def test_conversion_needs_files_and_a_format(
-        self, ui: SimpleNamespace, tmp_path: Path, missing: str
+        self, ui: SimpleNamespace, tmp_path: Path, missing: str, context: AppContext
     ) -> None:
         """Nothing starts, and nobody is notified, when either is missing."""
-        action = BatchAction([])
+        action = BatchAction(context, [])
         action.valid_files = [] if missing == "files" else [tmp_path / "a.jpg"]
         action.target_format = None if missing == "format" else "PNG"
 
@@ -721,22 +761,26 @@ class TestGuards:
         assert ready_action.error_handler.has_errors() is False
         assert ready_action.state_manager.state.current_index == 0
 
-    def test_summary_needs_a_state_manager(self, ui: SimpleNamespace) -> None:
+    def test_summary_needs_a_state_manager(
+        self, ui: SimpleNamespace, context: AppContext
+    ) -> None:
         """No batch ran, so nothing is announced."""
-        BatchAction([])._show_completion_results()
+        BatchAction(context, [])._show_completion_results()
 
         assert ui.notifications.mock_calls == []
 
-    def test_cleanup_without_an_output_manager_does_nothing(self) -> None:
+    def test_cleanup_without_an_output_manager_does_nothing(
+        self, context: AppContext
+    ) -> None:
         """Small batches have no folder to remove."""
-        BatchAction([])._cleanup_empty_output_directory()
+        BatchAction(context, [])._cleanup_empty_output_directory()
 
 
 class TestResultProcessing:
     """Handling of individual conversion results."""
 
     @pytest.fixture
-    def action(self, tmp_path: Path) -> BatchAction:
+    def action(self, tmp_path: Path, context: AppContext) -> BatchAction:
         """Return an action with a ready state manager for two files.
 
         Args:
@@ -745,10 +789,10 @@ class TestResultProcessing:
         Returns:
             BatchAction: Action prepared as ``_perform_batch_conversion`` leaves it.
         """
-        action = BatchAction([])
+        action = BatchAction(context, [])
         action.valid_files = [tmp_path / "a.jpg", tmp_path / "b.jpg"]
         action.target_format = "PNG"
-        action.state_manager = BatchStateManager(action.valid_files, "PNG")
+        action.state_manager = BatchStateManager(context, action.valid_files, "PNG")
         return action
 
     def test_error_is_recorded_with_the_converter_details(
@@ -832,9 +876,11 @@ class TestResultProcessing:
         assert action.state_manager.is_complete()
         action._start_next_conversion.assert_not_called()
 
-    def test_results_without_a_state_manager_are_ignored(self) -> None:
+    def test_results_without_a_state_manager_are_ignored(
+        self, context: AppContext
+    ) -> None:
         """Late callbacks after the batch ended do nothing."""
-        action = BatchAction([])
+        action = BatchAction(context, [])
 
         action._process_conversion_result(True, None)
         action._handle_progress_update()

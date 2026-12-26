@@ -8,21 +8,19 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional, Tuple, Type, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.config import format_config
 from simplyconvertfile.config import settings as settings_module
 from simplyconvertfile.config.settings import (
     DEFAULT_CHECK_INTERVAL_DAYS,
     REMOTE_FETCH_TIMEOUT,
     REMOTE_SETTINGS_URL,
     SettingsManager,
-    get_converter_template,
 )
-from simplyconvertfile.utils.text import text
+from simplyconvertfile.context import AppContext
 
 HARDCODED_FALLBACK_SETTINGS: Dict[str, Any] = {
     "version": "1.0.0",
@@ -146,7 +144,7 @@ def remote_settings(monkeypatch: pytest.MonkeyPatch) -> RemoteSettings:
     return fake
 
 
-def expected_notification_call() -> Tuple[List[str], Dict[str, int]]:
+def expected_notification_call(context: AppContext) -> Tuple[List[str], Dict[str, int]]:
     """Return the ``Popen`` arguments used to report a corrupt user file.
 
     Returns:
@@ -155,9 +153,9 @@ def expected_notification_call() -> Tuple[List[str], Dict[str, int]]:
     argv = [
         "notify-send",
         "--urgency=critical",
-        f"--app-name={text.UI.APPLICATION_TITLE}",
-        text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
-        text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
+        f"--app-name={context.text.UI.APPLICATION_TITLE}",
+        context.text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
+        context.text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
     ]
     return argv, {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
 
@@ -179,7 +177,8 @@ class TestInit:
         assert manager._user_config_file == config_dir / "user_settings.json"
         assert manager._default_config_file == shipped_directory / "settings.json"
         assert (
-            manager._default_user_config_file == shipped_directory / "user_settings.json"
+            manager._default_user_config_file
+            == shipped_directory / "user_settings.json"
         )
 
     def test_settings_are_loaded_when_the_manager_is_created(
@@ -189,8 +188,25 @@ class TestInit:
         assert manager._merged_settings is not None
         assert manager.get("version") == shipped_settings["version"]
 
+    def test_creating_a_manager_starts_no_network_check(
+        self,
+        manager_factory: Callable[[], SettingsManager],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """Building the manager has no network side effect; the caller starts it."""
+        thread_class = MagicMock(name="Thread")
+        monkeypatch.setattr(
+            settings_module, "threading", SimpleNamespace(Thread=thread_class)
+        )
+
+        manager_factory()
+
+        thread_class.assert_not_called()
+
     def test_remote_check_runs_in_a_daemon_thread(
-        self, manager_factory: Type[SettingsManager], monkeypatch: pytest.MonkeyPatch
+        self,
+        manager: SettingsManager,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """The network check never blocks start-up: it is a started daemon thread."""
         thread_class = MagicMock(name="Thread")
@@ -198,12 +214,13 @@ class TestInit:
             settings_module, "threading", SimpleNamespace(Thread=thread_class)
         )
 
-        created = manager_factory()
+        thread = manager.start_remote_check()
 
         thread_class.assert_called_once_with(
-            target=created._check_remote_settings, daemon=True
+            target=manager._check_remote_settings, daemon=True
         )
         thread_class.return_value.start.assert_called_once_with()
+        assert thread is thread_class.return_value
 
 
 class TestEnsureUserConfigExists:
@@ -217,18 +234,20 @@ class TestEnsureUserConfigExists:
         shipped_directory: Path,
     ) -> None:
         """A first start copies ``settings.json`` and ``user_settings.json``."""
-        assert system_file.read_bytes() == (
-            shipped_directory / "settings.json"
-        ).read_bytes()
-        assert user_file.read_bytes() == (
-            shipped_directory / "user_settings.json"
-        ).read_bytes()
+        assert (
+            system_file.read_bytes()
+            == (shipped_directory / "settings.json").read_bytes()
+        )
+        assert (
+            user_file.read_bytes()
+            == (shipped_directory / "user_settings.json").read_bytes()
+        )
 
     def test_missing_config_directory_is_created_with_its_parents(
         self,
         isolated_home: Path,
         config_dir: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """``~/.config`` does not have to exist beforehand."""
         assert not (isolated_home / ".config").exists()
@@ -240,7 +259,7 @@ class TestEnsureUserConfigExists:
     def test_existing_directory_and_unrelated_files_are_kept(
         self,
         write_raw_config: Callable[[str, CorruptContent], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Pre-existing directories are reused, not recreated."""
         stray_file = write_raw_config("notes.txt", "keep me")
@@ -254,7 +273,7 @@ class TestEnsureUserConfigExists:
         shipped_settings: Dict[str, Any],
         write_json_config: Callable[[str, Any], Path],
         system_file: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """An up-to-date installed file is not overwritten."""
         installed = {"version": shipped_settings["version"], "marker": "installed"}
@@ -280,16 +299,17 @@ class TestEnsureUserConfigExists:
         write_json_config: Callable[[str, Any], Path],
         system_file: Path,
         shipped_directory: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Outdated installed settings are replaced by the shipped file."""
         write_json_config("settings.json", installed)
 
         manager_factory()
 
-        assert system_file.read_bytes() == (
-            shipped_directory / "settings.json"
-        ).read_bytes()
+        assert (
+            system_file.read_bytes()
+            == (shipped_directory / "settings.json").read_bytes()
+        )
 
     @pytest.mark.parametrize("installed_version", ["2.0.2", "10.0", "99.0"])
     def test_system_file_with_a_newer_version_is_kept(
@@ -297,7 +317,7 @@ class TestEnsureUserConfigExists:
         installed_version: str,
         write_json_config: Callable[[str, Any], Path],
         system_file: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Settings newer than the shipped ones are not downgraded."""
         installed = {"version": installed_version, "marker": "installed"}
@@ -332,22 +352,23 @@ class TestEnsureUserConfigExists:
         write_raw_config: Callable[[str, CorruptContent], Path],
         system_file: Path,
         shipped_directory: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Any failure while reading the installed file triggers a fresh copy."""
         write_raw_config("settings.json", content)
 
         manager_factory()
 
-        assert system_file.read_bytes() == (
-            shipped_directory / "settings.json"
-        ).read_bytes()
+        assert (
+            system_file.read_bytes()
+            == (shipped_directory / "settings.json").read_bytes()
+        )
 
     def test_existing_user_file_is_never_overwritten(
         self,
         write_raw_config: Callable[[str, CorruptContent], Path],
         user_file: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Customisations survive a restart."""
         custom_content = '{"directory_creation_threshold": 42}'
@@ -361,7 +382,7 @@ class TestEnsureUserConfigExists:
         self,
         write_raw_config: Callable[[str, CorruptContent], Path],
         user_file: Path,
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         fake_popen: MagicMock,
     ) -> None:
         """Only the system file is auto-repaired; the user file is never touched."""
@@ -382,9 +403,10 @@ class TestEnsureUserConfigExists:
 
         manager._ensure_user_config_exists()
 
-        assert user_file.read_bytes() == (
-            shipped_directory / "user_settings.json"
-        ).read_bytes()
+        assert (
+            user_file.read_bytes()
+            == (shipped_directory / "user_settings.json").read_bytes()
+        )
 
     def test_deleted_system_file_is_recreated_from_the_shipped_one(
         self,
@@ -397,9 +419,10 @@ class TestEnsureUserConfigExists:
 
         manager._ensure_user_config_exists()
 
-        assert system_file.read_bytes() == (
-            shipped_directory / "settings.json"
-        ).read_bytes()
+        assert (
+            system_file.read_bytes()
+            == (shipped_directory / "settings.json").read_bytes()
+        )
 
     def test_nothing_is_copied_when_the_shipped_settings_are_missing(
         self,
@@ -479,7 +502,10 @@ class TestLoadJsonFile:
 
 MERGE_CASES = [
     pytest.param(
-        {"version": "1"}, {"theme": "dark"}, {"version": "1", "theme": "dark"}, id="new-key"
+        {"version": "1"},
+        {"theme": "dark"},
+        {"version": "1", "theme": "dark"},
+        id="new-key",
     ),
     pytest.param(
         {"threshold": 5}, {"threshold": 10}, {"threshold": 10}, id="scalar-override"
@@ -509,7 +535,10 @@ MERGE_CASES = [
         id="list-reorder-has-no-effect",
     ),
     pytest.param(
-        {"formats": ["PNG"]}, {"formats": []}, {"formats": ["PNG"]}, id="empty-override-list"
+        {"formats": ["PNG"]},
+        {"formats": []},
+        {"formats": ["PNG"]},
+        id="empty-override-list",
     ),
     pytest.param(
         {"formats": []},
@@ -530,22 +559,38 @@ MERGE_CASES = [
         id="list-of-dicts",
     ),
     pytest.param(
-        {"section": {"key": 1}}, {"section": ["item"]}, {"section": ["item"]}, id="list-over-dict"
+        {"section": {"key": 1}},
+        {"section": ["item"]},
+        {"section": ["item"]},
+        id="list-over-dict",
     ),
     pytest.param(
-        {"section": ["item"]}, {"section": {"key": 1}}, {"section": {"key": 1}}, id="dict-over-list"
+        {"section": ["item"]},
+        {"section": {"key": 1}},
+        {"section": {"key": 1}},
+        id="dict-over-list",
     ),
     pytest.param(
         {"section": {"key": 1}}, {"section": 5}, {"section": 5}, id="scalar-over-dict"
     ),
     pytest.param(
-        {"section": 5}, {"section": {"key": 1}}, {"section": {"key": 1}}, id="dict-over-scalar"
+        {"section": 5},
+        {"section": {"key": 1}},
+        {"section": {"key": 1}},
+        id="dict-over-scalar",
     ),
     pytest.param(
-        {"section": ["item"]}, {"section": "text"}, {"section": "text"}, id="string-over-list"
+        {"section": ["item"]},
+        {"section": "text"},
+        {"section": "text"},
+        id="string-over-list",
     ),
-    pytest.param({"enabled": True}, {"enabled": None}, {"enabled": None}, id="none-wins"),
-    pytest.param({"threshold": 1}, {"threshold": True}, {"threshold": True}, id="bool-over-int"),
+    pytest.param(
+        {"enabled": True}, {"enabled": None}, {"enabled": None}, id="none-wins"
+    ),
+    pytest.param(
+        {"threshold": 1}, {"threshold": True}, {"threshold": True}, id="bool-over-int"
+    ),
     pytest.param(
         {"section": {"key": 1}},
         {"other": {"key": 2}},
@@ -596,7 +641,7 @@ class TestLoadSettings:
     def test_user_values_override_and_extend_the_system_settings(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -626,7 +671,7 @@ class TestLoadSettings:
     def test_empty_user_object_leaves_the_system_settings_untouched(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -769,10 +814,11 @@ class TestLoadSettings:
         self,
         content: str,
         write_raw_config: Callable[[str, CorruptContent], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
         logger_warning: MagicMock,
+        context: AppContext,
     ) -> None:
         """A desktop notification is raised and the system settings stay in effect."""
         write_raw_config("user_settings.json", content)
@@ -780,14 +826,19 @@ class TestLoadSettings:
         merged = manager_factory().load_settings()
 
         assert merged == shipped_settings
-        argv, keyword_arguments = expected_notification_call()
+        argv, keyword_arguments = expected_notification_call(context)
         fake_popen.assert_called_once_with(argv, **keyword_arguments)
         logger_warning.assert_any_call("User settings file corrupted, using defaults")
 
-    def test_notification_text_names_the_user_file(self) -> None:
+    def test_notification_text_names_the_user_file(self, context: AppContext) -> None:
         """The message tells the user which file to fix."""
-        assert text.Notifications.USER_SETTINGS_CORRUPTED_TITLE == "Settings Error"
-        assert "user_settings.json" in text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE
+        assert (
+            context.text.Notifications.USER_SETTINGS_CORRUPTED_TITLE == "Settings Error"
+        )
+        assert (
+            "user_settings.json"
+            in context.text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE
+        )
 
     @pytest.mark.parametrize(
         "error",
@@ -802,7 +853,7 @@ class TestLoadSettings:
         self,
         error: OSError,
         write_raw_config: Callable[[str, CorruptContent], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -844,7 +895,7 @@ class TestLoadSettings:
         self,
         raw_json: str,
         write_raw_config: Callable[[str, CorruptContent], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -858,7 +909,7 @@ class TestLoadSettings:
     def test_user_file_with_invalid_utf8_falls_back_to_the_defaults(
         self,
         write_raw_config: Callable[[str, CorruptContent], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
         fake_popen: MagicMock,
     ) -> None:
@@ -920,7 +971,9 @@ class TestGet:
         """Existing keys come from the merged settings."""
         assert manager.get("version") == shipped_settings["version"]
 
-    def test_unknown_key_returns_none_by_default(self, manager: SettingsManager) -> None:
+    def test_unknown_key_returns_none_by_default(
+        self, manager: SettingsManager
+    ) -> None:
         """The default ``default`` is ``None``."""
         assert manager.get("no_such_setting") is None
 
@@ -931,7 +984,9 @@ class TestGet:
         assert manager.get("no_such_setting", 30000) == 30000
 
     @pytest.mark.parametrize(
-        "stored", [False, 0, "", [], {}, None], ids=["false", "zero", "empty-str", "list", "dict", "none"]
+        "stored",
+        [False, 0, "", [], {}, None],
+        ids=["false", "zero", "empty-str", "list", "dict", "none"],
     )
     def test_falsy_stored_values_are_not_replaced_by_the_default(
         self, stored: Any, manager: SettingsManager
@@ -970,7 +1025,7 @@ class TestSpecialRules:
     def test_user_rules_are_listed_before_the_shipped_ones(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
     ) -> None:
         """The list merge puts customisations first."""
@@ -1005,7 +1060,7 @@ class TestSpecialRules:
     def test_find_ignores_the_case_of_the_rule_fields(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """User rules written in lower case still match."""
         user_rule = {"from": "svg", "to": "webp", "command": "convert '{input}'"}
@@ -1016,7 +1071,7 @@ class TestSpecialRules:
     def test_first_matching_rule_wins(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """Among duplicates, the one listed first is returned."""
         first = {"from": "SVG", "to": "WEBP", "command": "first"}
@@ -1028,7 +1083,7 @@ class TestSpecialRules:
     def test_user_rule_overrides_the_shipped_rule_for_the_same_pair(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """User rules are prepended, so they win over built-in ones."""
         user_rule = {"from": "PDF", "to": "JPEG", "command": "custom '{input}'"}
@@ -1121,7 +1176,7 @@ class TestOutputRestrictedFormats:
     def test_user_restrictions_extend_the_shipped_ones(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         shipped_settings: Dict[str, Any],
     ) -> None:
         """The list merge adds user entries without dropping built-in ones."""
@@ -1211,7 +1266,7 @@ class TestDefaultFormats:
         ["OFFICE", "SPREADSHEET", "PRESENTATION", "MARKUP", "DATA"],
     )
     def test_every_real_group_has_a_builtin_default(
-        self, group_name: str, manager: SettingsManager
+        self, group_name: str, manager: SettingsManager, context: AppContext
     ) -> None:
         """Without a ``default_formats`` section no real group may end up empty."""
         del manager._merged_settings["default_formats"]
@@ -1220,17 +1275,19 @@ class TestDefaultFormats:
 
         assert formats
         assert all(
-            format_config.get_format_group(format_name) == group_name
+            context.formats.get_format_group(format_name) == group_name
             for format_name in formats
         )
 
     def test_user_formats_that_are_new_are_prepended(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """A format the user adds becomes the first choice."""
-        write_json_config("user_settings.json", {"default_formats": {"IMAGE": ["WEBP"]}})
+        write_json_config(
+            "user_settings.json", {"default_formats": {"IMAGE": ["WEBP"]}}
+        )
 
         assert manager_factory().get_default_formats("IMAGE") == [
             "WEBP",
@@ -1241,7 +1298,7 @@ class TestDefaultFormats:
     def test_user_order_decides_the_first_choice(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
     ) -> None:
         """A user who lists ``["JPEG", "PNG"]`` expects JPEG first."""
         write_json_config(
@@ -1298,7 +1355,9 @@ class TestCachesAfterReload:
     ) -> None:
         """A default format added to the user file shows up after a reload."""
         assert manager.get_default_formats("IMAGE") == ["PNG", "JPEG"]
-        write_json_config("user_settings.json", {"default_formats": {"IMAGE": ["WEBP"]}})
+        write_json_config(
+            "user_settings.json", {"default_formats": {"IMAGE": ["WEBP"]}}
+        )
 
         manager.load_settings(force_reload=True)
 
@@ -1338,7 +1397,7 @@ class TestCheckRemoteSettings:
         self,
         flag: Any,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         remote_settings: RemoteSettings,
         check_remote_settings: Callable[[SettingsManager], None],
         timestamp_file: Path,
@@ -1450,7 +1509,7 @@ class TestCheckRemoteSettings:
         age_days: float,
         expect_check: bool,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         remote_settings: RemoteSettings,
         check_remote_settings: Callable[[SettingsManager], None],
         timestamp_file: Path,
@@ -1562,7 +1621,7 @@ class TestCheckRemoteSettings:
     def test_newer_remote_version_replaces_the_system_file_and_reloads(
         self,
         write_json_config: Callable[[str, Any], Path],
-        manager_factory: Type[SettingsManager],
+        manager_factory: Callable[[], SettingsManager],
         remote_settings: RemoteSettings,
         check_remote_settings: Callable[[SettingsManager], None],
         system_file: Path,
@@ -1777,166 +1836,165 @@ class TestCheckRemoteSettings:
 
 
 class TestGetConverterTemplate:
-    """The module-level ``get_converter_template`` function."""
+    """``SettingsManager.get_converter_template``."""
 
     def test_by_target_template_is_returned_without_a_rule(
-        self, shipped_settings: Dict[str, Any]
+        self, shipped_settings: Dict[str, Any], context: AppContext
     ) -> None:
         """Format-specific templates win and carry no rule dictionary."""
         expected = shipped_settings["image_rules"]["by_target"]["PNG"]
 
-        assert get_converter_template("image", "PNG") == (expected, None)
+        assert context.settings.get_converter_template("image", "PNG") == (
+            expected,
+            None,
+        )
 
     @pytest.mark.parametrize("target", ["png", "Png", "pNG"])
     def test_target_lookup_is_case_insensitive(
-        self, target: str, override_settings: Callable[..., Dict[str, Any]]
+        self,
+        target: str,
+        override_settings: Callable[..., Dict[str, Any]],
+        context: AppContext,
     ) -> None:
         """The target is upper-cased before the ``by_target`` lookup."""
         override_settings(
             image_rules={"by_target": {"PNG": "png-command"}, "default": "fallback"}
         )
 
-        assert get_converter_template("image", target) == ("png-command", None)
+        assert context.settings.get_converter_template("image", target) == (
+            "png-command",
+            None,
+        )
 
     def test_other_targets_use_the_default_template_and_return_the_rule(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """The general template comes with its whole rule dictionary."""
         rules = {"by_target": {"PNG": "png-command"}, "default": "default-command"}
         override_settings(image_rules=rules)
 
-        template, rule = get_converter_template("image", "BMP")
+        template, rule = context.settings.get_converter_template("image", "BMP")
 
         assert template == "default-command"
         assert rule == rules
 
     def test_list_templates_are_passed_through_unchanged(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """Multi-step templates stay lists; joining happens later."""
         steps = ["first '{input}' '{temp_dir}'", "second '{temp_dir}' '{output}'"]
         override_settings(office_rules={"by_target": {"PDF": steps}, "default": steps})
 
-        by_target_template, _ = get_converter_template("office", "pdf")
-        default_template, _ = get_converter_template("office", "ODT")
+        by_target_template, _ = context.settings.get_converter_template("office", "pdf")
+        default_template, _ = context.settings.get_converter_template("office", "ODT")
 
         assert by_target_template == steps
         assert default_template == steps
 
-    def test_shipped_multi_step_templates_are_lists(self) -> None:
+    def test_shipped_multi_step_templates_are_lists(self, context: AppContext) -> None:
         """Office and archive conversions are shipped as step lists."""
-        office_template, _ = get_converter_template("office", "PDF")
-        archive_template, _ = get_converter_template("archive", "ZIP")
+        office_template, _ = context.settings.get_converter_template("office", "PDF")
+        archive_template, _ = context.settings.get_converter_template("archive", "ZIP")
 
         assert isinstance(office_template, list)
         assert isinstance(archive_template, list)
 
     def test_missing_default_returns_no_template(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """A section without a general template cannot convert other targets."""
         override_settings(image_rules={"by_target": {"PNG": "png-command"}})
 
-        template, _ = get_converter_template("image", "BMP")
+        template, _ = context.settings.get_converter_template("image", "BMP")
 
         assert template is None
 
     def test_section_without_by_target_uses_the_default(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """``by_target`` is optional."""
         override_settings(audio_rules={"default": "default-command"})
 
-        template, rule = get_converter_template("audio", "MP3")
+        template, rule = context.settings.get_converter_template("audio", "MP3")
 
         assert template == "default-command"
         assert rule == {"default": "default-command"}
 
     @pytest.mark.parametrize("converter_type", ["bogus", "", "IMAGE", "document"])
     def test_unknown_converter_type_returns_no_template(
-        self, converter_type: str
+        self, converter_type: str, context: AppContext
     ) -> None:
         """Only lower-case, configured section names resolve."""
-        template, _ = get_converter_template(converter_type, "PNG")
+        template, _ = context.settings.get_converter_template(converter_type, "PNG")
 
         assert template is None
 
     def test_special_type_finds_the_rule_by_the_input_file_extension(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """The source format comes from the input file name."""
         rule = {"from": "SVG", "to": "PNG", "command": "convert '{input}' '{output}'"}
         override_settings(special_rules=[rule])
 
-        result = get_converter_template(
-            "special", "png", input_file=Path("/photos/logo.svg")
-        )
+        result = context.settings.get_converter_template("special", "png", "SVG")
 
         assert result == (rule["command"], rule)
 
     def test_special_type_passes_list_commands_through(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """Step lists are returned as they are stored."""
         steps = ["first '{input}' '{temp_dir}'", "second '{temp_dir}' '{output}'"]
         rule = {"from": "ODS", "to": "JSON", "command": steps}
         override_settings(special_rules=[rule])
 
-        template, found_rule = get_converter_template(
-            "special", "JSON", input_file=Path("/data/table.ods")
+        template, found_rule = context.settings.get_converter_template(
+            "special", "JSON", "ODS"
         )
 
         assert template == steps
         assert found_rule == rule
 
-    def test_special_type_resolves_compound_extensions(
-        self, override_settings: Callable[..., Dict[str, Any]]
+    def test_special_type_matches_compound_source_formats(
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
-        """``archive.tar.gz`` is a ``TAR.GZ`` source, not ``GZ``."""
+        """A ``TAR.GZ`` source format finds the ``TAR.GZ`` rule."""
         rule = {"from": "TAR.GZ", "to": "ZIP", "command": "repack '{input}'"}
         override_settings(special_rules=[rule])
 
-        template, _ = get_converter_template(
-            "special", "ZIP", input_file=Path("/backups/archive.tar.gz")
+        template, _ = context.settings.get_converter_template(
+            "special", "ZIP", "TAR.GZ"
         )
 
         assert template == "repack '{input}'"
 
-    @pytest.mark.parametrize(
-        "input_file",
-        [None, Path("/photos/no_extension")],
-        ids=["no-input-file", "no-extension"],
-    )
     def test_special_type_without_a_source_format_finds_nothing(
         self,
-        input_file: Optional[Path],
         override_settings: Callable[..., Dict[str, Any]],
         logger_warning: MagicMock,
+        context: AppContext,
     ) -> None:
         """Without a source format no special rule can match."""
         override_settings(
             special_rules=[{"from": "SVG", "to": "PNG", "command": "convert"}]
         )
 
-        assert get_converter_template("special", "PNG", input_file=input_file) == (
+        assert context.settings.get_converter_template("special", "PNG") == (
             None,
             None,
         )
-        logger_warning.assert_any_call(
-            "No special rule found for {} -> {}", "", "PNG"
-        )
+        logger_warning.assert_any_call("No special rule found for {} -> {}", "", "PNG")
 
     def test_special_type_without_a_matching_rule_finds_nothing(
         self,
         override_settings: Callable[..., Dict[str, Any]],
         logger_warning: MagicMock,
+        context: AppContext,
     ) -> None:
         """An unknown conversion yields neither template nor rule."""
         override_settings(special_rules=[])
 
-        result = get_converter_template(
-            "special", "PNG", input_file=Path("/photos/logo.svg")
-        )
+        result = context.settings.get_converter_template("special", "PNG", "SVG")
 
         assert result == (None, None)
         logger_warning.assert_any_call(
@@ -1958,19 +2016,18 @@ class TestGetConverterTemplate:
         rule: Dict[str, Any],
         override_settings: Callable[..., Dict[str, Any]],
         logger_warning: MagicMock,
+        context: AppContext,
     ) -> None:
         """A rule that has no command cannot be executed."""
         override_settings(special_rules=[rule])
 
-        result = get_converter_template(
-            "special", "PNG", input_file=Path("/photos/logo.svg")
-        )
+        result = context.settings.get_converter_template("special", "PNG", "SVG")
 
         assert result == (None, None)
         logger_warning.assert_any_call("Special rule found but has no command")
 
     def test_special_type_ignores_the_regular_rule_sections(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """``special_rules`` is the only source for the special type."""
         override_settings(
@@ -1978,8 +2035,6 @@ class TestGetConverterTemplate:
             image_rules={"by_target": {"PNG": "ignored"}, "default": "ignored"},
         )
 
-        result = get_converter_template(
-            "special", "PNG", input_file=Path("/photos/logo.svg")
-        )
+        result = context.settings.get_converter_template("special", "PNG", "SVG")
 
         assert result == (None, None)

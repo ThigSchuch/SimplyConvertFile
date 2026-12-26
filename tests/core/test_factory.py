@@ -5,10 +5,9 @@ from typing import List
 
 import pytest
 
-from simplyconvertfile.config import format_config
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 from simplyconvertfile.core.factory import ConverterFactory
-from simplyconvertfile.utils.validation import FileValidator
 
 SAMPLE_SOURCES = [
     "photo.jpg",
@@ -40,19 +39,22 @@ class TestSupportedConversions:
         ],
     )
     def test_returns_a_converter(
-        self, tmp_path: Path, filename: str, target_format: str
+        self, tmp_path: Path, filename: str, target_format: str, context: AppContext
     ) -> None:
         """The same class is used for every kind of conversion."""
         converter = ConverterFactory.create_converter(
-            tmp_path / filename, target_format
+            context, tmp_path / filename, target_format
         )
 
         assert type(converter) is Converter
         assert converter.format == target_format.upper()
 
-    def test_arguments_reach_the_converter(self, tmp_path: Path) -> None:
+    def test_arguments_reach_the_converter(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Batch mode, output folder and options are passed through."""
         converter = ConverterFactory.create_converter(
+            context,
             tmp_path / "photo.jpg",
             "PNG",
             batch_mode=True,
@@ -66,24 +68,28 @@ class TestSupportedConversions:
         assert converter.target_file == tmp_path / "out" / "photo.png"
         assert converter.timeout_ms == 99
 
-    def test_defaults_to_interactive_mode(self, tmp_path: Path) -> None:
+    def test_defaults_to_interactive_mode(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Without options the converter shows dialogs."""
-        converter = ConverterFactory.create_converter(tmp_path / "photo.jpg", "PNG")
+        converter = ConverterFactory.create_converter(
+            context, tmp_path / "photo.jpg", "PNG"
+        )
 
         assert converter.batch_mode is False
         assert converter.output_dir is None
 
     @pytest.mark.parametrize("source", SAMPLE_SOURCES)
     def test_every_offered_target_gets_a_working_converter(
-        self, tmp_path: Path, source: str
+        self, tmp_path: Path, source: str, context: AppContext
     ) -> None:
         """Each format the menu offers for a file can actually be built."""
-        source_format = FileValidator.get_file_format(Path(source))
+        source_format = context.validator.get_file_format(Path(source))
         problems: List[str] = []
 
-        for target_format in format_config.get_available_formats(source_format):
+        for target_format in context.formats.get_available_formats(source_format):
             converter = ConverterFactory.create_converter(
-                tmp_path / source, target_format, batch_mode=True
+                context, tmp_path / source, target_format, batch_mode=True
             )
             if converter is None:
                 problems.append(f"{target_format}: no converter")
@@ -107,11 +113,11 @@ class TestUnsupportedConversions:
         ],
     )
     def test_returns_none(
-        self, tmp_path: Path, filename: str, target_format: str
+        self, tmp_path: Path, filename: str, target_format: str, context: AppContext
     ) -> None:
         """A target the source cannot be converted to is refused."""
         converter = ConverterFactory.create_converter(
-            tmp_path / filename, target_format
+            context, tmp_path / filename, target_format
         )
 
         assert converter is None

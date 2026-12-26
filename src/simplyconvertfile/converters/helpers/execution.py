@@ -14,9 +14,8 @@ import time
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Union
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
 
 from .commands import Step
 from .constants import SHELL_BUILTINS
@@ -94,6 +93,7 @@ class SubprocessResult:
         stdout: str = "",
         stderr: str = "",
         command: str = "",
+        failed_message: str = "",
     ):
         """Initialize subprocess result.
 
@@ -102,11 +102,13 @@ class SubprocessResult:
             stdout: Captured standard output.
             stderr: Captured standard error.
             command: The command that was executed.
+            failed_message: Generic message used when there is no output.
         """
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
         self.command = command
+        self.failed_message = failed_message
         self.success = returncode == 0
 
     @property
@@ -125,7 +127,7 @@ class SubprocessResult:
             >>> print(result.error_output)
             ffmpeg: command not found
         """
-        return self.stderr or self.stdout or text.Operations.FAILED_MESSAGE
+        return self.stderr or self.stdout or self.failed_message
 
 
 class CommandExecutor:
@@ -142,7 +144,9 @@ class CommandExecutor:
 
     Examples:
         >>> def cancel_check(): return False
-        >>> executor = CommandExecutor(cancel_check=cancel_check, batch_mode=False)
+        >>> executor = CommandExecutor(
+        ...     context, cancel_check=cancel_check, batch_mode=False
+        ... )
         >>> result = executor.execute_steps([Step.from_argv(["echo", "hello"])])
         >>> print(result.success)
         True
@@ -150,6 +154,7 @@ class CommandExecutor:
 
     def __init__(
         self,
+        context: AppContext,
         cancel_check: Optional[Callable[[], bool]] = None,
         batch_mode: bool = False,
         allow_dangerous_commands: bool = False,
@@ -158,6 +163,7 @@ class CommandExecutor:
         """Initialize the command executor.
 
         Args:
+            context: Application services.
             cancel_check: Optional callback function that returns True if
                          the operation should be cancelled.
             batch_mode: Whether operating in batch mode, affecting progress
@@ -171,12 +177,14 @@ class CommandExecutor:
                                         Only used when allow_dangerous_commands
                                         is True.
         """
+        self.logger = context.logger
+        self.text = context.text
         self.cancel_check = cancel_check
         self.batch_mode = batch_mode
         self._cancelled = False
         self._allow_dangerous_commands = allow_dangerous_commands
         self._dangerous_command_confirm_fn = dangerous_command_confirm_fn
-        self._sanitizer = CommandSanitizer()
+        self._sanitizer = CommandSanitizer(context.logger, context.text)
 
     def execute_steps(
         self,
@@ -205,15 +213,15 @@ class CommandExecutor:
             >>> print(result.success)
             True
         """
-        logger.debug("Executing steps: {}", [step.command_line for step in steps])
+        self.logger.debug("Executing steps: {}", [step.command_line for step in steps])
         if not steps:
-            logger.error("Empty command provided")
+            self.logger.error("Empty command provided")
             return CommandExecutionResult(
-                success=False, error_message=text.Operations.EMPTY_COMMAND_MESSAGE
+                success=False, error_message=self.text.Operations.EMPTY_COMMAND_MESSAGE
             )
 
         if self._is_cancelled():
-            logger.info("Command execution cancelled before start")
+            self.logger.info("Command execution cancelled before start")
             return CommandExecutionResult(
                 success=False, cancelled=True, error_message="Operation cancelled"
             )
@@ -294,6 +302,7 @@ class CommandExecutor:
                     returncode=1,
                     stderr=f"cd: {step.argv[1]}: No such file or directory",
                     command=step.command_line,
+                    failed_message=self.text.Operations.FAILED_MESSAGE,
                 )
             elif step.uses_shell:
                 result = self.run_cancellable_command(
@@ -321,15 +330,15 @@ class CommandExecutor:
 
             previous_result = result
 
-        logger.debug("Steps completed, cancelled={}", self._cancelled)
+        self.logger.debug("Steps completed, cancelled={}", self._cancelled)
         return CommandExecutionResult(
             success=True,
             command=result.command if result else None,
             cancelled=self._cancelled,
         )
 
-    @staticmethod
     def _step_error_message(
+        self,
         step: Step,
         result: SubprocessResult,
         previous_result: Optional[SubprocessResult],
@@ -354,22 +363,22 @@ class CommandExecutor:
         is_validation_step = len(argv) >= 3 and argv[0] == "test" and argv[1] == "-f"
 
         if is_validation_step and previous_result:
-            return text.Operations.FILE_VALIDATION_FAILED_MESSAGE.format(
+            return self.text.Operations.FILE_VALIDATION_FAILED_MESSAGE.format(
                 file=argv[2], previous_error=previous_result.error_output or ""
             )
 
         if total_steps == 1:
             return result.error_output
 
-        return text.Operations.CHAINED_COMMAND_STEP_FAILED_MESSAGE.format(
+        return self.text.Operations.CHAINED_COMMAND_STEP_FAILED_MESSAGE.format(
             step=step_index + 1,
             total=total_steps,
             error=result.error_output,
             command=step.command_line,
         )
 
-    @staticmethod
     def run_cancellable_command(
+        self,
         command: Union[str, List[str]],
         shell: bool = False,
         cwd: Optional[Path] = None,
@@ -394,7 +403,7 @@ class CommandExecutor:
                             and command string.
 
         Examples:
-            >>> result = CommandExecutor.run_cancellable_command(
+            >>> result = executor.run_cancellable_command(
             ...     ["echo", "hello"],
             ...     cancel_check=lambda: False
             ... )
@@ -403,20 +412,21 @@ class CommandExecutor:
         """
         cmd_str = command if isinstance(command, str) else shlex.join(command)
 
-        logger.debug(
+        self.logger.debug(
             "Running cancellable command: {}, shell: {}, cwd: {}", cmd_str, shell, cwd
         )
 
         if cancel_check and cancel_check():
-            logger.info("Command cancelled before execution")
+            self.logger.info("Command cancelled before execution")
             return SubprocessResult(
                 returncode=-1,
-                stderr=text.Operations.CANCELLED_BY_USER_MESSAGE,
+                stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
                 command=cmd_str,
+                failed_message=self.text.Operations.FAILED_MESSAGE,
             )
 
         try:
-            logger.debug("Starting subprocess")
+            self.logger.debug("Starting subprocess")
             process = subprocess.Popen(
                 command,
                 shell=shell,
@@ -456,7 +466,7 @@ class CommandExecutor:
             while process.poll() is None:
                 for _ in range(5):
                     if cancel_check and cancel_check():
-                        logger.info("Command cancelled during execution")
+                        self.logger.info("Command cancelled during execution")
                         with contextlib.suppress(Exception):
                             process.kill()
                         # Wait for drain threads to finish after kill
@@ -464,8 +474,9 @@ class CommandExecutor:
                         stderr_thread.join(timeout=2)
                         return SubprocessResult(
                             returncode=-1,
-                            stderr=text.Operations.CANCELLED_BY_USER_MESSAGE,
+                            stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
                             command=cmd_str,
+                            failed_message=self.text.Operations.FAILED_MESSAGE,
                         )
                     time.sleep(poll_interval / 5)
 
@@ -475,21 +486,25 @@ class CommandExecutor:
 
             stdout = "".join(stdout_chunks)
             stderr = "".join(stderr_chunks)
-            logger.debug("Command completed with return code: {}", process.returncode)
+            self.logger.debug(
+                "Command completed with return code: {}", process.returncode
+            )
 
             return SubprocessResult(
                 returncode=process.returncode,
                 stdout=stdout,
                 stderr=stderr,
                 command=cmd_str,
+                failed_message=self.text.Operations.FAILED_MESSAGE,
             )
 
         except Exception as e:
-            logger.error("Exception during command execution: {}", str(e))
+            self.logger.error("Exception during command execution: {}", str(e))
             return SubprocessResult(
                 returncode=-1,
                 stderr=str(e),
                 command=cmd_str,
+                failed_message=self.text.Operations.FAILED_MESSAGE,
             )
 
     def _is_cancelled(self) -> bool:
@@ -533,10 +548,10 @@ class CommandExecutor:
 
         if not self._allow_dangerous_commands:
             # Hard block — no dialog, just fail
-            error_msg = text.Security.DANGEROUS_COMMAND_BLOCKED_MESSAGE.format(
+            error_msg = self.text.Security.DANGEROUS_COMMAND_BLOCKED_MESSAGE.format(
                 reason=reason, command=cmd_str
             )
-            logger.warning("Dangerous command hard-blocked: {}", cmd_str[:100])
+            self.logger.warning("Dangerous command hard-blocked: {}", cmd_str[:100])
             return CommandExecutionResult(
                 success=False,
                 error_message=error_msg,
@@ -547,13 +562,13 @@ class CommandExecutor:
         if self._dangerous_command_confirm_fn:
             confirmed = self._dangerous_command_confirm_fn(reason, cmd_str)
             if confirmed:
-                logger.info("User confirmed dangerous command: {}", cmd_str[:100])
+                self.logger.info("User confirmed dangerous command: {}", cmd_str[:100])
                 return None  # Proceed
             else:
-                logger.info("User rejected dangerous command: {}", cmd_str[:100])
+                self.logger.info("User rejected dangerous command: {}", cmd_str[:100])
                 return CommandExecutionResult(
                     success=False,
-                    error_message=text.Security.DANGEROUS_COMMAND_BLOCKED_MESSAGE.format(
+                    error_message=self.text.Security.DANGEROUS_COMMAND_BLOCKED_MESSAGE.format(
                         reason=reason, command=cmd_str
                     ),
                     command=cmd_str,
@@ -561,7 +576,7 @@ class CommandExecutor:
                 )
 
         # allow_dangerous_commands is True but no confirm callback — proceed
-        logger.warning(
+        self.logger.warning(
             "Dangerous command allowed without confirmation (no callback): {}",
             cmd_str[:100],
         )
@@ -585,7 +600,7 @@ class ProgressManager:
         _max_cancelling_timeouts: Maximum timeouts before forced cleanup.
 
     Examples:
-        >>> manager = ProgressManager(batch_mode=False)
+        >>> manager = ProgressManager(context, batch_mode=False)
         >>> def execution(): return CommandExecutionResult(success=True)
         >>> result = manager.execute_with_progress(
         ...     execution, "Converting file..."
@@ -593,14 +608,21 @@ class ProgressManager:
     """
 
     def __init__(
-        self, batch_mode: bool = False, cancel_callback: Optional[Callable] = None
+        self,
+        context: AppContext,
+        batch_mode: bool = False,
+        cancel_callback: Optional[Callable] = None,
     ):
         """Initialize the progress manager.
 
         Args:
+            context: Application services.
             batch_mode: Whether to operate in batch mode without UI dialogs.
             cancel_callback: Optional callback to execute when cancelled.
         """
+        self.context = context
+        self.logger = context.logger
+        self.text = context.text
         self.batch_mode = batch_mode
         self._progress_window: Optional[ProgressbarDialogWindow] = None
         self._cancelled = False
@@ -643,6 +665,7 @@ class ProgressManager:
             return execution_func()
 
         self._progress_window = ProgressbarDialogWindow(
+            self.context,
             message=message,
             timeout_callback=self._make_progress_callback(timeout_callback),
             timeout_ms=timeout_ms,
@@ -716,8 +739,8 @@ class ProgressManager:
             for button in buttons:
                 if isinstance(button, Gtk.Button):
                     label = button.get_label()
-                    if label == text.UI.CANCEL_BUTTON_LABEL:
-                        button.set_label(text.UI.CANCELLING_BUTTON_LABEL)
+                    if label == self.text.UI.CANCEL_BUTTON_LABEL:
+                        button.set_label(self.text.UI.CANCELLING_BUTTON_LABEL)
                         button.set_sensitive(False)
                         break
 

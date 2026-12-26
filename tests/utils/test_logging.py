@@ -7,8 +7,9 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.utils import logging as logging_module
-from simplyconvertfile.utils.logging import LogColors, Logger, logger
+from simplyconvertfile.utils.logging import LogColors, Logger
 
 LEVELS = [
     pytest.param("debug", "DEBUG", LogColors.DEBUG, id="debug"),
@@ -112,17 +113,29 @@ def test_creating_a_logger_does_not_touch_the_filesystem(isolated_home: Path) ->
     assert list(isolated_home.iterdir()) == []
 
 
-def test_module_singleton_was_built_against_the_session_home(
-    session_home: Path, capsys: pytest.CaptureFixture[str]
+def test_context_logger_was_built_against_the_session_home(
+    context: AppContext, session_home: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The shared logger points at the throw-away home and stays silent."""
+    """The logger in the context points at the throw-away home and stays silent."""
     expected_path = session_home / ".config" / "simplyconvertfile" / "DEBUG"
 
-    logger.info("never shown {}", "anywhere")
+    context.logger.info("never shown {}", "anywhere")
 
-    assert isinstance(logger, Logger)
-    assert logger._debug_file_path == expected_path
+    assert isinstance(context.logger, Logger)
+    assert context.logger._debug_file_path == expected_path
     assert capsys.readouterr().out == ""
+
+
+def test_importing_the_module_creates_no_shared_logger() -> None:
+    """Loggers are created by the application context, not at import time."""
+    assert not hasattr(logging_module, "logger")
+
+
+def test_an_explicit_debug_file_path_is_used(tmp_path: Path) -> None:
+    """A path passed to the constructor replaces the default location."""
+    trigger_file = tmp_path / "DEBUG"
+
+    assert Logger(trigger_file)._debug_file_path == trigger_file
 
 
 @pytest.mark.parametrize("method_name", METHOD_NAMES)

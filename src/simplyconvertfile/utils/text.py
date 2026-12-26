@@ -4,33 +4,39 @@ Internationalization and text utilities for the file converter.
 
 This module handles all text localization and provides a centralized
 location for all user-facing strings in the application.
+
+Nothing runs on import: ``setup_translations`` binds the gettext catalogue and
+``Text`` translates the messages when it is created.
 """
 
 import gettext
+import inspect
 import locale
 import subprocess
 from pathlib import Path
+from typing import Callable, List
 
 from simplyconvertfile import APP_ID
 
-# Locale directory resolution (first match wins):
-# 1. Package-relative po/ directory (development / pip install)
-# 2. System locale directory (/usr/share/locale)
-# 3. User locale directory (~/.local/share/locale) - legacy
 _PACKAGE_DIR = Path(__file__).parent.parent
-_HOME = Path.home()
 
-_locale_dirs = [
-    str(_PACKAGE_DIR / "po"),
-    "/usr/share/locale",
-    str(_HOME / ".local" / "share" / "locale"),
-]
 
-# Ensure system locale is applied for gettext
-try:
-    locale.setlocale(locale.LC_ALL, "")
-except locale.Error:
-    pass
+def get_locale_directories() -> List[str]:
+    """Return the directories that may hold translation catalogues.
+
+    The first directory that exists is used:
+    1. Package-relative po/ directory (development / pip install)
+    2. System locale directory (/usr/share/locale)
+    3. User locale directory (~/.local/share/locale) - legacy
+
+    Returns:
+        List[str]: Candidate directories in priority order.
+    """
+    return [
+        str(_PACKAGE_DIR / "po"),
+        "/usr/share/locale",
+        str(Path.home() / ".local" / "share" / "locale"),
+    ]
 
 
 def _compile_po_files(po_dir: Path) -> None:
@@ -58,35 +64,64 @@ def _compile_po_files(po_dir: Path) -> None:
             pass
 
 
-# Bind to the first locale directory that contains translation files.
-# bindtextdomain overwrites previous calls for the same domain,
-# so only the last call takes effect — we must pick the right one.
-_bound = False
-for _locale_dir in _locale_dirs:
-    _dir = Path(_locale_dir)
-    if _dir.is_dir():
-        # Auto-compile .po → .mo if needed (dev environment / first run)
-        _compile_po_files(_dir)
-        gettext.bindtextdomain(APP_ID, _locale_dir)
-        _bound = True
-        break
+def setup_translations() -> None:
+    """Apply the system locale and bind the gettext catalogue.
 
-if not _bound:
-    gettext.bindtextdomain(APP_ID, _locale_dirs[0])
+    Binds the first locale directory that contains translation files, compiling
+    outdated ``.po`` files first. ``bindtextdomain`` overwrites previous calls
+    for the same domain, so only the right directory may be bound.
+    """
+    try:
+        locale.setlocale(locale.LC_ALL, "")
+    except locale.Error:
+        pass
 
-gettext.textdomain(APP_ID)
+    locale_dirs = get_locale_directories()
+    bound = False
+    for locale_dir in locale_dirs:
+        directory = Path(locale_dir)
+        if directory.is_dir():
+            _compile_po_files(directory)
+            gettext.bindtextdomain(APP_ID, locale_dir)
+            bound = True
+            break
+
+    if not bound:
+        gettext.bindtextdomain(APP_ID, locale_dirs[0])
+
+    gettext.textdomain(APP_ID)
 
 
-def _(message) -> str:
-    """Translate a message using gettext.
+def _(message: str) -> str:
+    """Mark a message for translation without translating it.
+
+    ``Text`` translates the marked messages when it is created, so the
+    catalogue must be bound before that. The name is the gettext keyword, which
+    keeps message extraction working.
 
     Args:
-        message: The message to translate.
+        message: The message to mark.
 
     Returns:
-        str: The translated message, or the original if no translation available.
+        str: The same message.
     """
-    return gettext.gettext(message)
+    return message
+
+
+class TranslatedGroup:
+    """One group of translated messages, such as ``text.UI``."""
+
+    def __init__(self, group: type, translate: Callable[[str], str]) -> None:
+        """Translate every message of a group.
+
+        Args:
+            group: Class holding the untranslated messages.
+            translate: Function that translates a message.
+        """
+        self.__doc__ = group.__doc__
+        for name, message in vars(group).items():
+            if not name.startswith("_"):
+                setattr(self, name, translate(message))
 
 
 class Text:
@@ -106,6 +141,7 @@ class Text:
     All messages support string formatting with named placeholders.
 
     Examples:
+        >>> text = Text()
         >>> text.UI.APPLICATION_TITLE
         'File Converter'
         >>> text.Validation.FILE_NOT_FOUND_MESSAGE.format(path="/tmp/test.jpg")
@@ -350,9 +386,15 @@ class Text:
         FILES_ARGUMENT_HELP = _(
             "File paths to convert (optional; opens picker if none)"
         )
-        GITHUB_LINK_MESSAGE = _("For more info, visit {url}").format(
-            url="https://github.com/ThigSchuch/SimplyConvertFile"
-        )
+        GITHUB_LINK_MESSAGE = _("For more info, visit {url}")
 
+    def __init__(self, translate: Callable[[str], str] = gettext.gettext) -> None:
+        """Translate every message.
 
-text = Text()
+        Args:
+            translate: Function that translates a message. Defaults to gettext,
+                which uses the catalogue bound by ``setup_translations``.
+        """
+        for name, group in vars(type(self)).items():
+            if inspect.isclass(group):
+                setattr(self, name, TranslatedGroup(group, translate))

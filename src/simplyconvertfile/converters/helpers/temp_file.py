@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 from typing import Optional
 
-from simplyconvertfile.config import settings_manager
+from simplyconvertfile.config.settings import SettingsManager
 
 
 class TempFileManager:
@@ -20,12 +20,6 @@ class TempFileManager:
 
     Ensures proper cleanup of temporary files and directories even when errors occur.
     Provides configurable temporary file management with fallback to system defaults.
-
-    Class Attributes:
-        settings: Configuration settings for temporary files from settings manager.
-        TEMP_DIR: Default temporary directory path.
-        TEMP_SUFFIX: Default suffix for temporary files.
-        TEMP_PREFIX: Default prefix for temporary files.
 
     Attributes:
         is_dir: Whether to create a temporary directory instead of a file.
@@ -36,25 +30,21 @@ class TempFileManager:
 
     Examples:
         >>> # Create a temporary file
-        >>> with TempFileManager() as temp_file:
+        >>> with TempFileManager(settings_manager) as temp_file:
         ...     # Use temp_file for operations
         ...     pass
         >>> # File is automatically cleaned up
 
         >>> # Create a temporary directory
-        >>> with TempFileManager(is_dir=True) as temp_dir:
+        >>> with TempFileManager(settings_manager, is_dir=True) as temp_dir:
         ...     # Use temp_dir for operations
         ...     pass
         >>> # Directory is automatically cleaned up
     """
 
-    settings = settings_manager.get("temporary", {})
-    TEMP_DIR: Path = Path(settings.get("directory", "/tmp"))
-    TEMP_SUFFIX: str = settings.get("file_suffix", ".tmp")
-    TEMP_PREFIX: str = settings.get("file_prefix", "convert_file_")
-
     def __init__(
         self,
+        settings_manager: SettingsManager,
         is_dir: bool = False,
         suffix: str = "",
         prefix: str = "",
@@ -63,15 +53,17 @@ class TempFileManager:
         """Initialize the temporary file manager.
 
         Args:
+            settings_manager: Source of the default directory, suffix and prefix.
             is_dir: If True, create a temporary directory instead of a file.
             suffix: File extension for temporary files (uses default if empty).
             prefix: Prefix for temporary file/directory names (uses default if empty).
             directory: Directory to create temporary files in (uses default if None).
         """
+        temporary_settings = settings_manager.get("temporary", {})
         self.is_dir = is_dir
-        self.suffix = suffix or self.TEMP_SUFFIX
-        self.prefix = prefix or self.TEMP_PREFIX
-        self.directory = directory or self.TEMP_DIR
+        self.suffix = suffix or temporary_settings.get("file_suffix", ".tmp")
+        self.prefix = prefix or temporary_settings.get("file_prefix", "convert_file_")
+        self.directory = directory or Path(temporary_settings.get("directory", "/tmp"))
         self.path: Optional[Path] = None
 
         if not self.directory.exists():

@@ -7,7 +7,7 @@ from .dialogs import (
     SelectDropdownDialogWindow,
 )
 from .gi import Gdk, GLib, Gtk
-from .notifications import notification
+from .notifications import NotificationService
 
 __all__ = [
     "gi",
@@ -18,7 +18,7 @@ __all__ = [
     "GLib",
     "Gtk",
     "InfoDialogWindow",
-    "notification",
+    "NotificationService",
     "ProgressbarDialogWindow",
     "SelectDropdownDialogWindow",
 ]

@@ -2,15 +2,15 @@
 
 import pytest
 
-from simplyconvertfile.converters.helpers import constants
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.constants import (
-    DANGEROUS_COMMAND_CATEGORIES,
+    DANGEROUS_COMMAND_CATEGORY_NAMES,
     DANGEROUS_COMMANDS,
     REDIRECT_OPERATORS,
     SHELL_BUILTINS,
     SHELL_OPERATORS,
 )
-from simplyconvertfile.utils import text
+from simplyconvertfile.utils.text import Text
 
 TOOLS_USED_BY_THE_APP = [
     "7z",
@@ -38,9 +38,9 @@ TOOLS_USED_BY_THE_APP = [
     "zip",
 ]
 
-SPECIFIC_CATEGORY_LABELS = {
-    value
-    for attribute, value in vars(text.Security).items()
+SPECIFIC_CATEGORY_NAMES = {
+    attribute
+    for attribute in vars(Text.Security)
     if attribute.startswith("CATEGORY_") and attribute != "CATEGORY_DANGEROUS_OPERATION"
 }
 
@@ -64,11 +64,6 @@ def test_shell_builtins_are_the_commands_without_an_executable() -> None:
 def test_shell_operators_have_no_duplicates() -> None:
     """Each operator appears once."""
     assert len(set(SHELL_OPERATORS)) == len(SHELL_OPERATORS)
-
-
-def test_security_alias_points_to_the_text_catalogue() -> None:
-    """The module-level ``Security`` alias is the translated text namespace."""
-    assert constants.Security is text.Security
 
 
 def test_dangerous_commands_is_a_non_empty_set() -> None:
@@ -113,32 +108,33 @@ def test_core_dangerous_commands_are_listed(command_name: str) -> None:
 
 def test_every_dangerous_command_has_a_category() -> None:
     """No blocked command falls back to the generic label."""
-    assert DANGEROUS_COMMANDS - set(DANGEROUS_COMMAND_CATEGORIES) == set()
+    assert DANGEROUS_COMMANDS - set(DANGEROUS_COMMAND_CATEGORY_NAMES) == set()
 
 
 def test_every_category_belongs_to_a_dangerous_command() -> None:
     """The category table holds no stale entries."""
-    assert set(DANGEROUS_COMMAND_CATEGORIES) - DANGEROUS_COMMANDS == set()
+    assert set(DANGEROUS_COMMAND_CATEGORY_NAMES) - DANGEROUS_COMMANDS == set()
 
 
-def test_category_labels_are_non_empty_security_texts() -> None:
-    """Every label is one of the translated ``CATEGORY_*`` strings."""
-    labels = set(DANGEROUS_COMMAND_CATEGORIES.values())
+def test_category_names_are_translated_security_texts(context: AppContext) -> None:
+    """Every name is a ``CATEGORY_*`` message of the text catalogue."""
+    names = set(DANGEROUS_COMMAND_CATEGORY_NAMES.values())
 
-    assert all(isinstance(label, str) and label for label in labels)
-    assert labels <= SPECIFIC_CATEGORY_LABELS
+    assert names <= SPECIFIC_CATEGORY_NAMES
+    for name in names:
+        label = getattr(context.text.Security, name)
+        assert isinstance(label, str) and label
 
 
-def test_every_specific_category_label_is_used() -> None:
+def test_every_specific_category_is_used() -> None:
     """No translated label is left without a command."""
-    assert set(DANGEROUS_COMMAND_CATEGORIES.values()) == SPECIFIC_CATEGORY_LABELS
+    assert set(DANGEROUS_COMMAND_CATEGORY_NAMES.values()) == SPECIFIC_CATEGORY_NAMES
 
 
-def test_generic_category_label_is_reserved_for_unknown_commands() -> None:
+def test_generic_category_is_reserved_for_unknown_commands() -> None:
     """The fallback label is not attached to any listed command."""
     assert (
-        text.Security.CATEGORY_DANGEROUS_OPERATION
-        not in DANGEROUS_COMMAND_CATEGORIES.values()
+        "CATEGORY_DANGEROUS_OPERATION" not in DANGEROUS_COMMAND_CATEGORY_NAMES.values()
     )
 
 

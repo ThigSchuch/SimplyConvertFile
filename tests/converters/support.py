@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from unittest.mock import MagicMock
 
+from simplyconvertfile.context import AppContext
+
 LOG_ENV_VARIABLE = "FAKE_TOOL_LOG"
 PID_ENV_VARIABLE = "FAKE_TOOL_PID"
 
@@ -191,11 +193,16 @@ class ProgressWindowController:
         return self.windows[-1]
 
     def create(
-        self, message: str, timeout_callback: Callable[..., Any], timeout_ms: int
+        self,
+        context: AppContext,
+        message: str,
+        timeout_callback: Callable[..., Any],
+        timeout_ms: int,
     ) -> FakeProgressWindow:
         """Build a window; used in place of the ``ProgressbarDialogWindow`` class.
 
         Args:
+            context: Application services the real window would receive.
             message: Text shown above the progress bar.
             timeout_callback: Callback ``ProgressManager`` registered.
             timeout_ms: Milliseconds between callback invocations.

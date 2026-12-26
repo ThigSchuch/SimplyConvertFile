@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 from typing import Dict, Optional
 
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.utils.logging import Logger
 
 
 class UsageTracker:
@@ -41,17 +41,25 @@ class UsageTracker:
         'PNG'
     """
 
-    def __init__(self) -> None:
+    def __init__(self, logger: Logger, usage_file: Optional[Path] = None) -> None:
         """Initialize the usage tracker.
 
         Sets up the usage tracking file path and loads existing usage data.
 
+        Args:
+            logger: Logger used for debug output.
+            usage_file: Path of the tracking file. Defaults to
+                ``usage_stats.json`` in the user configuration directory.
+
         Returns:
             None
         """
-        self._usage_file = (
-            Path.home() / ".config" / "simplyconvertfile" / "usage_stats.json"
-        )
+        self.logger = logger
+        if usage_file is None:
+            usage_file = (
+                Path.home() / ".config" / "simplyconvertfile" / "usage_stats.json"
+            )
+        self._usage_file = usage_file
         self._usage_data: Dict[str, Dict[str, int]] = {}
         self._load_usage_data()
 
@@ -64,9 +72,9 @@ class UsageTracker:
         Returns:
             None
         """
-        logger.debug("Loading usage statistics from: {}", self._usage_file)
+        self.logger.debug("Loading usage statistics from: {}", self._usage_file)
         if not self._usage_file.exists():
-            logger.debug("Usage file does not exist, creating new tracking file")
+            self.logger.debug("Usage file does not exist, creating new tracking file")
             self._usage_data = {}
             self._save_usage_data()
             return
@@ -74,12 +82,12 @@ class UsageTracker:
         try:
             with open(self._usage_file, "r", encoding="utf-8") as file:
                 self._usage_data = json.load(file)
-            logger.debug(
+            self.logger.debug(
                 "Usage statistics loaded successfully: {} source formats tracked",
                 len(self._usage_data),
             )
         except (json.JSONDecodeError, IOError) as e:
-            logger.error("Failed to load usage statistics: {}", str(e))
+            self.logger.error("Failed to load usage statistics: {}", str(e))
             self._usage_data = {}
 
     def _save_usage_data(self) -> None:
@@ -90,14 +98,14 @@ class UsageTracker:
         Returns:
             None
         """
-        logger.debug("Saving usage statistics to: {}", self._usage_file)
+        self.logger.debug("Saving usage statistics to: {}", self._usage_file)
         try:
             self._usage_file.parent.mkdir(parents=True, exist_ok=True)
             with open(self._usage_file, "w", encoding="utf-8") as file:
                 json.dump(self._usage_data, file, indent=2)
-            logger.debug("Usage statistics saved successfully")
+            self.logger.debug("Usage statistics saved successfully")
         except IOError as e:
-            logger.error("Failed to save usage statistics: {}", str(e))
+            self.logger.error("Failed to save usage statistics: {}", str(e))
 
     def record_conversion(self, source_format: str, target_format: str) -> None:
         """Record a conversion in the usage statistics.
@@ -118,7 +126,7 @@ class UsageTracker:
         source_upper = source_format.upper()
         target_upper = target_format.upper()
 
-        logger.debug("Recording conversion: {} -> {}", source_upper, target_upper)
+        self.logger.debug("Recording conversion: {} -> {}", source_upper, target_upper)
 
         if source_upper not in self._usage_data:
             self._usage_data[source_upper] = {}
@@ -126,7 +134,7 @@ class UsageTracker:
         current_count = self._usage_data[source_upper].get(target_upper, 0)
         self._usage_data[source_upper][target_upper] = current_count + 1
 
-        logger.debug(
+        self.logger.debug(
             "Conversion count updated: {} -> {} = {}",
             source_upper,
             target_upper,
@@ -156,19 +164,19 @@ class UsageTracker:
             'PNG'
         """
         source_upper = source_format.upper()
-        logger.debug("Looking up most used format for source: {}", source_upper)
+        self.logger.debug("Looking up most used format for source: {}", source_upper)
 
         if source_upper not in self._usage_data:
-            logger.debug("No usage history found for format: {}", source_upper)
+            self.logger.debug("No usage history found for format: {}", source_upper)
             return None
 
         target_stats = self._usage_data[source_upper]
         if not target_stats:
-            logger.debug("Empty usage history for format: {}", source_upper)
+            self.logger.debug("Empty usage history for format: {}", source_upper)
             return None
 
         most_used = max(target_stats.items(), key=lambda x: x[1])[0]
-        logger.debug(
+        self.logger.debug(
             "Most used format for {}: {} ({} conversions)",
             source_upper,
             most_used,
@@ -199,8 +207,7 @@ class UsageTracker:
         target_upper = target_format.upper()
 
         count = self._usage_data.get(source_upper, {}).get(target_upper, 0)
-        logger.debug("Usage count for {} -> {}: {}", source_upper, target_upper, count)
+        self.logger.debug(
+            "Usage count for {} -> {}: {}", source_upper, target_upper, count
+        )
         return count
-
-
-usage_tracker = UsageTracker()

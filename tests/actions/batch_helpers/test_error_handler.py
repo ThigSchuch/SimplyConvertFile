@@ -7,6 +7,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from simplyconvertfile.actions.batch_helpers import BatchErrorHandler
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 from simplyconvertfile.core import ConverterFactory
 
@@ -14,13 +15,13 @@ SEPARATOR = "\n\n" + "─" * 60 + "\n\n"
 
 
 @pytest.fixture
-def handler() -> BatchErrorHandler:
+def handler(context: AppContext) -> BatchErrorHandler:
     """Return an empty error handler.
 
     Returns:
         BatchErrorHandler: A fresh instance.
     """
-    return BatchErrorHandler()
+    return BatchErrorHandler(context)
 
 
 def make_converter(file_path: Path, target_format: str = "PNG") -> MagicMock:
@@ -47,10 +48,10 @@ def test_new_handler_has_no_errors(handler: BatchErrorHandler) -> None:
     assert handler.get_formatted_errors() == ""
 
 
-def test_handlers_do_not_share_their_error_list() -> None:
+def test_handlers_do_not_share_their_error_list(context: AppContext) -> None:
     """Each batch gets its own list of errors."""
-    first_handler = BatchErrorHandler()
-    second_handler = BatchErrorHandler()
+    first_handler = BatchErrorHandler(context)
+    second_handler = BatchErrorHandler(context)
 
     first_handler.record_error(Path("a.jpg"), "boom")
 
@@ -129,11 +130,13 @@ class TestConversionInfo:
     """The conversion field names the formats when a converter is known."""
 
     def test_converter_gives_the_source_and_target_formats(
-        self, handler: BatchErrorHandler, tmp_path: Path
+        self, handler: BatchErrorHandler, tmp_path: Path, context: AppContext
     ) -> None:
         """A real converter yields ``SOURCE → TARGET``."""
         photo = tmp_path / "photo.jpg"
-        converter = ConverterFactory.create_converter(photo, "png", batch_mode=True)
+        converter = ConverterFactory.create_converter(
+            context, photo, "png", batch_mode=True
+        )
 
         handler.record_error(photo, "boom", converter=converter)
 

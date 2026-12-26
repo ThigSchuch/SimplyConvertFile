@@ -11,8 +11,8 @@ import time
 from pathlib import Path
 from typing import Optional
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
-from simplyconvertfile.utils.validation import FileValidator
 
 
 class FileManager:
@@ -30,23 +30,29 @@ class FileManager:
 
     Examples:
         >>> source = Path("/tmp/video.mp4")
-        >>> manager = FileManager(source, "MP3", Path("/tmp/output"))
+        >>> manager = FileManager(context, source, "MP3", Path("/tmp/output"))
         >>> target = manager.get_target_file()
         >>> print(target)
         /tmp/output/video.mp3
     """
 
     def __init__(
-        self, source_file: Path, target_format: str, output_dir: Optional[Path] = None
+        self,
+        context: AppContext,
+        source_file: Path,
+        target_format: str,
+        output_dir: Optional[Path] = None,
     ):
         """Initialize the file manager.
 
         Args:
+            context: Application services.
             source_file: Path to the source file being converted.
             target_format: Target format extension (will be converted to uppercase).
             output_dir: Optional directory where output files should be placed.
                        If None, files are placed in the source file's directory.
         """
+        self.validator = context.validator
         self.source_file = source_file
         self.target_format = target_format.upper()
         self.output_dir = output_dir
@@ -65,18 +71,18 @@ class FileManager:
 
         Examples:
             >>> source = Path("/home/user/document.docx")
-            >>> manager = FileManager(source, "PDF", Path("/tmp/converted"))
+            >>> manager = FileManager(context, source, "PDF", Path("/tmp/converted"))
             >>> target = manager.get_target_file()
             >>> print(target)
             /tmp/converted/document.pdf
 
             >>> source = Path("/home/user/archive.tar.bz2")
-            >>> manager = FileManager(source, "TAR.XZ", Path("/tmp/converted"))
+            >>> manager = FileManager(context, source, "TAR.XZ", Path("/tmp/converted"))
             >>> target = manager.get_target_file()
             >>> print(target)
             /tmp/converted/archive.tar.xz
         """
-        base_name, _ = FileValidator.get_base_name_and_extension(self.source_file)
+        base_name, _ = self.validator.get_base_name_and_extension(self.source_file)
         target_name = f"{base_name}.{self.target_format.lower()}"
 
         if self.output_dir:
@@ -100,14 +106,14 @@ class FileManager:
         Examples:
             >>> existing_file = Path("/tmp/test.mp3")
             >>> # Assume /tmp/test.mp3 already exists
-            >>> manager = FileManager(Path("/tmp/source.wav"), "MP3")
+            >>> manager = FileManager(context, Path("/tmp/source.wav"), "MP3")
             >>> unique = manager.ensure_unique_filename(existing_file)
             >>> print(unique)
             /tmp/test (1).mp3
 
             >>> existing_file = Path("/tmp/archive.tar.xz")
             >>> # Assume /tmp/archive.tar.xz already exists
-            >>> manager = FileManager(Path("/tmp/source.tar.bz2"), "TAR.XZ")
+            >>> manager = FileManager(context, Path("/tmp/source.tar.bz2"), "TAR.XZ")
             >>> unique = manager.ensure_unique_filename(existing_file)
             >>> print(unique)
             /tmp/archive (1).tar.xz
@@ -115,7 +121,7 @@ class FileManager:
         if not target_file.exists():
             return target_file
 
-        base_name, extension = FileValidator.get_base_name_and_extension(target_file)
+        base_name, extension = self.validator.get_base_name_and_extension(target_file)
 
         parent_dir = target_file.parent
         counter = 1
@@ -177,8 +183,8 @@ class FileManager:
         suppressing any exceptions that might occur during cleanup.
 
         Examples:
-            >>> manager = FileManager(Path("/tmp/input.mp4"), "MP3")
-            >>> temp_mgr = TempFileManager()
+            >>> manager = FileManager(context, Path("/tmp/input.mp4"), "MP3")
+            >>> temp_mgr = TempFileManager(settings_manager)
             >>> manager.set_temp_manager(temp_mgr)
             >>> # ... conversion operations ...
             >>> manager.cleanup_temp_files()  # Temp files are cleaned up
@@ -198,8 +204,8 @@ class FileManager:
                          file operations.
 
         Examples:
-            >>> manager = FileManager(Path("/tmp/input.mp4"), "MP3")
-            >>> temp_mgr = TempFileManager()
+            >>> manager = FileManager(context, Path("/tmp/input.mp4"), "MP3")
+            >>> temp_mgr = TempFileManager(settings_manager)
             >>> manager.set_temp_manager(temp_mgr)
         """
         self.temp_manager = temp_manager

@@ -51,24 +51,24 @@ import traceback
 from pathlib import Path
 from typing import List, Optional
 
-from simplyconvertfile import __version__
+from simplyconvertfile import APP_URL, __version__
 from simplyconvertfile.actions import Action, BatchAction
-from simplyconvertfile.config.settings import SettingsManager
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.bootstrap import create_context
+from simplyconvertfile.context import AppContext
 
 
-def _get_supported_extensions() -> List[str]:
+def _get_supported_extensions(context: AppContext) -> List[str]:
     """Get all supported file extensions from the format configuration.
+
+    Args:
+        context: Application services.
 
     Returns:
         List[str]: Sorted list of supported extensions (lowercase, without dots).
     """
     try:
-        from simplyconvertfile.config import format_config
-
         extensions = set()
-        for group in format_config._format_groups.values():
+        for group in context.formats._format_groups.values():
             for fmt in group.formats:
                 extensions.add(fmt.lower())
         return sorted(extensions)
@@ -153,8 +153,11 @@ def _get_supported_extensions() -> List[str]:
         ]
 
 
-def _open_file_chooser() -> Optional[List[str]]:
+def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
     """Open a GTK file chooser dialog for selecting files to convert.
+
+    Args:
+        context: Application services.
 
     Returns:
         Optional[List[str]]: List of selected file paths, or None if cancelled.
@@ -167,16 +170,16 @@ def _open_file_chooser() -> Optional[List[str]]:
     # Ensure app is initialized (icon, name)
     from simplyconvertfile.ui.icons import _ensure_app_initialized
 
-    _ensure_app_initialized()
+    _ensure_app_initialized(context.logger, context.text)
 
     dialog = Gtk.FileChooserDialog(
-        title=text.UI.APPLICATION_TITLE,
+        title=context.text.UI.APPLICATION_TITLE,
         action=Gtk.FileChooserAction.OPEN,
     )
     dialog.add_buttons(
-        text.UI.CANCEL_BUTTON_LABEL,
+        context.text.UI.CANCEL_BUTTON_LABEL,
         Gtk.ResponseType.CANCEL,
-        text.UI.OK_BUTTON_LABEL,
+        context.text.UI.OK_BUTTON_LABEL,
         Gtk.ResponseType.OK,
     )
     dialog.set_select_multiple(True)
@@ -185,7 +188,7 @@ def _open_file_chooser() -> Optional[List[str]]:
     # Add filter for supported formats
     supported_filter = Gtk.FileFilter()
     supported_filter.set_name(_get_supported_formats_label())
-    for ext in _get_supported_extensions():
+    for ext in _get_supported_extensions(context):
         supported_filter.add_pattern(f"*.{ext}")
         supported_filter.add_pattern(f"*.{ext.upper()}")
     dialog.add_filter(supported_filter)
@@ -201,7 +204,7 @@ def _open_file_chooser() -> Optional[List[str]]:
 
     if response == Gtk.ResponseType.OK:
         file_paths = dialog.get_filenames()
-        logger.debug("Files selected via file chooser: {}", file_paths)
+        context.logger.debug("Files selected via file chooser: {}", file_paths)
 
     dialog.destroy()
 
@@ -236,17 +239,22 @@ def main() -> None:
     Raises:
         SystemExit: With code 1 if invalid usage or conversion fails
     """
+    context = create_context()
+    logger = context.logger
+    text = context.text
+
+    context.settings.start_remote_check()
     logger.info("SimplyConvertFile application started")
     logger.debug("Command line arguments: {}", sys.argv)
 
     parser = argparse.ArgumentParser(
         prog="simplyconvertfile",
         description=text.CLI.APPLICATION_DESCRIPTION,
-        epilog=text.CLI.GITHUB_LINK_MESSAGE,
+        epilog=text.CLI.GITHUB_LINK_MESSAGE.format(url=APP_URL),
     )
-    settings = SettingsManager()
+    settings_version = context.settings.get("version")
     version_string = (
-        f"SimplyConvertFile {__version__} (settings version {settings.get('version')})"
+        f"SimplyConvertFile {__version__} (settings version {settings_version})"
     )
     parser.add_argument("--version", "-v", action="version", version=version_string)
     parser.add_argument(
@@ -261,7 +269,7 @@ def main() -> None:
     # If no files provided, open a file chooser dialog
     if not file_paths:
         logger.info("No files provided, opening file chooser dialog")
-        selected = _open_file_chooser()
+        selected = _open_file_chooser(context)
         if selected:
             file_paths = selected
         else:
@@ -273,11 +281,11 @@ def main() -> None:
     try:
         if len(file_paths) == 1:
             logger.info("Starting single file conversion")
-            action = Action(Path(file_paths[0]))
+            action = Action(context, Path(file_paths[0]))
 
         else:
             logger.info("Starting batch conversion with {} files", len(file_paths))
-            action = BatchAction(file_paths)
+            action = BatchAction(context, file_paths)
 
         action.run()
         logger.info("Conversion action completed successfully")

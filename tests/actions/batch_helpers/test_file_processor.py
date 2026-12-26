@@ -10,10 +10,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.actions.batch_helpers import BatchFileProcessor
+from simplyconvertfile.actions.batch_helpers import (
+    BatchFileProcessor,
+)
 from simplyconvertfile.actions.batch_helpers import (
     file_processor as file_processor_module,
 )
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 
 WAIT_SECONDS = 5
@@ -71,13 +74,13 @@ def converter_factory(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 @pytest.fixture
-def processor() -> Iterator[BatchFileProcessor]:
+def processor(context: AppContext) -> Iterator[BatchFileProcessor]:
     """Yield a processor and shut it down when the test ends.
 
     Yields:
         BatchFileProcessor: A fresh single-worker processor.
     """
-    runner = BatchFileProcessor()
+    runner = BatchFileProcessor(context)
     yield runner
     runner.shutdown()
 
@@ -103,13 +106,13 @@ class TestConstruction:
 
     @pytest.mark.parametrize("requested", [None, 1, 3], ids=["none", "one", "three"])
     def test_worker_count_is_passed_to_the_thread_pool(
-        self, monkeypatch: pytest.MonkeyPatch, requested: Any
+        self, monkeypatch: pytest.MonkeyPatch, requested: Any, context: AppContext
     ) -> None:
         """The pool is built with the requested workers and the thread prefix."""
         executor_class = MagicMock(name="ThreadPoolExecutor")
         monkeypatch.setattr(file_processor_module, "ThreadPoolExecutor", executor_class)
 
-        runner = BatchFileProcessor(max_workers=requested)
+        runner = BatchFileProcessor(context, max_workers=requested)
 
         expected_workers = 1 if requested is None else requested
         assert runner.max_workers == expected_workers
@@ -137,6 +140,7 @@ class TestStartConversion:
         processor: BatchFileProcessor,
         converter_factory: MagicMock,
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """The factory gets the file, the format, the output folder and the check."""
         cancel_check = MagicMock(return_value=False)
@@ -145,6 +149,7 @@ class TestStartConversion:
         processor.start_conversion(file_path, "PNG", tmp_path / "out", cancel_check)
 
         converter_factory.create_converter.assert_called_once_with(
+            context,
             file_path,
             "PNG",
             batch_mode=True,
@@ -154,13 +159,21 @@ class TestStartConversion:
         processor.current_future.result(timeout=WAIT_SECONDS)
 
     def test_output_directory_and_cancel_check_are_optional(
-        self, processor: BatchFileProcessor, converter_factory: MagicMock
+        self,
+        processor: BatchFileProcessor,
+        converter_factory: MagicMock,
+        context: AppContext,
     ) -> None:
         """Both optional arguments default to None."""
         processor.start_conversion(Path("a.jpg"), "PNG")
 
         converter_factory.create_converter.assert_called_once_with(
-            Path("a.jpg"), "PNG", batch_mode=True, output_dir=None, cancel_check=None
+            context,
+            Path("a.jpg"),
+            "PNG",
+            batch_mode=True,
+            output_dir=None,
+            cancel_check=None,
         )
         processor.current_future.result(timeout=WAIT_SECONDS)
 
@@ -461,9 +474,9 @@ class TestShutdown:
         with pytest.raises(RuntimeError):
             processor.executor.submit(lambda: None)
 
-    def test_shutdown_waits_for_the_pool(self) -> None:
+    def test_shutdown_waits_for_the_pool(self, context: AppContext) -> None:
         """The pool is shut down with ``wait=True`` so no thread is left behind."""
-        runner = BatchFileProcessor()
+        runner = BatchFileProcessor(context)
         runner.executor = MagicMock(name="executor")
 
         runner.shutdown()
@@ -481,9 +494,9 @@ class TestShutdown:
 class TestFinalizer:
     """``__del__`` releases the pool when the processor is collected."""
 
-    def test_pool_is_shut_down_without_waiting(self) -> None:
+    def test_pool_is_shut_down_without_waiting(self, context: AppContext) -> None:
         """Garbage collection must never block on running conversions."""
-        runner = BatchFileProcessor()
+        runner = BatchFileProcessor(context)
         real_executor = runner.executor
         runner.executor = MagicMock(name="executor")
 
@@ -493,7 +506,7 @@ class TestFinalizer:
         real_executor.shutdown(wait=False)
 
     def test_failed_construction_does_not_raise_from_the_finalizer(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, context: AppContext
     ) -> None:
         """A constructor that fails early must not leave a failing ``__del__``."""
         unraisable: List[Any] = []
@@ -501,7 +514,7 @@ class TestFinalizer:
         failed = False
 
         try:
-            BatchFileProcessor(max_workers=0)
+            BatchFileProcessor(context, max_workers=0)
         except ValueError:
             failed = True
         gc.collect()

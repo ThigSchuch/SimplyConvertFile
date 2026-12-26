@@ -33,6 +33,7 @@ src/simplyconvertfile/
 │   │   ├── output_manager.py    # Output directory management
 │   │   └── state_manager.py     # Batch state tracking and UI
 │   └── single.py        # Single file conversion workflow
+├── bootstrap.py         # Builds the application context
 ├── config/              # Configuration and format definitions
 │   ├── formats.py       # Format groups and conversion rules
 │   ├── settings.json    # Default system settings (read-only)
@@ -54,6 +55,7 @@ src/simplyconvertfile/
 │       ├── temp_file.py          # Temporary file management
 │       ├── template_processor.py # Template processing utilities
 │       └── validation.py         # Tool availability validation
+├── context.py           # AppContext: the services shared by the application
 ├── core/                # Core business logic
 │   └── factory.py       # Factory pattern for converter instantiation
 ├── main.py              # Application entry point
@@ -80,8 +82,10 @@ src/simplyconvertfile/
 The `ConverterFactory` creates the `Converter` for a source file and a target format, using the format groups and conversion rules:
 
 ```python
-converter = ConverterFactory.create_converter(Path("image.jpg"), "PNG")
+converter = ConverterFactory.create_converter(context, Path("image.jpg"), "PNG")
 ```
+
+The `context` is the `AppContext` that `create_context()` builds once in `main()`. It holds the logger, text, settings, format configuration, validator, notification service, dependency manager and usage tracker, and is passed to everything that needs them.
 
 ### Strategy Pattern
 

@@ -12,11 +12,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Union
 
-from simplyconvertfile.config.settings import get_converter_template, settings_manager
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
 
 FILE_MOVING_TOOLS = frozenset({"mv", "cp", "cat"})
 
@@ -49,7 +47,7 @@ class TemplateProcessor:
         target_format: The target format extension in uppercase.
 
     Examples:
-        >>> processor = TemplateProcessor("video", "MP4")
+        >>> processor = TemplateProcessor(context, "video", "MP4")
         >>> built = processor.build_command_from_template(
         ...     input_file=Path("/tmp/input.avi"),
         ...     output_file=Path("/tmp/output.mp4")
@@ -58,13 +56,20 @@ class TemplateProcessor:
         ['ffmpeg', '-i', '/tmp/input.avi', '/tmp/output.mp4']
     """
 
-    def __init__(self, converter_type: str, target_format: str) -> None:
+    def __init__(
+        self, context: AppContext, converter_type: str, target_format: str
+    ) -> None:
         """Initialize the template processor.
 
         Args:
+            context: Application services.
             converter_type: The converter type identifier (e.g., "image", "video").
             target_format: The target format extension (converted to uppercase).
         """
+        self.logger = context.logger
+        self.text = context.text
+        self.settings_manager = context.settings
+        self.validator = context.validator
         self.converter_type = converter_type
         self.target_format = target_format.upper()
 
@@ -89,30 +94,31 @@ class TemplateProcessor:
             BuiltCommand: The steps, whether a template was used, the temporary
                 file manager and the error message, if any.
         """
-        logger.debug(
+        self.logger.debug(
             "Building command from template for converter: {}, format: {}",
             self.converter_type,
             self.target_format,
         )
-        template, rule = get_converter_template(
-            self.converter_type, self.target_format, input_file=input_file
+        source_format = self.validator.get_file_format(input_file) if input_file else ""
+        template, rule = self.settings_manager.get_converter_template(
+            self.converter_type, self.target_format, source_format
         )
         if template:
-            logger.debug("Found template: {}", template)
+            self.logger.debug("Found template: {}", template)
             try:
                 built = self._process_template(template, input_file, output_file, rule)
-                logger.debug("Template processed successfully")
+                self.logger.debug("Template processed successfully")
                 return built
             except (KeyError, ValueError) as error:
-                logger.error("Template processing failed: {}", str(error))
-                error_message = text.Conversion.TEMPLATE_ERROR_MESSAGE.format(
+                self.logger.error("Template processing failed: {}", str(error))
+                error_message = self.text.Conversion.TEMPLATE_ERROR_MESSAGE.format(
                     error=str(error)
                 )
                 if fallback_method:
                     return self._use_fallback(fallback_method, error_message)
                 return BuiltCommand(error=error_message)
 
-        logger.debug("No template found, using fallback method")
+        self.logger.debug("No template found, using fallback method")
         if fallback_method:
             return self._use_fallback(fallback_method)
         return BuiltCommand()
@@ -140,7 +146,7 @@ class TemplateProcessor:
         Raises:
             ValueError: If the template cannot be parsed.
         """
-        logger.debug("Processing template: {}", template)
+        self.logger.debug("Processing template: {}", template)
         parsed_template = CommandTemplate.parse(template)
 
         temp_manager: Optional[TempFileManager] = None
@@ -149,21 +155,21 @@ class TemplateProcessor:
 
         try:
             if parsed_template.uses("temp_dir"):
-                logger.debug("Template requires temp directory")
-                temp_manager = TempFileManager(is_dir=True)
+                self.logger.debug("Template requires temp directory")
+                temp_manager = TempFileManager(self.settings_manager, is_dir=True)
                 temp_dir_path = temp_manager.__enter__()
-                logger.debug("Created temp dir: {}", temp_dir_path)
+                self.logger.debug("Created temp dir: {}", temp_dir_path)
 
             if parsed_template.uses("temp_file"):
-                logger.debug("Template requires temp file")
-                suffix: str = settings_manager.get("temporary", {}).get(
+                self.logger.debug("Template requires temp file")
+                suffix: str = self.settings_manager.get("temporary", {}).get(
                     "file_suffix", ".tmp"
                 )
                 if rule:
                     suffix = rule.get("temp_file_suffix", suffix)
-                temp_manager = TempFileManager(suffix=suffix)
+                temp_manager = TempFileManager(self.settings_manager, suffix=suffix)
                 temp_file_path = temp_manager.__enter__()
-                logger.debug("Created temp file: {}", temp_file_path)
+                self.logger.debug("Created temp file: {}", temp_file_path)
 
             steps = parsed_template.render(
                 self._placeholder_values(
@@ -174,14 +180,14 @@ class TemplateProcessor:
                 steps = self._inject_file_validation(
                     steps, temp_dir_path, temp_file_path
                 )
-            logger.debug("Built steps: {}", [step.command_line for step in steps])
+            self.logger.debug("Built steps: {}", [step.command_line for step in steps])
 
             return BuiltCommand(
                 steps=steps, used_template=bool(steps), temp_manager=temp_manager
             )
 
         except Exception as error:
-            logger.error("Template processing failed: {}", str(error))
+            self.logger.error("Template processing failed: {}", str(error))
             if temp_manager:
                 with contextlib.suppress(Exception):
                     temp_manager.__exit__(None, None, None)

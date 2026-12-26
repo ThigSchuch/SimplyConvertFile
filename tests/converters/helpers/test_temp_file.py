@@ -1,49 +1,45 @@
 """Tests for the temporary file and directory manager."""
 
-import importlib.util
+import json
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import SimpleNamespace
 from typing import Any, Callable, Dict
 from unittest.mock import MagicMock
 
 import pytest
 
+from simplyconvertfile.config import settings as settings_module
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers import temp_file as temp_file_module
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
 
-
-def load_fresh_module() -> ModuleType:
-    """Execute ``temp_file.py`` again to see class defaults built from settings.
-
-    The module is not registered in ``sys.modules`` so the shared class that
-    other modules imported stays untouched.
-
-    Returns:
-        ModuleType: A private copy of the module.
-    """
-    spec = importlib.util.spec_from_file_location(
-        "temp_file_private_copy", temp_file_module.__file__
-    )
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+SHIPPED_TEMPORARY_SETTINGS = json.loads(
+    (Path(settings_module.__file__).parent / "settings.json").read_text("utf-8")
+)["temporary"]
 
 
-class TestClassDefaults:
-    """Defaults the class derives from the application settings."""
+class TestSettingsDefaults:
+    """Defaults the manager derives from the application settings."""
 
-    def test_defaults_come_from_the_shipped_settings(self) -> None:
+    def test_defaults_come_from_the_shipped_settings(
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
+    ) -> None:
         """Prefix, suffix and base directory match ``settings.json``."""
-        module = load_fresh_module()
+        override_settings(temporary=SHIPPED_TEMPORARY_SETTINGS)
 
-        assert module.TempFileManager.TEMP_DIR == Path("/tmp")
-        assert module.TempFileManager.TEMP_SUFFIX == ".tmp"
-        assert module.TempFileManager.TEMP_PREFIX == "convert_file_"
+        manager = TempFileManager(context.settings)
+
+        assert manager.directory == Path("/tmp")
+        assert manager.suffix == ".tmp"
+        assert manager.prefix == "convert_file_"
 
     def test_defaults_follow_custom_settings(
-        self, override_settings: Callable[..., Dict[str, Any]], tmp_path: Path
+        self,
+        override_settings: Callable[..., Dict[str, Any]],
+        tmp_path: Path,
+        context: AppContext,
     ) -> None:
-        """A customised ``temporary`` section changes the class defaults."""
+        """A customised ``temporary`` section changes the defaults."""
         override_settings(
             temporary={
                 "directory": str(tmp_path / "custom"),
@@ -52,28 +48,29 @@ class TestClassDefaults:
             }
         )
 
-        manager_class = load_fresh_module().TempFileManager
+        manager = TempFileManager(context.settings)
 
-        assert manager_class.TEMP_DIR == tmp_path / "custom"
-        assert manager_class.TEMP_SUFFIX == ".work"
-        assert manager_class.TEMP_PREFIX == "job_"
+        assert manager.directory == tmp_path / "custom"
+        assert manager.suffix == ".work"
+        assert manager.prefix == "job_"
 
     def test_missing_settings_keys_use_built_in_defaults(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """Without a ``temporary`` section the code falls back to constants."""
         override_settings(temporary={})
 
-        manager_class = load_fresh_module().TempFileManager
+        manager = TempFileManager(context.settings)
 
-        assert manager_class.TEMP_DIR == Path("/tmp")
-        assert manager_class.TEMP_SUFFIX == ".tmp"
-        assert manager_class.TEMP_PREFIX == "convert_file_"
+        assert manager.directory == Path("/tmp")
+        assert manager.suffix == ".tmp"
+        assert manager.prefix == "convert_file_"
 
     def test_directory_prefix_setting_names_temporary_directories(
         self,
         override_settings: Callable[..., Dict[str, Any]],
         tmp_path: Path,
+        context: AppContext,
     ) -> None:
         """``temporary.directory_prefix`` is the setting meant for directories."""
         override_settings(
@@ -84,9 +81,8 @@ class TestClassDefaults:
                 "file_suffix": ".tmp",
             }
         )
-        manager_class = load_fresh_module().TempFileManager
 
-        with manager_class(is_dir=True) as directory:
+        with TempFileManager(context.settings, is_dir=True) as directory:
             assert directory.name.startswith("folder_")
 
 
@@ -94,21 +90,27 @@ class TestInitialisation:
     """Constructor arguments and the directory side effect."""
 
     def test_uses_class_defaults_when_arguments_are_omitted(
-        self, temp_sandbox: Path
+        self, temp_sandbox: Path, context: AppContext
     ) -> None:
         """Empty strings and ``None`` select the defaults."""
-        manager = TempFileManager()
+        manager = TempFileManager(context.settings)
 
         assert manager.is_dir is False
-        assert manager.suffix == TempFileManager.TEMP_SUFFIX == ".tmp"
-        assert manager.prefix == TempFileManager.TEMP_PREFIX == "convert_file_"
+        assert manager.suffix == ".tmp"
+        assert manager.prefix == "convert_file_"
         assert manager.directory == temp_sandbox
         assert manager.path is None
 
-    def test_explicit_arguments_override_the_defaults(self, tmp_path: Path) -> None:
+    def test_explicit_arguments_override_the_defaults(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Suffix, prefix and directory can all be chosen by the caller."""
         manager = TempFileManager(
-            is_dir=True, suffix=".dat", prefix="job_", directory=tmp_path
+            context.settings,
+            is_dir=True,
+            suffix=".dat",
+            prefix="job_",
+            directory=tmp_path,
         )
 
         assert manager.is_dir is True
@@ -116,54 +118,63 @@ class TestInitialisation:
         assert manager.prefix == "job_"
         assert manager.directory == tmp_path
 
-    def test_class_level_defaults_are_read_at_construction_time(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    def test_settings_are_read_at_construction_time(
+        self,
+        override_settings: Callable[..., Dict[str, Any]],
+        tmp_path: Path,
+        context: AppContext,
     ) -> None:
-        """Changing a class attribute affects managers created afterwards."""
-        monkeypatch.setattr(TempFileManager, "TEMP_SUFFIX", ".other")
-        monkeypatch.setattr(TempFileManager, "TEMP_PREFIX", "other_")
-        monkeypatch.setattr(TempFileManager, "TEMP_DIR", tmp_path / "other")
+        """Changing the settings affects managers created afterwards."""
+        override_settings(
+            temporary={
+                "directory": str(tmp_path / "other"),
+                "file_suffix": ".other",
+                "file_prefix": "other_",
+            }
+        )
 
-        manager = TempFileManager()
+        manager = TempFileManager(context.settings)
 
         assert manager.suffix == ".other"
         assert manager.prefix == "other_"
         assert manager.directory == tmp_path / "other"
 
-    def test_missing_default_directory_is_created(self, temp_sandbox: Path) -> None:
+    def test_missing_default_directory_is_created(
+        self, temp_sandbox: Path, context: AppContext
+    ) -> None:
         """Building a manager prepares the folder, even before ``__enter__``."""
         assert not temp_sandbox.exists()
 
-        TempFileManager()
+        TempFileManager(context.settings)
 
         assert temp_sandbox.is_dir()
 
     def test_missing_nested_directory_is_created_with_parents(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """Deeply nested target folders are created in one go."""
         directory = tmp_path / "one" / "two" / "three"
 
-        TempFileManager(directory=directory)
+        TempFileManager(context.settings, directory=directory)
 
         assert directory.is_dir()
 
     def test_existing_directory_and_its_content_are_left_alone(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """An existing folder is reused without touching what it holds."""
         existing_file = tmp_path / "keep.txt"
         existing_file.write_text("data")
 
-        TempFileManager(directory=tmp_path)
+        TempFileManager(context.settings, directory=tmp_path)
 
         assert existing_file.read_text() == "data"
 
     def test_construction_does_not_create_the_temporary_path(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """Only ``__enter__`` creates the file or directory."""
-        TempFileManager(directory=tmp_path)
+        TempFileManager(context.settings, directory=tmp_path)
 
         assert list(tmp_path.iterdir()) == []
 
@@ -171,9 +182,11 @@ class TestInitialisation:
 class TestEnterFile:
     """Temporary file creation."""
 
-    def test_creates_an_empty_file_in_the_directory(self, tmp_path: Path) -> None:
+    def test_creates_an_empty_file_in_the_directory(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """The returned path is a new empty file inside the chosen folder."""
-        manager = TempFileManager(directory=tmp_path)
+        manager = TempFileManager(context.settings, directory=tmp_path)
 
         path = manager.__enter__()
 
@@ -183,47 +196,61 @@ class TestEnterFile:
         assert path.stat().st_size == 0
         assert manager.path == path
 
-    def test_file_name_uses_default_prefix_and_suffix(self, tmp_path: Path) -> None:
+    def test_file_name_uses_default_prefix_and_suffix(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Defaults decorate the generated name."""
-        path = TempFileManager(directory=tmp_path).__enter__()
+        path = TempFileManager(context.settings, directory=tmp_path).__enter__()
 
         assert path.name.startswith("convert_file_")
         assert path.name.endswith(".tmp")
 
-    def test_file_name_uses_custom_prefix_and_suffix(self, tmp_path: Path) -> None:
+    def test_file_name_uses_custom_prefix_and_suffix(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Overrides decorate the generated name."""
-        manager = TempFileManager(suffix=".epub", prefix="book_", directory=tmp_path)
+        manager = TempFileManager(
+            context.settings, suffix=".epub", prefix="book_", directory=tmp_path
+        )
 
         path = manager.__enter__()
 
         assert path.name.startswith("book_")
         assert path.name.endswith(".epub")
 
-    def test_empty_suffix_and_prefix_select_the_defaults(self, tmp_path: Path) -> None:
+    def test_empty_suffix_and_prefix_select_the_defaults(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Passing empty strings is the same as passing nothing."""
-        manager = TempFileManager(suffix="", prefix="", directory=tmp_path)
+        manager = TempFileManager(
+            context.settings, suffix="", prefix="", directory=tmp_path
+        )
 
         path = manager.__enter__()
 
         assert path.name.startswith("convert_file_")
         assert path.name.endswith(".tmp")
 
-    def test_two_managers_produce_different_files(self, tmp_path: Path) -> None:
+    def test_two_managers_produce_different_files(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Names never collide."""
-        first_path = TempFileManager(directory=tmp_path).__enter__()
-        second_path = TempFileManager(directory=tmp_path).__enter__()
+        first_path = TempFileManager(context.settings, directory=tmp_path).__enter__()
+        second_path = TempFileManager(context.settings, directory=tmp_path).__enter__()
 
         assert first_path != second_path
         assert first_path.is_file() and second_path.is_file()
 
-    def test_default_directory_is_the_sandbox(self, temp_sandbox: Path) -> None:
+    def test_default_directory_is_the_sandbox(
+        self, temp_sandbox: Path, context: AppContext
+    ) -> None:
         """Without a directory argument the class default is used."""
-        path = TempFileManager().__enter__()
+        path = TempFileManager(context.settings).__enter__()
 
         assert path.parent == temp_sandbox
 
     def test_enter_failure_raises_oserror(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, context: AppContext
     ) -> None:
         """Creation errors reach the caller."""
         failing_tempfile = MagicMock()
@@ -231,17 +258,17 @@ class TestEnterFile:
         monkeypatch.setattr(temp_file_module, "tempfile", failing_tempfile)
 
         with pytest.raises(OSError, match="disk full"):
-            TempFileManager(directory=tmp_path).__enter__()
+            TempFileManager(context.settings, directory=tmp_path).__enter__()
 
 
 class TestEnterDirectory:
     """Temporary directory creation."""
 
     def test_creates_an_empty_directory_in_the_chosen_folder(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """The returned path is a new empty directory."""
-        manager = TempFileManager(is_dir=True, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=True, directory=tmp_path)
 
         path = manager.__enter__()
 
@@ -250,10 +277,16 @@ class TestEnterDirectory:
         assert list(path.iterdir()) == []
         assert manager.path == path
 
-    def test_directory_name_uses_the_prefix_only(self, tmp_path: Path) -> None:
+    def test_directory_name_uses_the_prefix_only(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """The suffix applies to files, not to directories."""
         manager = TempFileManager(
-            is_dir=True, suffix=".dat", prefix="job_", directory=tmp_path
+            context.settings,
+            is_dir=True,
+            suffix=".dat",
+            prefix="job_",
+            directory=tmp_path,
         )
 
         path = manager.__enter__()
@@ -261,14 +294,18 @@ class TestEnterDirectory:
         assert path.name.startswith("job_")
         assert not path.name.endswith(".dat")
 
-    def test_default_directory_prefix(self, tmp_path: Path) -> None:
+    def test_default_directory_prefix(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Without a prefix the class default is used."""
-        path = TempFileManager(is_dir=True, directory=tmp_path).__enter__()
+        path = TempFileManager(
+            context.settings, is_dir=True, directory=tmp_path
+        ).__enter__()
 
         assert path.name.startswith("convert_file_")
 
     def test_enter_failure_raises_oserror(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, context: AppContext
     ) -> None:
         """Creation errors reach the caller."""
         failing_tempfile = MagicMock()
@@ -276,24 +313,28 @@ class TestEnterDirectory:
         monkeypatch.setattr(temp_file_module, "tempfile", failing_tempfile)
 
         with pytest.raises(OSError, match="no space"):
-            TempFileManager(is_dir=True, directory=tmp_path).__enter__()
+            TempFileManager(
+                context.settings, is_dir=True, directory=tmp_path
+            ).__enter__()
 
 
 class TestCleanup:
     """Removal of the temporary path in ``__exit__``."""
 
-    def test_exit_removes_the_file(self, tmp_path: Path) -> None:
+    def test_exit_removes_the_file(self, tmp_path: Path, context: AppContext) -> None:
         """The temporary file is deleted."""
-        manager = TempFileManager(directory=tmp_path)
+        manager = TempFileManager(context.settings, directory=tmp_path)
         path = manager.__enter__()
 
         manager.__exit__(None, None, None)
 
         assert not path.exists()
 
-    def test_exit_removes_a_non_empty_directory_tree(self, tmp_path: Path) -> None:
+    def test_exit_removes_a_non_empty_directory_tree(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Nested content is removed together with the directory."""
-        manager = TempFileManager(is_dir=True, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=True, directory=tmp_path)
         directory = manager.__enter__()
         (directory / "nested" / "deeper").mkdir(parents=True)
         (directory / "nested" / "deeper" / "file.bin").write_text("data")
@@ -304,12 +345,12 @@ class TestCleanup:
         assert not directory.exists()
 
     def test_exit_leaves_the_parent_directory_and_siblings(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """Only the managed path is deleted."""
         sibling = tmp_path / "sibling.txt"
         sibling.write_text("data")
-        manager = TempFileManager(directory=tmp_path)
+        manager = TempFileManager(context.settings, directory=tmp_path)
         manager.__enter__()
 
         manager.__exit__(None, None, None)
@@ -318,9 +359,11 @@ class TestCleanup:
         assert tmp_path.is_dir()
 
     @pytest.mark.parametrize("is_dir", [False, True], ids=["file", "directory"])
-    def test_exit_is_idempotent(self, tmp_path: Path, is_dir: bool) -> None:
+    def test_exit_is_idempotent(
+        self, tmp_path: Path, is_dir: bool, context: AppContext
+    ) -> None:
         """Calling ``__exit__`` repeatedly is safe."""
-        manager = TempFileManager(is_dir=is_dir, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=is_dir, directory=tmp_path)
         path = manager.__enter__()
 
         manager.__exit__(None, None, None)
@@ -330,10 +373,10 @@ class TestCleanup:
 
     @pytest.mark.parametrize("is_dir", [False, True], ids=["file", "directory"])
     def test_exit_without_enter_does_nothing(
-        self, tmp_path: Path, is_dir: bool
+        self, tmp_path: Path, is_dir: bool, context: AppContext
     ) -> None:
         """A manager that never created anything has nothing to remove."""
-        manager = TempFileManager(is_dir=is_dir, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=is_dir, directory=tmp_path)
 
         manager.__exit__(None, None, None)
 
@@ -341,10 +384,10 @@ class TestCleanup:
 
     @pytest.mark.parametrize("is_dir", [False, True], ids=["file", "directory"])
     def test_exit_tolerates_a_path_removed_by_someone_else(
-        self, tmp_path: Path, is_dir: bool
+        self, tmp_path: Path, is_dir: bool, context: AppContext
     ) -> None:
         """A path deleted in the meantime is not an error."""
-        manager = TempFileManager(is_dir=is_dir, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=is_dir, directory=tmp_path)
         path = manager.__enter__()
         if is_dir:
             path.rmdir()
@@ -355,9 +398,11 @@ class TestCleanup:
 
         assert not path.exists()
 
-    def test_exit_suppresses_oserror_when_removing_a_file(self, tmp_path: Path) -> None:
+    def test_exit_suppresses_oserror_when_removing_a_file(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """A file that cannot be unlinked does not raise."""
-        manager = TempFileManager(directory=tmp_path)
+        manager = TempFileManager(context.settings, directory=tmp_path)
         path = manager.__enter__()
         path.unlink()
         path.mkdir()
@@ -367,10 +412,10 @@ class TestCleanup:
         assert path.is_dir()
 
     def test_exit_suppresses_oserror_when_removing_a_directory(
-        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+        self, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, context: AppContext
     ) -> None:
         """A directory that cannot be removed does not raise."""
-        manager = TempFileManager(is_dir=True, directory=tmp_path)
+        manager = TempFileManager(context.settings, is_dir=True, directory=tmp_path)
         directory = manager.__enter__()
         failing_rmtree = MagicMock(side_effect=PermissionError("busy"))
         monkeypatch.setattr(
@@ -383,10 +428,10 @@ class TestCleanup:
         assert directory.is_dir()
 
     def test_exit_ignores_the_exception_information_it_receives(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """Cleanup runs and nothing is swallowed or returned."""
-        manager = TempFileManager(directory=tmp_path)
+        manager = TempFileManager(context.settings, directory=tmp_path)
         path = manager.__enter__()
 
         result = manager.__exit__(RuntimeError, RuntimeError("boom"), None)
@@ -398,16 +443,20 @@ class TestCleanup:
 class TestContextManager:
     """Use through the ``with`` statement."""
 
-    def test_with_statement_yields_the_path_and_cleans_up(self, tmp_path: Path) -> None:
+    def test_with_statement_yields_the_path_and_cleans_up(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """The file exists inside the block and is gone afterwards."""
-        with TempFileManager(directory=tmp_path) as path:
+        with TempFileManager(context.settings, directory=tmp_path) as path:
             assert path.is_file()
 
         assert not path.exists()
 
-    def test_with_statement_works_for_directories(self, tmp_path: Path) -> None:
+    def test_with_statement_works_for_directories(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Directories are handled the same way."""
-        with TempFileManager(is_dir=True, directory=tmp_path) as path:
+        with TempFileManager(context.settings, is_dir=True, directory=tmp_path) as path:
             (path / "inside.txt").write_text("data")
             assert path.is_dir()
 
@@ -415,13 +464,15 @@ class TestContextManager:
 
     @pytest.mark.parametrize("is_dir", [False, True], ids=["file", "directory"])
     def test_cleanup_runs_when_the_body_raises(
-        self, tmp_path: Path, is_dir: bool
+        self, tmp_path: Path, is_dir: bool, context: AppContext
     ) -> None:
         """Errors inside the block still trigger cleanup and propagate."""
         created = []
 
         with pytest.raises(RuntimeError, match="body failed"):
-            with TempFileManager(is_dir=is_dir, directory=tmp_path) as path:
+            with TempFileManager(
+                context.settings, is_dir=is_dir, directory=tmp_path
+            ) as path:
                 created.append(path)
                 raise RuntimeError("body failed")
 

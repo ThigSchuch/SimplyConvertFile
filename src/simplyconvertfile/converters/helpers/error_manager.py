@@ -9,9 +9,9 @@ for converter operations.
 from pathlib import Path
 from typing import Optional
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.errors import ErrorHandler
 from simplyconvertfile.ui import ErrorDialogWindow
-from simplyconvertfile.utils import text
 
 
 class ErrorManager:
@@ -26,7 +26,7 @@ class ErrorManager:
         error_handler: Underlying ErrorHandler instance for error storage.
 
     Examples:
-        >>> manager = ErrorManager(batch_mode=False)
+        >>> manager = ErrorManager(context, batch_mode=False)
         >>> manager.show_error_dialog(
         ...     "Command failed",
         ...     Path("/tmp/input.mp4"),
@@ -36,15 +36,18 @@ class ErrorManager:
         ... )
     """
 
-    def __init__(self, batch_mode: bool = False) -> None:
+    def __init__(self, context: AppContext, batch_mode: bool = False) -> None:
         """Initialize the error manager.
 
         Args:
+            context: Application services.
             batch_mode: Whether this manager operates in batch mode,
                        affecting error display behavior.
         """
+        self.context = context
+        self.text = context.text
         self.batch_mode = batch_mode
-        self.error_handler = ErrorHandler(batch_mode)
+        self.error_handler = ErrorHandler(context.text, batch_mode)
 
     def set_error(self, error_message: str, command: Optional[str] = None) -> None:
         """Set an error message for batch mode error collection.
@@ -57,7 +60,7 @@ class ErrorManager:
             command: The command string that failed (optional).
 
         Examples:
-            >>> manager = ErrorManager(batch_mode=True)
+            >>> manager = ErrorManager(context, batch_mode=True)
             >>> manager.set_error("File not found", "ffmpeg -i missing.mp4 output.mp3")
         """
         self.error_handler.set_error(error_message, command)
@@ -112,7 +115,8 @@ class ErrorManager:
         )
 
         ErrorDialogWindow(
-            message=text.Conversion.ERROR_MESSAGE,
+            self.context,
+            message=self.text.Conversion.ERROR_MESSAGE,
             error_details=error_details,
         ).run()
 
@@ -160,7 +164,7 @@ class ErrorManager:
         error_details = (
             f"File: {source_file.name}\n"
             f"Conversion: {source_format} → {target_format}\n"
-            f"Error: {error_message or text.Conversion.FAILED_CHECK_TOOLS_MESSAGE}"
+            f"Error: {error_message or self.text.Conversion.FAILED_CHECK_TOOLS_MESSAGE}"
         )
 
         command_str = last_command

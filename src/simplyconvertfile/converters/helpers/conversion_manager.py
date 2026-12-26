@@ -9,7 +9,7 @@ functionality extracted from the base converter.
 import threading
 from typing import Callable, Optional, Sequence
 
-from simplyconvertfile.config.settings import settings_manager
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.execution import (
     CommandExecutionResult,
     CommandExecutor,
@@ -19,9 +19,7 @@ from simplyconvertfile.ui import (
     DangerousCommandDialogWindow,
     ErrorDialogWindow,
     GLib,
-    notification,
 )
-from simplyconvertfile.utils import dependency_manager, text
 
 from .commands import Step
 from .constants import SHELL_BUILTINS
@@ -41,7 +39,7 @@ class ConversionManager:
         notification: Notification service for user feedback.
 
     Examples:
-        >>> manager = ConversionManager(batch_mode=False)
+        >>> manager = ConversionManager(context, batch_mode=False)
         >>> result = manager.execute_conversion(
         ...     steps=[Step.from_argv(["ffmpeg", "-i", "input.mp4", "output.mp3"])],
         ...     input_file_name="video.mp4",
@@ -51,20 +49,26 @@ class ConversionManager:
 
     def __init__(
         self,
+        context: AppContext,
         batch_mode: bool = False,
         external_cancel_check: Optional[Callable[[], bool]] = None,
     ):
         """Initialize the conversion manager.
 
         Args:
+            context: Application services.
             batch_mode: Whether this manager operates in batch mode for
                        multiple file conversions.
             external_cancel_check: Optional callback function that returns
                                  True if conversion should be cancelled.
         """
+        self.context = context
+        self.text = context.text
+        self.settings_manager = context.settings
+        self.dependencies = context.dependencies
+        self.notification = context.notification
         self.batch_mode = batch_mode
         self.external_cancel_check = external_cancel_check
-        self.notification = notification
 
     def execute_conversion(
         self,
@@ -107,16 +111,19 @@ class ConversionManager:
                 return False
 
             executor = CommandExecutor(
+                self.context,
                 cancel_check=cancel_check,
                 batch_mode=self.batch_mode,
-                allow_dangerous_commands=settings_manager.get(
+                allow_dangerous_commands=self.settings_manager.get(
                     "allow_dangerous_commands", False
                 ),
                 dangerous_command_confirm_fn=self._create_dangerous_command_confirm_fn(),
             )
 
             progress_manager = ProgressManager(
-                batch_mode=self.batch_mode, cancel_callback=internal_cancel_callback
+                self.context,
+                batch_mode=self.batch_mode,
+                cancel_callback=internal_cancel_callback,
             )
 
             result = self._perform_conversion_execution(
@@ -154,11 +161,11 @@ class ConversionManager:
             user_confirmed = [False]
 
             def show_dialog() -> bool:
-                message = text.Security.DANGEROUS_COMMAND_CONFIRM_MESSAGE.format(
+                message = self.text.Security.DANGEROUS_COMMAND_CONFIRM_MESSAGE.format(
                     reason=reason, command=command_str
                 )
                 confirmed = DangerousCommandDialogWindow(
-                    message=message, command=command_str
+                    self.context, message=message, command=command_str
                 ).run()
                 user_confirmed[0] = confirmed
                 result_event.set()
@@ -193,7 +200,7 @@ class ConversionManager:
         Returns:
             CommandExecutionResult: Execution result with success/error details.
         """
-        message = text.UI.CONVERSION_PROGRESS_LABEL.format(
+        message = self.text.UI.CONVERSION_PROGRESS_LABEL.format(
             file=input_file_name, extension=target_format
         )
 
@@ -218,7 +225,7 @@ class ConversionManager:
                           None if all tools are available.
 
         Examples:
-            >>> manager = ConversionManager()
+            >>> manager = ConversionManager(context)
             >>> error = manager.validate_tools(
             ...     [Step.from_argv(["ffmpeg", "-i", "input.mp4", "output.mp3"])]
             ... )
@@ -231,7 +238,7 @@ class ConversionManager:
             for tool_name in step.executables:
                 if tool_name in SHELL_BUILTINS or tool_name in missing_tools:
                     continue
-                install_command = dependency_manager.get_install_instructions(tool_name)
+                install_command = self.dependencies.get_install_instructions(tool_name)
                 if install_command:
                     missing_tools[tool_name] = install_command
 
@@ -257,7 +264,7 @@ class ConversionManager:
         Returns:
             str: Formatted error message with installation instructions.
         """
-        return text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
+        return self.text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
             tool=tool_name, install_command=install_command
         )
 
@@ -334,8 +341,8 @@ class ConversionManager:
 
         self.notification.notify_missing_dependency(tool_name)
 
-        main_message = text.Errors.MISSING_TOOL_MAIN_MESSAGE.format(tool=tool_name)
-        error_details = text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
+        main_message = self.text.Errors.MISSING_TOOL_MAIN_MESSAGE.format(tool=tool_name)
+        error_details = self.text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
             tool=tool_name, install_command=install_command
         )
 
@@ -343,9 +350,10 @@ class ConversionManager:
             error_details += f"\n\nCommand that would be executed:\n{attempted_command}"
 
         ErrorDialogWindow(
+            self.context,
             message=main_message,
             error_details=error_details,
             copy_content=install_command,
-            copy_button_label=text.UI.COPY_COMMAND_BUTTON_LABEL,
-            copy_confirmation_message=text.UI.INSTALL_COMMAND_COPIED_MESSAGE,
+            copy_button_label=self.text.UI.COPY_COMMAND_BUTTON_LABEL,
+            copy_confirmation_message=self.text.UI.INSTALL_COMMAND_COPIED_MESSAGE,
         ).run()

@@ -3,13 +3,14 @@
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Callable, Dict, Type, Union
+from typing import Any, Callable, Dict, Union
 from unittest.mock import MagicMock
 
 import pytest
 
 from simplyconvertfile.config import settings as settings_module
 from simplyconvertfile.config.settings import SettingsManager
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.utils.logging import Logger
 
 SHIPPED_DIRECTORY = Path(settings_module.__file__).parent
@@ -149,24 +150,32 @@ def write_raw_config(config_dir: Path) -> Callable[[str, Union[str, bytes]], Pat
 
 
 @pytest.fixture
-def manager_factory(isolated_home: Path) -> Type[SettingsManager]:
-    """Return the manager class once ``$HOME`` points at the isolated directory.
+def manager_factory(
+    isolated_home: Path, context: AppContext
+) -> Callable[[], SettingsManager]:
+    """Return a function that builds a manager once ``$HOME`` is the isolated directory.
 
     Args:
         isolated_home: Empty per-test ``$HOME``.
+        context: Application services providing the logger and the messages.
 
     Returns:
-        Type[SettingsManager]: Class to instantiate after preparing config files.
+        Callable[[], SettingsManager]: Function to call after preparing config files.
     """
-    return SettingsManager
+
+    def build() -> SettingsManager:
+        """Create a manager that reads and writes below the isolated home."""
+        return SettingsManager(context.logger, context.text)
+
+    return build
 
 
 @pytest.fixture
-def manager(manager_factory: Type[SettingsManager]) -> SettingsManager:
+def manager(manager_factory: Callable[[], SettingsManager]) -> SettingsManager:
     """Return a fresh manager whose files live under the isolated home.
 
     Args:
-        manager_factory: Manager class bound to the isolated home.
+        manager_factory: Function building managers bound to the isolated home.
 
     Returns:
         SettingsManager: A manager created from the shipped files.

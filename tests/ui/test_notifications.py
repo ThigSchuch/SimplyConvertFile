@@ -10,9 +10,8 @@ import pytest
 
 from simplyconvertfile import ui
 from simplyconvertfile.config import settings as settings_module
-from simplyconvertfile.ui import notification, notifications
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui.notifications import NotificationService
-from simplyconvertfile.utils import text
 
 DEFAULT_ICON = "/icons/default-notification.png"
 
@@ -153,14 +152,14 @@ AWKWARD_FILE_NAMES = [
 ]
 
 
-def use_settings(monkeypatch: pytest.MonkeyPatch, settings: Dict[str, Any]) -> None:
+def use_settings(service: NotificationService, settings: Dict[str, Any]) -> None:
     """Replace the notification settings the service reads.
 
     Args:
-        monkeypatch: Pytest fixture used to patch the class attribute.
+        service: Service to change.
         settings: Settings dictionary to put in effect.
     """
-    monkeypatch.setattr(NotificationService, "settings", settings)
+    service.settings = settings
 
 
 def all_keys_with(value: bool) -> Dict[str, bool]:
@@ -176,11 +175,15 @@ def all_keys_with(value: bool) -> Dict[str, bool]:
 
 
 @pytest.fixture
-def popen_mock(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+def popen_mock(
+    monkeypatch: pytest.MonkeyPatch, service: NotificationService
+) -> MagicMock:
     """Replace ``subprocess.Popen`` so no notification process can start.
 
     Args:
         monkeypatch: Pytest fixture used to patch ``subprocess``.
+        service: Requested so the service is built first: its constructor looks
+            up the desktop theme with a subprocess that must not be counted.
 
     Returns:
         MagicMock: The replacement ``Popen``.
@@ -191,14 +194,31 @@ def popen_mock(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
 
 
 @pytest.fixture
-def enabled_service(monkeypatch: pytest.MonkeyPatch) -> None:
+def service(context: AppContext) -> NotificationService:
+    """Return a new notification service wired to the shared application services.
+
+    Args:
+        context: Application services.
+
+    Returns:
+        NotificationService: A service that reads the shipped notification settings.
+    """
+    return NotificationService(context.settings, context.logger, context.text)
+
+
+@pytest.fixture
+def enabled_service(service: NotificationService) -> NotificationService:
     """Enable notifications and give the service a known default icon.
 
     Args:
-        monkeypatch: Pytest fixture used to patch the class attributes.
+        service: The service under test.
+
+    Returns:
+        NotificationService: The same service, enabled.
     """
-    use_settings(monkeypatch, {"enabled": True})
-    monkeypatch.setattr(NotificationService, "_icon", DEFAULT_ICON)
+    use_settings(service, {"enabled": True})
+    service._icon = DEFAULT_ICON
+    return service
 
 
 def sent_command(popen_mock: MagicMock) -> List[str]:
@@ -218,16 +238,18 @@ def sent_command(popen_mock: MagicMock) -> List[str]:
 class TestSendNotification:
     """Building and starting the ``notify-send`` process."""
 
-    def test_command_line_has_the_documented_shape(self, popen_mock: MagicMock) -> None:
+    def test_command_line_has_the_documented_shape(
+        self, popen_mock: MagicMock, service: NotificationService, context: AppContext
+    ) -> None:
         """Icon, urgency and app name options precede the title and message."""
-        NotificationService.send_notification("The title", "The message")
+        service.send_notification("The title", "The message")
 
         popen_mock.assert_called_once_with(
             [
                 "notify-send",
                 f"--icon={DEFAULT_ICON}",
                 "--urgency=normal",
-                f"--app-name={text.UI.APPLICATION_TITLE}",
+                f"--app-name={context.text.UI.APPLICATION_TITLE}",
                 "The title",
                 "The message",
             ],
@@ -236,27 +258,33 @@ class TestSendNotification:
         )
 
     def test_application_title_comes_from_the_text_catalogue(
-        self, popen_mock: MagicMock, monkeypatch: pytest.MonkeyPatch
+        self,
+        popen_mock: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
+        context: AppContext,
     ) -> None:
         """The app name is read from the translated title, not hard-coded."""
-        monkeypatch.setattr(text.UI, "APPLICATION_TITLE", "Titre traduit")
+        monkeypatch.setattr(context.text.UI, "APPLICATION_TITLE", "Titre traduit")
 
-        NotificationService.send_notification("T", "M")
+        service.send_notification("T", "M")
 
         assert "--app-name=Titre traduit" in sent_command(popen_mock)
 
     @pytest.mark.parametrize("urgency", ["low", "normal", "critical"])
     def test_urgency_is_passed_through(
-        self, popen_mock: MagicMock, urgency: str
+        self, popen_mock: MagicMock, urgency: str, service: NotificationService
     ) -> None:
         """The requested urgency level appears in the command."""
-        NotificationService.send_notification("T", "M", urgency)
+        service.send_notification("T", "M", urgency)
 
         assert f"--urgency={urgency}" in sent_command(popen_mock)
 
-    def test_custom_icon_replaces_the_default(self, popen_mock: MagicMock) -> None:
+    def test_custom_icon_replaces_the_default(
+        self, popen_mock: MagicMock, service: NotificationService
+    ) -> None:
         """An explicit icon is used instead of the service default."""
-        NotificationService.send_notification("T", "M", icon="/custom/icon.png")
+        service.send_notification("T", "M", icon="/custom/icon.png")
 
         command = sent_command(popen_mock)
         assert "--icon=/custom/icon.png" in command
@@ -264,21 +292,21 @@ class TestSendNotification:
 
     @pytest.mark.parametrize("empty_icon", ["", None], ids=["empty", "none"])
     def test_empty_icon_falls_back_to_the_default(
-        self, popen_mock: MagicMock, empty_icon: Any
+        self, popen_mock: MagicMock, empty_icon: Any, service: NotificationService
     ) -> None:
         """An empty icon argument means 'use the default icon'."""
-        NotificationService.send_notification("T", "M", icon=empty_icon)
+        service.send_notification("T", "M", icon=empty_icon)
 
         assert f"--icon={DEFAULT_ICON}" in sent_command(popen_mock)
 
     def test_title_and_message_are_separate_unmodified_arguments(
-        self, popen_mock: MagicMock
+        self, popen_mock: MagicMock, service: NotificationService
     ) -> None:
         """Special characters are not escaped or split: no shell is involved."""
         title = 'Tom & Jerry\'s "report"'
         message = "line one\nline two with $HOME, 100%, <b>tags</b> and {braces}"
 
-        NotificationService.send_notification(title, message)
+        service.send_notification(title, message)
 
         command = sent_command(popen_mock)
         assert command[-2:] == [title, message]
@@ -288,22 +316,29 @@ class TestSendNotification:
         "disabled", [False, 0, None], ids=["false", "zero", "none"]
     )
     def test_master_switch_off_sends_nothing(
-        self, popen_mock: MagicMock, monkeypatch: pytest.MonkeyPatch, disabled: Any
+        self,
+        popen_mock: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        disabled: Any,
+        service: NotificationService,
     ) -> None:
         """A falsy ``enabled`` setting stops every notification."""
-        use_settings(monkeypatch, {"enabled": disabled})
+        use_settings(service, {"enabled": disabled})
 
-        NotificationService.send_notification("T", "M")
+        service.send_notification("T", "M")
 
         popen_mock.assert_not_called()
 
     def test_missing_master_switch_defaults_to_enabled(
-        self, popen_mock: MagicMock, monkeypatch: pytest.MonkeyPatch
+        self,
+        popen_mock: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
     ) -> None:
         """Settings without an ``enabled`` key still notify."""
-        use_settings(monkeypatch, {})
+        use_settings(service, {})
 
-        NotificationService.send_notification("T", "M")
+        service.send_notification("T", "M")
 
         popen_mock.assert_called_once()
 
@@ -319,12 +354,12 @@ class TestSendNotification:
         ],
     )
     def test_failures_to_start_the_tool_are_suppressed(
-        self, popen_mock: MagicMock, failure: Exception
+        self, popen_mock: MagicMock, failure: Exception, service: NotificationService
     ) -> None:
         """A missing or failing ``notify-send`` never raises."""
         popen_mock.side_effect = failure
 
-        assert NotificationService.send_notification("T", "M") is None
+        assert service.send_notification("T", "M") is None
 
         popen_mock.assert_called_once()
 
@@ -336,16 +371,18 @@ class TestSendNotification:
         ],
     )
     def test_other_os_errors_do_not_break_the_caller(
-        self, popen_mock: MagicMock, failure: OSError
+        self, popen_mock: MagicMock, failure: OSError, service: NotificationService
     ) -> None:
         """Notifications are best effort: no spawn failure may abort a conversion."""
         popen_mock.side_effect = failure
 
-        NotificationService.send_notification("T", "M")
+        service.send_notification("T", "M")
 
-    def test_process_is_not_waited_for(self, popen_mock: MagicMock) -> None:
+    def test_process_is_not_waited_for(
+        self, popen_mock: MagicMock, service: NotificationService
+    ) -> None:
         """The notification is fire and forget."""
-        NotificationService.send_notification("T", "M")
+        service.send_notification("T", "M")
 
         popen_mock.return_value.wait.assert_not_called()
         popen_mock.return_value.communicate.assert_not_called()
@@ -373,12 +410,13 @@ class TestSettingsAndSenderTogether:
         monkeypatch: pytest.MonkeyPatch,
         settings: Dict[str, bool],
         expect_sent: bool,
+        service: NotificationService,
     ) -> None:
         """Only when neither switch is off does ``notify-send`` start."""
-        use_settings(monkeypatch, settings)
-        monkeypatch.setattr(NotificationService, "_icon", DEFAULT_ICON)
+        use_settings(service, settings)
+        service._icon = DEFAULT_ICON
 
-        NotificationService.notify_conversion_success("photo.jpg", "PNG")
+        service.notify_conversion_success("photo.jpg", "PNG")
 
         assert popen_mock.called is expect_sent
         if expect_sent:
@@ -403,11 +441,12 @@ class TestNotifyMethods:
         setting_key: str,
         title: str,
         message: str,
+        service: NotificationService,
     ) -> None:
         """The title and message are filled in and sent with normal urgency."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        getattr(NotificationService, method_name)(*arguments)
+        getattr(service, method_name)(*arguments)
 
         send_notification_mock.assert_called_once_with(title, message, "normal")
 
@@ -423,11 +462,12 @@ class TestNotifyMethods:
         setting_key: str,
         title: str,
         message: str,
+        service: NotificationService,
     ) -> None:
         """Turning off one key silences exactly that notification."""
-        use_settings(monkeypatch, {**all_keys_with(True), setting_key: False})
+        use_settings(service, {**all_keys_with(True), setting_key: False})
 
-        getattr(NotificationService, method_name)(*arguments)
+        getattr(service, method_name)(*arguments)
 
         send_notification_mock.assert_not_called()
 
@@ -443,11 +483,12 @@ class TestNotifyMethods:
         setting_key: str,
         title: str,
         message: str,
+        service: NotificationService,
     ) -> None:
         """With every other key off, the method still follows its own key."""
-        use_settings(monkeypatch, {**all_keys_with(False), setting_key: True})
+        use_settings(service, {**all_keys_with(False), setting_key: True})
 
-        getattr(NotificationService, method_name)(*arguments)
+        getattr(service, method_name)(*arguments)
 
         send_notification_mock.assert_called_once_with(title, message, "normal")
 
@@ -463,31 +504,12 @@ class TestNotifyMethods:
         setting_key: str,
         title: str,
         message: str,
+        service: NotificationService,
     ) -> None:
         """A user settings file without the key does not silence the event."""
-        use_settings(monkeypatch, {})
+        use_settings(service, {})
 
-        getattr(NotificationService, method_name)(*arguments)
-
-        send_notification_mock.assert_called_once_with(title, message, "normal")
-
-    @pytest.mark.parametrize(
-        ("method_name", "arguments", "setting_key", "title", "message"), NOTIFY_CASES
-    )
-    def test_works_through_the_module_instance(
-        self,
-        send_notification_mock: MagicMock,
-        monkeypatch: pytest.MonkeyPatch,
-        method_name: str,
-        arguments: Tuple[Any, ...],
-        setting_key: str,
-        title: str,
-        message: str,
-    ) -> None:
-        """The shared ``notification`` object behaves like the class."""
-        use_settings(monkeypatch, all_keys_with(True))
-
-        getattr(notification, method_name)(*arguments)
+        getattr(service, method_name)(*arguments)
 
         send_notification_mock.assert_called_once_with(title, message, "normal")
 
@@ -524,11 +546,12 @@ class TestNotifyMethods:
         monkeypatch: pytest.MonkeyPatch,
         method_name: str,
         file_name: str,
+        service: NotificationService,
     ) -> None:
         """Odd characters in a file name never break the message template."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        getattr(NotificationService, method_name)(file_name, "PNG")
+        getattr(service, method_name)(file_name, "PNG")
 
         sent_message = send_notification_mock.call_args.args[1]
         assert file_name in sent_message
@@ -542,11 +565,12 @@ class TestCancelledConversion:
         self,
         send_notification_mock: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
     ) -> None:
         """Counts given without ``is_batch`` do not turn it into a batch message."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        NotificationService.notify_cancelled_conversion("MP3", 3, 5)
+        service.notify_cancelled_conversion("MP3", 3, 5)
 
         send_notification_mock.assert_called_once_with(
             "Conversion Cancelled", "File conversion to MP3 was cancelled", "normal"
@@ -572,11 +596,12 @@ class TestCancelledConversion:
         settings: Dict[str, bool],
         is_batch: bool,
         expect_sent: bool,
+        service: NotificationService,
     ) -> None:
         """``on_cancel`` governs single files and ``on_batch_cancel`` batches."""
-        use_settings(monkeypatch, settings)
+        use_settings(service, settings)
 
-        NotificationService.notify_cancelled_conversion("MP3", 1, 4, is_batch)
+        service.notify_cancelled_conversion("MP3", 1, 4, is_batch)
 
         assert send_notification_mock.called is expect_sent
 
@@ -584,11 +609,12 @@ class TestCancelledConversion:
         self,
         send_notification_mock: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
     ) -> None:
         """The batch text names completed, total and target format."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        NotificationService.notify_cancelled_conversion(
+        service.notify_cancelled_conversion(
             extension="WEBP", completed=0, total=7, is_batch=True
         )
 
@@ -650,11 +676,12 @@ class TestBatchFinished:
         total: int,
         title: str,
         message: str,
+        service: NotificationService,
     ) -> None:
         """No failures give the success text, any failure gives the failure text."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        NotificationService.notify_batch_finished("PNG", completed, total)
+        service.notify_batch_finished("PNG", completed, total)
 
         send_notification_mock.assert_called_once_with(title, message, "normal")
 
@@ -665,11 +692,12 @@ class TestBatchFinished:
         monkeypatch: pytest.MonkeyPatch,
         completed: int,
         total: int,
+        service: NotificationService,
     ) -> None:
         """One switch silences the summary whether it reports success or failure."""
-        use_settings(monkeypatch, {**all_keys_with(True), "on_batch_finish": False})
+        use_settings(service, {**all_keys_with(True), "on_batch_finish": False})
 
-        NotificationService.notify_batch_finished("PNG", completed, total)
+        service.notify_batch_finished("PNG", completed, total)
 
         send_notification_mock.assert_not_called()
 
@@ -681,11 +709,12 @@ class TestDefaults:
         self,
         send_notification_mock: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
     ) -> None:
         """Both optional placeholders are replaced by empty text."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        NotificationService.notify_conversion_started()
+        service.notify_conversion_started()
 
         send_notification_mock.assert_called_once_with(
             "Conversion Started", "Conversion started for  to ", "normal"
@@ -695,11 +724,12 @@ class TestDefaults:
         self,
         send_notification_mock: MagicMock,
         monkeypatch: pytest.MonkeyPatch,
+        service: NotificationService,
     ) -> None:
         """Without a total the message reports zero files."""
-        use_settings(monkeypatch, all_keys_with(True))
+        use_settings(service, all_keys_with(True))
 
-        NotificationService.notify_batch_started("PNG")
+        service.notify_batch_started("PNG")
 
         send_notification_mock.assert_called_once_with(
             "Batch Conversion Started",
@@ -707,21 +737,23 @@ class TestDefaults:
             "normal",
         )
 
-    def test_module_instance_is_a_notification_service(self) -> None:
-        """``notification`` is an instance of the service class."""
-        assert type(notification) is NotificationService
+    def test_context_holds_a_notification_service(self, context: AppContext) -> None:
+        """The application context carries an instance of the service class."""
+        assert type(context.notification) is NotificationService
 
-    def test_ui_package_exports_the_same_instance(self) -> None:
-        """Importing from ``simplyconvertfile.ui`` gives the shared object."""
-        assert ui.notification is notifications.notification is notification
+    def test_ui_package_exports_the_service_class(self) -> None:
+        """Importing from ``simplyconvertfile.ui`` gives the service class."""
+        assert ui.NotificationService is NotificationService
 
-    def test_class_settings_is_a_dictionary(self) -> None:
-        """The settings captured at import time are a plain mapping."""
-        assert isinstance(NotificationService.settings, dict)
+    def test_settings_is_a_dictionary(self, service: NotificationService) -> None:
+        """The settings captured at construction time are a plain mapping."""
+        assert isinstance(service.settings, dict)
 
-    def test_default_icon_is_a_bundled_notification_icon(self) -> None:
-        """At import the service picked one of the shipped icons, not the fallback."""
-        default_icon = Path(NotificationService._icon)
+    def test_default_icon_is_a_bundled_notification_icon(
+        self, service: NotificationService
+    ) -> None:
+        """The service picks one of the shipped icons, not the fallback."""
+        default_icon = Path(service._icon)
 
         assert default_icon.name in {"icon_dark.png", "icon_light.png"}
         assert default_icon.is_file()

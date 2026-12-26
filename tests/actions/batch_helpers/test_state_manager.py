@@ -8,18 +8,22 @@ from xml.etree import ElementTree
 
 import pytest
 
-from simplyconvertfile.actions.batch_helpers import BatchStateManager
+from simplyconvertfile.actions.batch_helpers import (
+    BatchStateManager,
+)
 from simplyconvertfile.actions.batch_helpers import (
     state_manager as state_manager_module,
 )
 from simplyconvertfile.actions.batch_helpers.state_manager import BatchConversionState
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import Gtk
-from simplyconvertfile.utils import text
 
 FILE_NAMES = ("one.mp4", "two.mp4", "three.mp4")
 
 
-def progress_message(file_name: str, current: int, total: int = 3) -> str:
+def progress_message(
+    file_name: str, current: int, context: AppContext, total: int = 3
+) -> str:
     """Build the progress text the manager is expected to show.
 
     Args:
@@ -30,7 +34,7 @@ def progress_message(file_name: str, current: int, total: int = 3) -> str:
     Returns:
         str: The formatted message for target format ``MP3``.
     """
-    return text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
+    return context.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
         file=file_name, extension="MP3", current=current, total=total
     )
 
@@ -94,7 +98,7 @@ def files(tmp_path: Path) -> List[Path]:
 
 
 @pytest.fixture
-def manager(files: List[Path]) -> BatchStateManager:
+def manager(files: List[Path], context: AppContext) -> BatchStateManager:
     """Return a manager for the three-file batch converting to MP3.
 
     Args:
@@ -103,7 +107,7 @@ def manager(files: List[Path]) -> BatchStateManager:
     Returns:
         BatchStateManager: A fresh instance without a dialog.
     """
-    return BatchStateManager(files, "MP3")
+    return BatchStateManager(context, files, "MP3")
 
 
 @pytest.fixture
@@ -246,17 +250,19 @@ class TestConstruction:
         assert manager._progress_update_timeout_ms == 10
 
     def test_constants_are_read_when_the_manager_is_built(
-        self, monkeypatch: pytest.MonkeyPatch, files: List[Path]
+        self, monkeypatch: pytest.MonkeyPatch, files: List[Path], context: AppContext
     ) -> None:
         """Changing a constant affects managers created afterwards."""
         monkeypatch.setattr(BatchStateManager, "MAX_CANCELLING_TIMEOUTS", 3)
 
-        assert BatchStateManager(files, "MP3")._max_cancelling_timeouts == 3
+        assert BatchStateManager(context, files, "MP3")._max_cancelling_timeouts == 3
 
-    def test_managers_do_not_share_state(self, files: List[Path]) -> None:
+    def test_managers_do_not_share_state(
+        self, files: List[Path], context: AppContext
+    ) -> None:
         """Every manager has its own progress record."""
-        first_manager = BatchStateManager(files, "MP3")
-        second_manager = BatchStateManager(files, "MP3")
+        first_manager = BatchStateManager(context, files, "MP3")
+        second_manager = BatchStateManager(context, files, "MP3")
 
         first_manager.move_to_next_file()
 
@@ -289,32 +295,33 @@ class TestCreateProgressDialog:
     """``create_progress_dialog`` builds the dialog for the first file."""
 
     def test_dialog_gets_the_first_file_message_callback_and_period(
-        self, manager: BatchStateManager, dialog_class: MagicMock
+        self, manager: BatchStateManager, dialog_class: MagicMock, context: AppContext
     ) -> None:
         """The dialog starts at ``1 of 3`` and calls back every 10 ms."""
         manager.create_progress_dialog()
 
         dialog_class.assert_called_once_with(
-            message=progress_message("one.mp4", current=1),
+            context,
+            message=progress_message("one.mp4", current=1, context=context),
             timeout_callback=manager._handle_progress_timeout,
             timeout_ms=10,
         )
-        assert progress_message("one.mp4", 1) == (
+        assert progress_message("one.mp4", 1, context=context) == (
             "Converting 1 of 3 files to MP3\none.mp4"
         )
 
     def test_message_names_only_the_first_file_of_a_longer_batch(
-        self, tmp_path: Path, dialog_class: MagicMock
+        self, tmp_path: Path, dialog_class: MagicMock, context: AppContext
     ) -> None:
         """The total comes from the batch size and the file from its start."""
         paths = [tmp_path / "ação ünï.mp4"] + [
             tmp_path / f"extra {number}.mp4" for number in range(11)
         ]
 
-        BatchStateManager(paths, "MP3").create_progress_dialog()
+        BatchStateManager(context, paths, "MP3").create_progress_dialog()
 
         assert dialog_class.call_args.kwargs["message"] == progress_message(
-            "ação ünï.mp4", current=1, total=12
+            "ação ünï.mp4", current=1, total=12, context=context
         )
 
     def test_progress_bar_starts_empty_and_the_window_is_kept(
@@ -342,10 +349,10 @@ class TestCreateProgressDialog:
         ids=["spaced-ampersand", "ampersand-in-a-word"],
     )
     def test_message_is_valid_markup_for_names_with_an_ampersand(
-        self, tmp_path: Path, file_name: str
+        self, tmp_path: Path, file_name: str, context: AppContext
     ) -> None:
         """The label is set with markup, so a bare ``&`` in a name must be escaped."""
-        manager = BatchStateManager([tmp_path / file_name], "MP3")
+        manager = BatchStateManager(context, [tmp_path / file_name], "MP3")
 
         manager.create_progress_dialog()
 
@@ -489,9 +496,7 @@ class TestRunProgressDialog:
 
         assert window.method_calls == [call.run(), call.destroy()]
 
-    def test_without_a_dialog_nothing_happens(
-        self, manager: BatchStateManager
-    ) -> None:
+    def test_without_a_dialog_nothing_happens(self, manager: BatchStateManager) -> None:
         """Running before the dialog exists is a no-op."""
         manager.run_progress_dialog()
 
@@ -555,10 +560,10 @@ class TestHandleProgressTimeout:
         window.progressbar.set_fraction.assert_not_called()
 
     def test_missing_target_format_stops_the_timeout(
-        self, files: List[Path], window: MagicMock
+        self, files: List[Path], window: MagicMock, context: AppContext
     ) -> None:
         """Without a target format there is nothing to convert."""
-        manager = BatchStateManager(files, "")
+        manager = BatchStateManager(context, files, "")
         manager.state.running = True
 
         assert manager._handle_progress_timeout(None, window) is False
@@ -618,10 +623,11 @@ class TestHandleCancellationTimeout:
         monkeypatch: pytest.MonkeyPatch,
         files: List[Path],
         dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """A smaller limit gives up sooner."""
         monkeypatch.setattr(BatchStateManager, "MAX_CANCELLING_TIMEOUTS", 3)
-        manager = BatchStateManager(files, "MP3")
+        manager = BatchStateManager(context, files, "MP3")
         manager.create_progress_dialog()
 
         assert manager._handle_cancellation_timeout() is True
@@ -729,6 +735,7 @@ class TestUpdateProgressDisplay:
         window: MagicMock,
         sleep_spy: MagicMock,
         current_index: int,
+        context: AppContext,
     ) -> None:
         """The bar is at the share of finished files; the label names the next."""
         manager.state.current_index = current_index
@@ -737,7 +744,9 @@ class TestUpdateProgressDisplay:
 
         window.progressbar.set_fraction.assert_called_once_with(current_index / 3)
         window.set_message.assert_called_once_with(
-            progress_message(FILE_NAMES[current_index], current=current_index + 1)
+            progress_message(
+                FILE_NAMES[current_index], current=current_index + 1, context=context
+            )
         )
 
     def test_pending_gtk_events_are_processed(
@@ -773,6 +782,7 @@ class TestUpdateProgressDisplay:
         manager: BatchStateManager,
         window: MagicMock,
         sleep_spy: MagicMock,
+        context: AppContext,
     ) -> None:
         """A cancellation seen after the pause is raised as an exception."""
         manager.state.cancelled = True
@@ -780,7 +790,10 @@ class TestUpdateProgressDisplay:
         with pytest.raises(Exception, match="Batch conversion cancelled") as raised:
             manager._update_progress_display(window)
 
-        assert str(raised.value) == text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE
+        assert (
+            str(raised.value)
+            == context.text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE
+        )
         window.set_message.assert_called_once()
         sleep_spy.assert_called_once_with(0.1)
 
@@ -790,10 +803,10 @@ class TestUpdateProgressDisplay:
         ids=["spaced-ampersand", "ampersand-in-a-word"],
     )
     def test_message_is_valid_markup_for_names_with_an_ampersand(
-        self, tmp_path: Path, sleep_spy: MagicMock, file_name: str
+        self, tmp_path: Path, sleep_spy: MagicMock, file_name: str, context: AppContext
     ) -> None:
         """Later updates set markup too, so they must escape the file name."""
-        manager = BatchStateManager([tmp_path / file_name], "MP3")
+        manager = BatchStateManager(context, [tmp_path / file_name], "MP3")
         manager.create_progress_dialog()
         label = manager._progress_window.dialog.message_label
 
@@ -818,17 +831,18 @@ class TestHandleCancellationUi:
         dialog_manager: BatchStateManager,
         dialog_class: MagicMock,
         pending_gtk_events: MagicMock,
+        context: AppContext,
     ) -> None:
         """Only the Cancel button changes, to ``Cancelling...`` and insensitive."""
-        cancel_button = make_button(text.UI.CANCEL_BUTTON_LABEL)
-        other_button = make_button(text.UI.OK_BUTTON_LABEL)
+        cancel_button = make_button(context.text.UI.CANCEL_BUTTON_LABEL)
+        other_button = make_button(context.text.UI.OK_BUTTON_LABEL)
         action_area = dialog_class.return_value.dialog.get_action_area.return_value
         action_area.get_children.return_value = [other_button, cancel_button]
 
         dialog_manager._handle_cancellation_ui()
 
         cancel_button.set_label.assert_called_once_with(
-            text.UI.CANCELLING_BUTTON_LABEL
+            context.text.UI.CANCELLING_BUTTON_LABEL
         )
         cancel_button.set_sensitive.assert_called_once_with(False)
         other_button.set_label.assert_not_called()
@@ -836,11 +850,14 @@ class TestHandleCancellationUi:
         assert pending_gtk_events.call_count == 3
 
     def test_only_the_first_matching_button_is_changed(
-        self, dialog_manager: BatchStateManager, dialog_class: MagicMock
+        self,
+        dialog_manager: BatchStateManager,
+        dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """The search stops at the first Cancel button."""
-        first_button = make_button(text.UI.CANCEL_BUTTON_LABEL)
-        second_button = make_button(text.UI.CANCEL_BUTTON_LABEL)
+        first_button = make_button(context.text.UI.CANCEL_BUTTON_LABEL)
+        second_button = make_button(context.text.UI.CANCEL_BUTTON_LABEL)
         action_area = dialog_class.return_value.dialog.get_action_area.return_value
         action_area.get_children.return_value = [first_button, second_button]
 
@@ -850,12 +867,15 @@ class TestHandleCancellationUi:
         second_button.set_label.assert_not_called()
 
     def test_children_that_are_not_buttons_are_skipped(
-        self, dialog_manager: BatchStateManager, dialog_class: MagicMock
+        self,
+        dialog_manager: BatchStateManager,
+        dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """Labels and other widgets in the action area are ignored."""
         label_widget = Gtk.Label()
-        label_widget.get_label.return_value = text.UI.CANCEL_BUTTON_LABEL
-        cancel_button = make_button(text.UI.CANCEL_BUTTON_LABEL)
+        label_widget.get_label.return_value = context.text.UI.CANCEL_BUTTON_LABEL
+        cancel_button = make_button(context.text.UI.CANCEL_BUTTON_LABEL)
         action_area = dialog_class.return_value.dialog.get_action_area.return_value
         action_area.get_children.return_value = [label_widget, cancel_button]
 
@@ -944,9 +964,9 @@ class TestProgressHelpers:
 
         assert manager.is_complete() is expected
 
-    def test_empty_batch_is_complete_from_the_start(self) -> None:
+    def test_empty_batch_is_complete_from_the_start(self, context: AppContext) -> None:
         """With no files there is nothing to wait for."""
-        manager = BatchStateManager([], "MP3")
+        manager = BatchStateManager(context, [], "MP3")
 
         assert manager.is_complete() is True
         assert manager.get_current_file() is None

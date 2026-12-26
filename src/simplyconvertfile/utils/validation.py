@@ -10,9 +10,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import List, Optional, Set, Tuple
 
-from simplyconvertfile.config import format_config
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.config.formats import FormatConfiguration
+from simplyconvertfile.utils.logging import Logger
+from simplyconvertfile.utils.text import Text
 
 
 class FileValidator:
@@ -22,18 +22,30 @@ class FileValidator:
     single file and batch conversion actions. Handles file existence,
     format recognition, and conversion compatibility checks.
 
-    All methods are static and can be called without instantiating the class.
-
     Examples:
         >>> from pathlib import Path
+        >>> validator = FileValidator(formats, logger, text)
         >>> file_path = Path("/tmp/test.jpg")
-        >>> is_valid, error = FileValidator.validate_single_file(file_path)
+        >>> is_valid, error = validator.validate_single_file(file_path)
         >>> if not is_valid:
         ...     print(f"Error: {error}")
     """
 
-    @staticmethod
-    def validate_single_file(file_path: Path) -> Tuple[bool, Optional[str]]:
+    def __init__(
+        self, formats: FormatConfiguration, logger: Logger, text: Text
+    ) -> None:
+        """Initialize the validator.
+
+        Args:
+            formats: Supported formats and groups.
+            logger: Logger used for debug output.
+            text: Translated messages.
+        """
+        self.formats = formats
+        self.logger = logger
+        self.text = text
+
+    def validate_single_file(self, file_path: Path) -> Tuple[bool, Optional[str]]:
         """Validate that a single file exists and is convertible.
 
         Performs comprehensive validation including:
@@ -52,49 +64,52 @@ class FileValidator:
 
         Examples:
             >>> file_path = Path("/tmp/test.jpg")
-            >>> is_valid, error = FileValidator.validate_single_file(file_path)
+            >>> is_valid, error = validator.validate_single_file(file_path)
             >>> if not is_valid:
             ...     print(f"Validation failed: {error}")
         """
-        logger.debug("Validating single file: {}", file_path)
+        self.logger.debug("Validating single file: {}", file_path)
         if not file_path.exists():
-            logger.debug("File does not exist: {}", file_path)
-            return False, text.Validation.FILE_NOT_FOUND_MESSAGE.format(path=file_path)
-
-        if not file_path.is_file():
-            logger.debug("Path is not a file: {}", file_path)
-            return False, text.Validation.INVALID_FILE_MESSAGE.format(path=file_path)
-
-        if not file_path.suffix:
-            logger.debug("File has no extension: {}", file_path)
-            return False, text.Validation.MISSING_EXTENSION_MESSAGE.format(
+            self.logger.debug("File does not exist: {}", file_path)
+            return False, self.text.Validation.FILE_NOT_FOUND_MESSAGE.format(
                 path=file_path
             )
 
-        file_format = FileValidator.get_file_format(file_path)
+        if not file_path.is_file():
+            self.logger.debug("Path is not a file: {}", file_path)
+            return False, self.text.Validation.INVALID_FILE_MESSAGE.format(
+                path=file_path
+            )
 
-        format_group = format_config.get_format_group(file_format)
+        if not file_path.suffix:
+            self.logger.debug("File has no extension: {}", file_path)
+            return False, self.text.Validation.MISSING_EXTENSION_MESSAGE.format(
+                path=file_path
+            )
+
+        file_format = self.get_file_format(file_path)
+
+        format_group = self.formats.get_format_group(file_format)
         if not format_group:
-            if format_config.get_available_formats(file_format):
-                logger.debug(
+            if self.formats.get_available_formats(file_format):
+                self.logger.debug(
                     "Unknown source format {} is supported by special conversion rules",
                     file_format,
                 )
                 return True, None
 
-            logger.debug("Unsupported format: {}", file_format)
-            return False, text.Validation.UNSUPPORTED_FORMAT_ERROR_MESSAGE.format(
+            self.logger.debug("Unsupported format: {}", file_format)
+            return False, self.text.Validation.UNSUPPORTED_FORMAT_ERROR_MESSAGE.format(
                 extension=file_format
             )
 
-        logger.debug(
+        self.logger.debug(
             "File validation successful: {} (group: {})", file_path, format_group
         )
         return True, None
 
-    @staticmethod
     @lru_cache(maxsize=512)
-    def get_file_format(file_path: Path) -> str:
+    def get_file_format(self, file_path: Path) -> str:
         """Get the format of a file based on its extension.
 
         Extracts the file extension and validates it against known format groups.
@@ -111,27 +126,27 @@ class FileValidator:
 
         Examples:
             >>> file_path = Path("/tmp/photo.jpg")
-            >>> fmt = FileValidator.get_file_format(file_path)
+            >>> fmt = validator.get_file_format(file_path)
             >>> print(fmt)
             'JPG'
             >>> file_path = Path("/tmp/archive.tar.bz2")
-            >>> fmt = FileValidator.get_file_format(file_path)
+            >>> fmt = validator.get_file_format(file_path)
             >>> print(fmt)
             'TAR.BZ2'
             >>> file_path = Path("/tmp/noext")
-            >>> fmt = FileValidator.get_file_format(file_path)
+            >>> fmt = validator.get_file_format(file_path)
             >>> print(fmt)
             ''
         """
-        logger.debug("Getting file format for: {}", file_path)
+        self.logger.debug("Getting file format for: {}", file_path)
         if not file_path.suffix:
-            logger.debug("File has no extension")
+            self.logger.debug("File has no extension")
             return ""
 
         filename_lower = file_path.name.lower()
 
         all_formats = set()
-        for group in format_config._format_groups.values():
+        for group in self.formats._format_groups.values():
             all_formats.update(group.formats)
 
         sorted_formats = sorted(all_formats, key=len, reverse=True)
@@ -139,16 +154,15 @@ class FileValidator:
         for format_name in sorted_formats:
             extension_pattern = "." + format_name.lower()
             if filename_lower.endswith(extension_pattern):
-                logger.debug("Format recognized: {}", format_name)
+                self.logger.debug("Format recognized: {}", format_name)
                 return format_name
 
         fallback_format = file_path.suffix[1:].upper()
-        logger.debug("Using fallback format: {}", fallback_format)
+        self.logger.debug("Using fallback format: {}", fallback_format)
         return fallback_format
 
-    @staticmethod
     @lru_cache(maxsize=512)
-    def get_base_name_and_extension(file_path: Path) -> tuple[str, str]:
+    def get_base_name_and_extension(self, file_path: Path) -> tuple[str, str]:
         """Extract base name and extension from a file path.
 
         Handles both simple extensions (.pdf, .jpg) and compound extensions
@@ -163,14 +177,14 @@ class FileValidator:
                 - extension is the full extension including the dot (e.g., ".tar.xz")
 
         Examples:
-            >>> FileValidator.get_base_name_and_extension(Path("archive.tar.bz2"))
+            >>> validator.get_base_name_and_extension(Path("archive.tar.bz2"))
             ('archive', '.tar.bz2')
-            >>> FileValidator.get_base_name_and_extension(Path("document.pdf"))
+            >>> validator.get_base_name_and_extension(Path("document.pdf"))
             ('document', '.pdf')
-            >>> FileValidator.get_base_name_and_extension(Path("noext"))
+            >>> validator.get_base_name_and_extension(Path("noext"))
             ('noext', '')
         """
-        file_format = FileValidator.get_file_format(file_path)
+        file_format = self.get_file_format(file_path)
 
         if file_format:
             extension = "." + file_format.lower()
@@ -182,8 +196,8 @@ class FileValidator:
 
         return file_path.stem, file_path.suffix
 
-    @staticmethod
     def validate_file_list(
+        self,
         file_paths: List[Path],
     ) -> Tuple[List[Path], Set[str], List[str]]:
         """Validate a list of files and categorize them by format group.
@@ -203,30 +217,30 @@ class FileValidator:
 
         Examples:
             >>> files = [Path("/tmp/photo.jpg"), Path("/tmp/video.mp4")]
-            >>> valid, groups, errors = FileValidator.validate_file_list(files)
+            >>> valid, groups, errors = validator.validate_file_list(files)
             >>> print(f"Valid files: {len(valid)}, Groups: {groups}")
         """
-        logger.debug("Validating file list with {} files", len(file_paths))
+        self.logger.debug("Validating file list with {} files", len(file_paths))
         valid_files = []
         detected_groups = set()
         error_messages = []
 
         for file_path in file_paths:
-            is_valid, error_msg = FileValidator.validate_single_file(file_path)
+            is_valid, error_msg = self.validate_single_file(file_path)
             if not is_valid:
                 error_messages.append(error_msg)
                 continue
 
-            file_format = FileValidator.get_file_format(file_path)
-            format_group = format_config.get_format_group(file_format)
+            file_format = self.get_file_format(file_path)
+            format_group = self.formats.get_format_group(file_format)
             if format_group:
                 valid_files.append(file_path)
                 detected_groups.add(format_group)
-            elif format_config.get_available_formats(file_format):
+            elif self.formats.get_available_formats(file_format):
                 valid_files.append(file_path)
                 detected_groups.add("SPECIAL")
 
-        logger.debug(
+        self.logger.debug(
             "File list validation complete: {} valid files, {} groups, {} errors",
             len(valid_files),
             len(detected_groups),
@@ -234,8 +248,7 @@ class FileValidator:
         )
         return valid_files, detected_groups, error_messages
 
-    @staticmethod
-    def get_available_formats(source_format: str) -> Tuple[str, ...]:
+    def get_available_formats(self, source_format: str) -> Tuple[str, ...]:
         """Get available target formats for a source format.
 
         Retrieves all possible target formats that the given source format
@@ -248,20 +261,19 @@ class FileValidator:
             Tuple[str, ...]: Sorted tuple of available target format names.
 
         Examples:
-            >>> formats = FileValidator.get_available_formats("JPEG")
+            >>> formats = validator.get_available_formats("JPEG")
             >>> print(formats[:3])  # Show first 3 formats
             ('BMP', 'PNG', 'TIFF')
         """
         formats = (
-            format_config.get_available_formats(source_format) if source_format else ()
+            self.formats.get_available_formats(source_format) if source_format else ()
         )
-        logger.debug(
+        self.logger.debug(
             "Available formats for {}: {} formats", source_format, len(formats)
         )
         return formats
 
-    @staticmethod
-    def get_default_format(source_format: str) -> Optional[str]:
+    def get_default_format(self, source_format: str) -> Optional[str]:
         """Get the default target format for a source format.
 
         Returns the recommended default target format for conversions
@@ -274,10 +286,10 @@ class FileValidator:
             Optional[str]: Default target format name, or None if not available.
 
         Examples:
-            >>> default = FileValidator.get_default_format("JPEG")
+            >>> default = validator.get_default_format("JPEG")
             >>> print(default)
             'PNG'
         """
-        default_format = format_config.get_default_format(source_format)
-        logger.debug("Default format for {}: {}", source_format, default_format)
+        default_format = self.formats.get_default_format(source_format)
+        self.logger.debug("Default format for {}: {}", source_format, default_format)
         return default_format

@@ -11,6 +11,8 @@ import pytest
 from testsupport import fake_gi
 from testsupport.network import NetworkAccessError
 
+from simplyconvertfile.context import AppContext
+
 
 def test_home_points_at_the_throwaway_directory(session_home: Path) -> None:
     """The session HOME is a temp directory, never the developer's HOME."""
@@ -19,9 +21,9 @@ def test_home_points_at_the_throwaway_directory(session_home: Path) -> None:
 
 
 def test_package_config_was_created_inside_the_throwaway_home(
-    session_home: Path,
+    session_home: Path, context: AppContext
 ) -> None:
-    """Importing the package wrote its config under the fake HOME."""
+    """Building the application context wrote its config under the fake HOME."""
     config_dir = session_home / ".config" / "simplyconvertfile"
 
     assert (config_dir / "settings.json").is_file()
@@ -52,11 +54,11 @@ def test_gi_is_the_fake_stack() -> None:
     assert not any(version.startswith("4") for version in requested_versions)
 
 
-def test_notifications_are_mocked(send_notification_mock: MagicMock) -> None:
+def test_notifications_are_mocked(
+    send_notification_mock: MagicMock, context: AppContext
+) -> None:
     """Sending a notification only records a call."""
-    from simplyconvertfile.ui import notification
-
-    notification.notify_conversion_success("a.jpg", "PNG")
+    context.notification.notify_conversion_success("a.jpg", "PNG")
 
     send_notification_mock.assert_called_once()
 
@@ -83,11 +85,13 @@ def test_harmless_commands_still_run() -> None:
     assert completed.stdout.strip() == "hello"
 
 
-def test_new_settings_managers_use_the_isolated_home(isolated_home: Path) -> None:
+def test_new_settings_managers_use_the_isolated_home(
+    isolated_home: Path, context: AppContext
+) -> None:
     """Creating a manager writes into the per-test home and starts no network check."""
     from simplyconvertfile.config.settings import SettingsManager
 
-    manager = SettingsManager()
+    manager = SettingsManager(context.logger, context.text)
 
     assert manager.get("version") is not None
     assert (isolated_home / ".config" / "simplyconvertfile" / "settings.json").is_file()

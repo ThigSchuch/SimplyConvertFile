@@ -10,8 +10,7 @@ import contextlib
 import subprocess
 from typing import Iterable, Optional
 
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.context import AppContext
 
 from .aui import DialogWindow
 from .gi import Gdk, GLib, Gtk
@@ -32,6 +31,7 @@ class _SelectDropdownDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         label: str,
         choices: Iterable[str],
         default_choice: Optional[str],
@@ -43,6 +43,7 @@ class _SelectDropdownDialog(Gtk.Dialog):
         """Initialize the dropdown selection dialog.
 
         Args:
+            context: Application services.
             label: Text to display above the dropdown menu.
             choices: Iterable of strings representing available options.
             default_choice: Default selected option (must be in choices).
@@ -54,16 +55,18 @@ class _SelectDropdownDialog(Gtk.Dialog):
         Returns:
             None
         """
-        logger.debug(
+        context.logger.debug(
             "Initializing dropdown selection dialog with {} choices", len(list(choices))
         )
         choices = list(choices)
         super().__init__(**kwargs)
+        self.logger = context.logger
+        self.text = context.text
 
-        ok_label = ok_button_label or text.UI.OK_BUTTON_LABEL
+        ok_label = ok_button_label or context.text.UI.OK_BUTTON_LABEL
 
         self.add_buttons(
-            text.UI.CANCEL_BUTTON_LABEL,
+            context.text.UI.CANCEL_BUTTON_LABEL,
             Gtk.ResponseType.CANCEL,
             ok_label,
             Gtk.ResponseType.OK,
@@ -111,7 +114,7 @@ class _SelectDropdownDialog(Gtk.Dialog):
             bool: True to stop event propagation, False to allow default behavior.
         """
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            logger.debug("Enter key pressed in combo box, triggering OK response")
+            self.logger.debug("Enter key pressed in combo box, triggering OK response")
             self.response(Gtk.ResponseType.OK)
             return True
         return False
@@ -123,7 +126,7 @@ class _SelectDropdownDialog(Gtk.Dialog):
             Optional[str]: The selected option text, or None if no selection.
         """
         selected = self.combo.get_active_text()
-        logger.debug("Dropdown selection retrieved: {}", selected)
+        self.logger.debug("Dropdown selection retrieved: {}", selected)
         return selected
 
 
@@ -140,6 +143,7 @@ class SelectDropdownDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         label: str,
         choices: Iterable[str],
         default_choice: Optional[str] = None,
@@ -151,6 +155,7 @@ class SelectDropdownDialogWindow(DialogWindow):
         """Initialize the dropdown selection dialog window.
 
         Args:
+            context: Application services.
             label: Text to display above the dropdown menu.
             choices: Iterable of strings representing available options.
             default_choice: Default selected option (must be in choices).
@@ -162,9 +167,10 @@ class SelectDropdownDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating dropdown selection dialog window")
-        super().__init__(**kwargs)
+        context.logger.debug("Creating dropdown selection dialog window")
+        super().__init__(context, **kwargs)
         self.dialog = _SelectDropdownDialog(
+            context,
             label=label,
             choices=choices,
             default_choice=default_choice,
@@ -180,7 +186,7 @@ class SelectDropdownDialogWindow(DialogWindow):
             Optional[str]: The selected option text, or None if no selection.
         """
         selected = self.dialog.get_selected()
-        logger.debug("Dialog window selection retrieved: {}", selected)
+        self.logger.debug("Dialog window selection retrieved: {}", selected)
         return selected
 
 
@@ -201,6 +207,7 @@ class _ErrorDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         error_details: str = "",
         copy_content: str = "",
@@ -213,6 +220,7 @@ class _ErrorDialog(Gtk.Dialog):
         """Initialize the enhanced error dialog.
 
         Args:
+            context: Application services.
             message: Main error message to display (supports markup).
             error_details: Detailed error information for expandable section.
             copy_content: Content to copy to clipboard (defaults to error_details).
@@ -225,21 +233,23 @@ class _ErrorDialog(Gtk.Dialog):
         Returns:
             None
         """
-        logger.debug(
+        context.logger.debug(
             "Initializing error dialog with message: {}",
             message[:50] + "..." if len(message) > 50 else message,
         )
         super().__init__(**kwargs)
+        self.logger = context.logger
+        self.text = context.text
 
         self.set_modal(True)
         self.set_keep_above(True)
 
         self._copy_confirmation_message = (
-            copy_confirmation_message or text.UI.ERROR_DETAILS_COPIED_MESSAGE
+            copy_confirmation_message or context.text.UI.ERROR_DETAILS_COPIED_MESSAGE
         )
 
         if error_details:
-            button_label = copy_button_label or text.UI.COPY_ERROR_BUTTON_LABEL
+            button_label = copy_button_label or context.text.UI.COPY_ERROR_BUTTON_LABEL
             copy_button = Gtk.Button(label=button_label)
             content_to_copy = copy_content or error_details
             copy_button.connect(
@@ -249,14 +259,14 @@ class _ErrorDialog(Gtk.Dialog):
             copy_button.show()
             self._copy_button = copy_button
 
-            report_button = Gtk.Button(label=text.UI.REPORT_ERROR_BUTTON_LABEL)
+            report_button = Gtk.Button(label=context.text.UI.REPORT_ERROR_BUTTON_LABEL)
             report_button.connect(
                 "clicked", self._report_error_to_github, error_details
             )
             self.get_action_area().pack_start(report_button, False, False, 0)
             report_button.show()
 
-        self.add_button(text.UI.OK_BUTTON_LABEL, Gtk.ResponseType.OK)
+        self.add_button(context.text.UI.OK_BUTTON_LABEL, Gtk.ResponseType.OK)
 
         self.connect("response", self._on_response)
         self.connect("key-press-event", self._on_key_press)
@@ -359,7 +369,7 @@ class _ErrorDialog(Gtk.Dialog):
         Returns:
             None
         """
-        logger.debug(
+        self.logger.debug(
             "Copying error details to clipboard ({} chars)", len(error_details)
         )
         try:
@@ -376,10 +386,10 @@ class _ErrorDialog(Gtk.Dialog):
                     return False
 
                 GLib.timeout_add(3000, hide_confirmation)
-            logger.debug("Error details copied to clipboard successfully")
+            self.logger.debug("Error details copied to clipboard successfully")
 
         except Exception:
-            logger.warning("Advanced clipboard copy failed, using basic copy")
+            self.logger.warning("Advanced clipboard copy failed, using basic copy")
             clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
             clipboard.set_text(error_details, -1)
 
@@ -398,7 +408,7 @@ class _ErrorDialog(Gtk.Dialog):
             None
         """
         github_url = "https://github.com/ThigSchuch/SimplyConvertFile/issues"
-        logger.debug("Opening GitHub issues page for error reporting")
+        self.logger.debug("Opening GitHub issues page for error reporting")
 
         try:
             subprocess.Popen(
@@ -406,21 +416,21 @@ class _ErrorDialog(Gtk.Dialog):
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
-            logger.debug("GitHub issues page opened successfully")
+            self.logger.debug("GitHub issues page opened successfully")
         except (FileNotFoundError, subprocess.SubprocessError):
-            logger.warning("xdg-open failed, trying webbrowser module")
+            self.logger.warning("xdg-open failed, trying webbrowser module")
             try:
                 import webbrowser
 
                 webbrowser.open(github_url)
-                logger.debug("GitHub issues page opened via webbrowser")
+                self.logger.debug("GitHub issues page opened via webbrowser")
             except Exception:
-                logger.warning("Browser opening failed, copying URL to clipboard")
+                self.logger.warning("Browser opening failed, copying URL to clipboard")
                 with contextlib.suppress(Exception):
                     clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
                     clipboard.set_text(github_url, -1)
                     clipboard.store()
-                    logger.debug("GitHub URL copied to clipboard as fallback")
+                    self.logger.debug("GitHub URL copied to clipboard as fallback")
 
     def _on_key_press(self, widget, event) -> bool:
         """Handle keyboard events on the error dialog.
@@ -436,7 +446,9 @@ class _ErrorDialog(Gtk.Dialog):
             bool: True to stop event propagation, False to allow default behavior.
         """
         if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            logger.debug("Enter key pressed in error dialog, triggering OK response")
+            self.logger.debug(
+                "Enter key pressed in error dialog, triggering OK response"
+            )
             self.response(Gtk.ResponseType.OK)
             return True
         return False
@@ -454,9 +466,9 @@ class _ErrorDialog(Gtk.Dialog):
         Returns:
             None
         """
-        logger.debug("Error dialog response: {}", response_id)
+        self.logger.debug("Error dialog response: {}", response_id)
         if response_id == Gtk.ResponseType.OK:
-            logger.debug("Error dialog OK button clicked, destroying dialog")
+            self.logger.debug("Error dialog OK button clicked, destroying dialog")
             self.destroy()
 
 
@@ -473,6 +485,7 @@ class ErrorDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         error_details: str = "",
         copy_content: str = "",
@@ -485,6 +498,7 @@ class ErrorDialogWindow(DialogWindow):
         """Initialize the error dialog window.
 
         Args:
+            context: Application services.
             message: Main error message to display (supports markup).
             error_details: Detailed error information for expandable section.
             copy_content: Content to copy to clipboard (defaults to error_details).
@@ -497,9 +511,10 @@ class ErrorDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating error dialog window")
-        super().__init__(**kwargs)
+        context.logger.debug("Creating error dialog window")
+        super().__init__(context, **kwargs)
         self.dialog = _ErrorDialog(
+            context,
             message=message,
             error_details=error_details,
             copy_content=copy_content,
@@ -522,6 +537,7 @@ class _DangerousCommandDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         command: str,
         width: int = 600,
@@ -531,6 +547,7 @@ class _DangerousCommandDialog(Gtk.Dialog):
         """Initialize the dangerous command confirmation dialog.
 
         Args:
+            context: Application services.
             message: Formatted message containing the reason and command details.
             command: The raw command string (for display in details).
             width: Dialog window width in pixels.
@@ -540,13 +557,15 @@ class _DangerousCommandDialog(Gtk.Dialog):
         Returns:
             None
         """
-        logger.debug("Initializing dangerous command confirmation dialog")
+        context.logger.debug("Initializing dangerous command confirmation dialog")
         super().__init__(**kwargs)
+        self.logger = context.logger
+        self.text = context.text
 
         self.add_buttons(
-            text.UI.CANCEL_BUTTON_LABEL,
+            context.text.UI.CANCEL_BUTTON_LABEL,
             Gtk.ResponseType.CANCEL,
-            text.Security.CONTINUE_ANYWAY_BUTTON_LABEL,
+            context.text.Security.CONTINUE_ANYWAY_BUTTON_LABEL,
             Gtk.ResponseType.YES,
         )
 
@@ -559,7 +578,7 @@ class _DangerousCommandDialog(Gtk.Dialog):
 
         self.label = Gtk.Label(xalign=0)
         self.label.set_markup(
-            f"<b>{GLib.markup_escape_text(text.Security.DANGEROUS_COMMAND_CONFIRM_TITLE)}</b>"
+            f"<b>{GLib.markup_escape_text(context.text.Security.DANGEROUS_COMMAND_CONFIRM_TITLE)}</b>"
         )
         self.label.set_margin_top(8)
         self.label.set_margin_start(8)
@@ -614,6 +633,7 @@ class DangerousCommandDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         command: str,
         width: int = 600,
@@ -623,6 +643,7 @@ class DangerousCommandDialogWindow(DialogWindow):
         """Initialize the dangerous command dialog window.
 
         Args:
+            context: Application services.
             message: Formatted message with reason and command details.
             command: The raw command string.
             width: Dialog window width in pixels.
@@ -632,9 +653,10 @@ class DangerousCommandDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating dangerous command dialog window")
-        super().__init__(**kwargs)
+        context.logger.debug("Creating dangerous command dialog window")
+        super().__init__(context, **kwargs)
         self.dialog = _DangerousCommandDialog(
+            context,
             message=message,
             command=command,
             width=width,
@@ -650,6 +672,8 @@ class DangerousCommandDialogWindow(DialogWindow):
         """
         response = self.dialog.run()
         self._confirmed = response == Gtk.ResponseType.YES
-        logger.debug("Dangerous command dialog response: confirmed={}", self._confirmed)
+        self.logger.debug(
+            "Dangerous command dialog response: confirmed={}", self._confirmed
+        )
         self.destroy()
         return self._confirmed

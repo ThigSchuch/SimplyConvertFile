@@ -8,7 +8,7 @@ converter implementations.
 
 from typing import Callable, Optional
 
-from simplyconvertfile.utils import text
+from simplyconvertfile.utils.text import Text
 
 
 class ErrorHandler:
@@ -25,19 +25,21 @@ class ErrorHandler:
         _dialog_shown: Internal flag to prevent duplicate error dialogs.
 
     Examples:
-        >>> handler = ErrorHandler(batch_mode=False)
+        >>> handler = ErrorHandler(text, batch_mode=False)
         >>> handler.set_error("Conversion failed", "ffmpeg -i input.mp4 output.mp3")
         >>> print(handler.last_error)
         Conversion failed
     """
 
-    def __init__(self, batch_mode: bool = False) -> None:
+    def __init__(self, text: Text, batch_mode: bool = False) -> None:
         """Initialize the error handler.
 
         Args:
+            text: Translated messages.
             batch_mode: Whether running in batch mode, which suppresses
                        individual error dialogs in favor of batch reporting.
         """
+        self.text = text
         self.batch_mode = batch_mode
         self.last_error: Optional[str] = None
         self.last_command: Optional[str] = None
@@ -105,7 +107,7 @@ class ErrorHandler:
             >>> print(handler.last_error)
             Tool 'ffmpeg' is not installed or not available in PATH.
         """
-        error_msg = text.Errors.MISSING_TOOL_MESSAGE.format(tool=tool_name)
+        error_msg = self.text.Errors.MISSING_TOOL_MESSAGE.format(tool=tool_name)
         self.set_error(error_msg, tool_name)
         self.show_error_if_needed(error_msg, show_dialog_fn)
 

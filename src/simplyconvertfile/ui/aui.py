@@ -45,18 +45,21 @@ from pathlib import Path
 from typing import Callable, Optional, Sequence, Union
 
 from gi.repository import GdkPixbuf, GLib, Gtk
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.context import AppContext
 
 _ = gettext.gettext
 
 
-def _ensure_app_initialized() -> None:
-    """Ensure GTK application is initialized with icon and name."""
+def _ensure_app_initialized(context: AppContext) -> None:
+    """Ensure GTK application is initialized with icon and name.
+
+    Args:
+        context: Application services.
+    """
     try:
         from .icons import _ensure_app_initialized as _init_app
 
-        _init_app()
+        _init_app(context.logger, context.text)
     except ImportError:
         pass
 
@@ -98,10 +101,13 @@ class DialogWindow(Gtk.Window):
 
     dialog: Gtk.Dialog
 
-    def __init__(self, *args, icon_path: Optional[str] = None, **kwargs) -> None:
+    def __init__(
+        self, context: AppContext, *args, icon_path: Optional[str] = None, **kwargs
+    ) -> None:
         """Initialize the dialog window.
 
         Args:
+            context: Application services.
             *args: Variable arguments passed to Gtk.Window.
             icon_path: Path to the window icon file.
             **kwargs: Keyword arguments passed to Gtk.Window.
@@ -109,16 +115,18 @@ class DialogWindow(Gtk.Window):
         Returns:
             None
         """
-        _ensure_app_initialized()
-        logger.debug("Initializing dialog window with icon_path: {}", icon_path)
+        _ensure_app_initialized(context)
+        context.logger.debug("Initializing dialog window with icon_path: {}", icon_path)
         super().__init__(*args, **kwargs)
+        self.logger = context.logger
+        self.text = context.text
         self._icon_path = icon_path
         if self._icon_path is not None and Path(self._icon_path).exists():
             self._icon = GdkPixbuf.Pixbuf.new_from_file(self._icon_path)
             self.set_icon(self._icon)
-            logger.debug("Dialog window icon loaded from: {}", icon_path)
+            context.logger.debug("Dialog window icon loaded from: {}", icon_path)
         else:
-            logger.debug("Dialog window icon not found or not specified")
+            context.logger.debug("Dialog window icon not found or not specified")
 
     def run(self) -> Union[int, str, None]:
         """Run the dialog and return the response.
@@ -126,14 +134,14 @@ class DialogWindow(Gtk.Window):
         Returns:
             Union[int, str, None]: Dialog response code or value.
         """
-        logger.debug("Running dialog window")
+        self.logger.debug("Running dialog window")
         response = self.dialog.run()
-        logger.debug("Dialog window response: {}", response)
+        self.logger.debug("Dialog window response: {}", response)
         return response
 
     def destroy(self) -> None:
         """Destroy the dialog and clean up resources."""
-        logger.debug("Destroying dialog window")
+        self.logger.debug("Destroying dialog window")
         self.dialog.destroy()
         super().destroy()
 
@@ -147,6 +155,7 @@ class _InfoDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         *args,
         message: str,
         title: Optional[str] = None,
@@ -159,6 +168,7 @@ class _InfoDialog(Gtk.Dialog):
         """Initialize the information dialog.
 
         Args:
+            context: Application services.
             *args: Variable arguments passed to Gtk.Dialog.
             message: Main message text to display (supports markup).
             title: Dialog window title.
@@ -172,6 +182,8 @@ class _InfoDialog(Gtk.Dialog):
             None
         """
         super().__init__(*args, title=title, **kwargs)
+        self.logger = context.logger
+        self.text = context.text
         self.add_buttons(_("OK"), Gtk.ResponseType.OK)
         self._box = Gtk.VBox()
         self.label = Gtk.Label()
@@ -217,6 +229,7 @@ class InfoDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         title: Optional[str] = None,
         window_icon_path: Optional[str] = None,
@@ -228,6 +241,7 @@ class InfoDialogWindow(DialogWindow):
         """Initialize the information dialog window.
 
         Args:
+            context: Application services.
             message: Main message text to display (supports markup).
             title: Dialog window title.
             window_icon_path: Path to window icon file.
@@ -239,9 +253,10 @@ class InfoDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating info dialog window with title: {}", title)
-        super().__init__(title=title, icon_path=window_icon_path)
+        context.logger.debug("Creating info dialog window with title: {}", title)
+        super().__init__(context, title=title, icon_path=window_icon_path)
         self.dialog = _InfoDialog(
+            context,
             flags=0,
             transient_for=self,
             title=title,
@@ -265,6 +280,7 @@ class QuestionDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         message: str,
         title: Optional[str] = None,
         window_icon_path: Optional[str] = None,
@@ -272,6 +288,7 @@ class QuestionDialogWindow(DialogWindow):
         """Initialize the question dialog window.
 
         Args:
+            context: Application services.
             message: Question text to display (supports markup).
             title: Dialog window title.
             window_icon_path: Path to window icon file.
@@ -279,8 +296,8 @@ class QuestionDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating question dialog window with title: {}", title)
-        super().__init__(title=title, icon_path=window_icon_path)
+        context.logger.debug("Creating question dialog window with title: {}", title)
+        super().__init__(context, title=title, icon_path=window_icon_path)
         self.dialog = Gtk.MessageDialog(
             flags=0,
             transient_for=self,
@@ -302,15 +319,15 @@ class QuestionDialogWindow(DialogWindow):
             >>> if response == dialog.RESPONSE_YES:
             ...     print("User said yes")
         """
-        logger.debug("Running question dialog")
+        self.logger.debug("Running question dialog")
         response = super().run()
         if response == Gtk.ResponseType.YES:
-            logger.debug("Question dialog response: YES")
+            self.logger.debug("Question dialog response: YES")
             return self.RESPONSE_YES
         elif response == Gtk.ResponseType.NO:
-            logger.debug("Question dialog response: NO")
+            self.logger.debug("Question dialog response: NO")
             return self.RESPONSE_NO
-        logger.debug("Question dialog cancelled")
+        self.logger.debug("Question dialog cancelled")
         return None
 
 
@@ -323,6 +340,7 @@ class _EntryDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         title: Optional[str] = None,
         label: Optional[str] = None,
         default_text: str = "",
@@ -333,6 +351,7 @@ class _EntryDialog(Gtk.Dialog):
         """Initialize the entry dialog.
 
         Args:
+            context: Application services.
             title: Dialog window title.
             label: Label text above the entry field (supports markup).
             default_text: Default text in the entry field.
@@ -344,10 +363,12 @@ class _EntryDialog(Gtk.Dialog):
             None
         """
         super().__init__(title=title, **kwargs)
+        self.logger = context.logger
+        self.text = context.text
         self.add_buttons(
-            text.UI.CANCEL_BUTTON_LABEL,
+            context.text.UI.CANCEL_BUTTON_LABEL,
             Gtk.ResponseType.CANCEL,
-            text.UI.OK_BUTTON_LABEL,
+            context.text.UI.OK_BUTTON_LABEL,
             Gtk.ResponseType.OK,
         )
         self._box = Gtk.VBox(spacing=0)
@@ -381,6 +402,7 @@ class EntryDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         title: Optional[str] = None,
         label: Optional[str] = None,
         default_text: str = "",
@@ -391,6 +413,7 @@ class EntryDialogWindow(DialogWindow):
         """Initialize the entry dialog window.
 
         Args:
+            context: Application services.
             title: Dialog window title.
             label: Label text above the entry field (supports markup).
             default_text: Default text in the entry field.
@@ -401,9 +424,10 @@ class EntryDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating entry dialog window with title: {}", title)
-        super().__init__(title=title, icon_path=window_icon_path)
+        context.logger.debug("Creating entry dialog window with title: {}", title)
+        super().__init__(context, title=title, icon_path=window_icon_path)
         self.dialog = _EntryDialog(
+            context,
             flags=0,
             transient_for=self,
             title=title,
@@ -426,20 +450,20 @@ class EntryDialogWindow(DialogWindow):
             >>> if name:
             ...     print(f"User entered: {name}")
         """
-        logger.debug("Running entry dialog")
+        self.logger.debug("Running entry dialog")
         response = super().run()
         if response == Gtk.ResponseType.OK:
             entered_text = self.dialog.entry.get_text()
-            logger.debug(
+            self.logger.debug(
                 "Entry dialog OK clicked, text entered: {} chars", len(entered_text)
             )
             return entered_text
-        logger.debug("Entry dialog cancelled")
+        self.logger.debug("Entry dialog cancelled")
         return None
 
     def on_entry_activate(self, entry) -> None:
         """Handle Enter key press in the entry field."""
-        logger.debug("Entry dialog: Enter key pressed, emitting OK response")
+        self.logger.debug("Entry dialog: Enter key pressed, emitting OK response")
         self.dialog.emit("response", Gtk.ResponseType.OK)
 
 
@@ -452,6 +476,7 @@ class _ProgressbarDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         title: Optional[str] = None,
         message: Optional[str] = None,
         expander_label: str = "",
@@ -463,6 +488,7 @@ class _ProgressbarDialog(Gtk.Dialog):
         """Initialize the progress bar dialog.
 
         Args:
+            context: Application services.
             title: Dialog window title.
             message: Message text above the progress bar (supports markup).
             expander_label: Label for expandable details section.
@@ -475,7 +501,9 @@ class _ProgressbarDialog(Gtk.Dialog):
             None
         """
         super().__init__(title=title, **kwargs)
-        self.add_buttons(text.UI.CANCEL_BUTTON_LABEL, Gtk.ResponseType.CANCEL)
+        self.logger = context.logger
+        self.text = context.text
+        self.add_buttons(context.text.UI.CANCEL_BUTTON_LABEL, Gtk.ResponseType.CANCEL)
         self.box = Gtk.VBox(spacing=8)
         self.progressbar = Gtk.ProgressBar()
         self.progressbar.set_margin_top(8)
@@ -530,6 +558,7 @@ class ProgressbarDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         timeout_callback: Callable,
         timeout_ms: int = 50,
         title: Optional[str] = None,
@@ -543,6 +572,7 @@ class ProgressbarDialogWindow(DialogWindow):
         """Initialize the progress bar dialog window.
 
         Args:
+            context: Application services.
             timeout_callback: Function called periodically to update progress.
             timeout_ms: Milliseconds between callback invocations.
             title: Dialog window title.
@@ -556,11 +586,14 @@ class ProgressbarDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug("Creating progress bar dialog window with title: {}", title)
-        super().__init__(title=title, icon_path=window_icon_path)
+        context.logger.debug(
+            "Creating progress bar dialog window with title: {}", title
+        )
+        super().__init__(context, title=title, icon_path=window_icon_path)
         self._timeout_ms = timeout_ms
         self._timeout_callback = timeout_callback
         self.dialog = _ProgressbarDialog(
+            context,
             flags=0,
             transient_for=self,
             title=title,
@@ -584,7 +617,7 @@ class ProgressbarDialogWindow(DialogWindow):
         Args:
             message: New message text (supports markup).
         """
-        logger.debug(
+        self.logger.debug(
             "Progress dialog message updated: {}",
             message[:50] + "..." if len(message) > 50 else message,
         )
@@ -593,7 +626,9 @@ class ProgressbarDialogWindow(DialogWindow):
 
     def run(self) -> Union[int, str, None]:
         """Run the dialog with periodic callback updates."""
-        logger.debug("Running progress bar dialog with {}ms timeout", self._timeout_ms)
+        self.logger.debug(
+            "Running progress bar dialog with {}ms timeout", self._timeout_ms
+        )
         self._active = True
         self._timeout_id = GLib.timeout_add(
             self._timeout_ms,
@@ -601,7 +636,7 @@ class ProgressbarDialogWindow(DialogWindow):
             None,
         )
         response = super().run()
-        logger.debug("Progress bar dialog finished with response: {}", response)
+        self.logger.debug("Progress bar dialog finished with response: {}", response)
         return response
 
     def _handle_on_timeout(self, user_data) -> bool:
@@ -609,14 +644,14 @@ class ProgressbarDialogWindow(DialogWindow):
         if self._active:
             res = self._timeout_callback(user_data, self)
             self._active = res if res is not None else True
-            logger.debug(
+            self.logger.debug(
                 "Progress dialog timeout callback executed, continue: {}", self._active
             )
         return self._active
 
     def stop(self) -> None:
         """Stop the timeout callback and progress updates."""
-        logger.debug("Stopping progress dialog timeout")
+        self.logger.debug("Stopping progress dialog timeout")
         self._active = False
         if self._timeout_id is not None:
             GLib.source_remove(self._timeout_id)
@@ -624,7 +659,7 @@ class ProgressbarDialogWindow(DialogWindow):
 
     def destroy(self) -> None:
         """Destroy the dialog and stop any running timeouts."""
-        logger.debug("Destroying progress bar dialog")
+        self.logger.debug("Destroying progress bar dialog")
         self.stop()
         super().destroy()
 
@@ -634,7 +669,7 @@ class ProgressbarDialogWindow(DialogWindow):
         Args:
             text: New text for the expanded section (supports markup).
         """
-        logger.debug("Progress dialog expanded text updated: {} chars", len(text))
+        self.logger.debug("Progress dialog expanded text updated: {} chars", len(text))
         if self.dialog.expanded_text_label is not None:
             self.dialog.expanded_text_label.set_markup(text)
 
@@ -707,6 +742,7 @@ class _RadioChoiceDialog(Gtk.Dialog):
 
     def __init__(
         self,
+        context: AppContext,
         radio_buttons: Sequence[RadioChoiceButton],
         default_active_button_id: Optional[str] = None,
         radio_spacing: float = 8,
@@ -720,6 +756,7 @@ class _RadioChoiceDialog(Gtk.Dialog):
         """Initialize the radio choice dialog.
 
         Args:
+            context: Application services.
             radio_buttons: Sequence of RadioChoiceButton objects.
             default_active_button_id: ID of button to activate by default.
             radio_spacing: Spacing between radio buttons in pixels.
@@ -734,11 +771,13 @@ class _RadioChoiceDialog(Gtk.Dialog):
             None
         """
         super().__init__(title=title, **kwargs)
+        self.logger = context.logger
+        self.text = context.text
 
         self.add_buttons(
-            text.UI.CANCEL_BUTTON_LABEL,
+            context.text.UI.CANCEL_BUTTON_LABEL,
             Gtk.ResponseType.CANCEL,
-            text.UI.OK_BUTTON_LABEL,
+            context.text.UI.OK_BUTTON_LABEL,
             Gtk.ResponseType.OK,
         )
 
@@ -796,6 +835,7 @@ class RadioChoiceDialogWindow(DialogWindow):
 
     def __init__(
         self,
+        context: AppContext,
         radio_buttons: Sequence[RadioChoiceButton],
         default_active_button_id: Optional[str] = None,
         radio_spacing: float = 8,
@@ -809,6 +849,7 @@ class RadioChoiceDialogWindow(DialogWindow):
         """Initialize the radio choice dialog window.
 
         Args:
+            context: Application services.
             radio_buttons: Sequence of RadioChoiceButton objects to display.
             default_active_button_id: ID of button to select by default.
             radio_spacing: Spacing between radio buttons in pixels.
@@ -822,11 +863,12 @@ class RadioChoiceDialogWindow(DialogWindow):
         Returns:
             None
         """
-        logger.debug(
+        context.logger.debug(
             "Creating radio choice dialog window with {} buttons", len(radio_buttons)
         )
-        super().__init__(title=title, icon_path=window_icon_path)
+        super().__init__(context, title=title, icon_path=window_icon_path)
         self.dialog = _RadioChoiceDialog(
+            context,
             flags=0,
             transient_for=self,
             radio_buttons=radio_buttons,
@@ -851,13 +893,13 @@ class RadioChoiceDialogWindow(DialogWindow):
             >>> if choice:
             ...     print(f"Selected: {choice}")
         """
-        logger.debug("Running radio choice dialog")
+        self.logger.debug("Running radio choice dialog")
         response = super().run()
         if response == Gtk.ResponseType.OK:
             for btn in self.dialog.radio_buttons:
                 if btn.gtk_button.get_active():
                     selected_id = btn.id
-                    logger.debug("Radio choice dialog selected: {}", selected_id)
+                    self.logger.debug("Radio choice dialog selected: {}", selected_id)
                     return selected_id
-        logger.debug("Radio choice dialog cancelled")
+        self.logger.debug("Radio choice dialog cancelled")
         return None

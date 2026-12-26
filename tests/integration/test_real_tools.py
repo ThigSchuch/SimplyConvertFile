@@ -18,8 +18,9 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import pytest
 from converters.support import END_TO_END_STEMS
+from testsupport.services import shared_context
 
-from simplyconvertfile.config import format_config
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 
 pytestmark = pytest.mark.real_tools
@@ -224,7 +225,7 @@ SIGNATURES: Dict[str, Tuple[int, List[bytes]]] = {
 CASES = [
     pytest.param(extension, target, id=f"{extension}-to-{target.lower()}")
     for extension in SAMPLE_MAKERS
-    for target in format_config.get_available_formats(extension.upper())
+    for target in shared_context().formats.get_available_formats(extension.upper())
 ]
 
 AWKWARD_NAME_CASES = [
@@ -338,6 +339,7 @@ def convert_sample(
     target: str,
     folder: Path,
     libreoffice_ok: bool,
+    context: AppContext,
     stem: str = "sample",
 ) -> Path:
     """Create a sample file, convert it with the real tools and return the result.
@@ -362,6 +364,7 @@ def convert_sample(
     SAMPLE_MAKERS[extension](source)
 
     converter = Converter(
+        context,
         source,
         target,
         batch_mode=True,
@@ -402,9 +405,10 @@ class TestShippedTemplates:
         target: str,
         tmp_path: Path,
         libreoffice_works: bool,
+        context: AppContext,
     ) -> None:
         """The template runs, succeeds and writes a plausible file."""
-        convert_sample(extension, target, tmp_path, libreoffice_works)
+        convert_sample(extension, target, tmp_path, libreoffice_works, context)
 
 
 class TestAwkwardNamesWithRealTools:
@@ -421,8 +425,11 @@ class TestAwkwardNamesWithRealTools:
         stem: str,
         tmp_path: Path,
         libreoffice_works: bool,
+        context: AppContext,
     ) -> None:
         """The output carries the same awkward stem as the source."""
-        output = convert_sample(extension, target, tmp_path, libreoffice_works, stem)
+        output = convert_sample(
+            extension, target, tmp_path, libreoffice_works, context, stem
+        )
 
         assert output.name.startswith(f"{stem}.")

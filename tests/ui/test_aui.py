@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import aui
 from simplyconvertfile.ui.aui import (
     DialogWindow,
@@ -18,7 +19,6 @@ from simplyconvertfile.ui.aui import (
     RadioChoiceButton,
     RadioChoiceDialogWindow,
 )
-from simplyconvertfile.utils import text
 
 RESOURCES_DIR = Path(aui.__file__).parent.parent / "resources"
 MARKUP_BREAKING_MESSAGES = [
@@ -95,18 +95,20 @@ class TestGetAppIconPath:
 class TestDialogWindow:
     """The base window wrapper."""
 
-    def test_window_receives_the_positional_and_keyword_arguments(self) -> None:
+    def test_window_receives_the_positional_and_keyword_arguments(
+        self, context: AppContext
+    ) -> None:
         """Everything except ``icon_path`` goes to ``Gtk.Window``."""
-        window = DialogWindow("first", title="Title", icon_path=None)
+        window = DialogWindow(context, "first", title="Title", icon_path=None)
 
         assert window.init_args == ("first",)
         assert window.init_kwargs == {"title": "Title"}
 
     def test_existing_icon_is_loaded_and_applied(
-        self, icon_file: Path, fake_pixbuf: ModuleType
+        self, icon_file: Path, fake_pixbuf: ModuleType, context: AppContext
     ) -> None:
         """An icon path that exists becomes the window icon."""
-        window = DialogWindow(icon_path=str(icon_file))
+        window = DialogWindow(context, icon_path=str(icon_file))
 
         fake_pixbuf.Pixbuf.new_from_file.assert_called_once_with(str(icon_file))
         loaded_icon = fake_pixbuf.Pixbuf.new_from_file.return_value
@@ -115,58 +117,65 @@ class TestDialogWindow:
         assert window._icon_path == str(icon_file)
 
     def test_missing_icon_file_is_skipped(
-        self, tmp_path: Path, fake_pixbuf: ModuleType
+        self, tmp_path: Path, fake_pixbuf: ModuleType, context: AppContext
     ) -> None:
         """A path that does not exist is ignored without an error."""
-        window = DialogWindow(icon_path=str(tmp_path / "missing.png"))
+        window = DialogWindow(context, icon_path=str(tmp_path / "missing.png"))
 
         fake_pixbuf.Pixbuf.new_from_file.assert_not_called()
         window.set_icon.assert_not_called()
         assert "_icon" not in vars(window)
 
-    def test_no_icon_path_is_skipped(self, fake_pixbuf: ModuleType) -> None:
+    def test_no_icon_path_is_skipped(
+        self, fake_pixbuf: ModuleType, context: AppContext
+    ) -> None:
         """Without an ``icon_path`` no pixbuf is loaded."""
-        window = DialogWindow()
+        window = DialogWindow(context)
 
         fake_pixbuf.Pixbuf.new_from_file.assert_not_called()
         assert window._icon_path is None
         assert "_icon" not in vars(window)
 
     def test_application_icon_and_name_are_initialised_once(
-        self, fake_glib: ModuleType, fake_gtk: ModuleType
+        self, fake_glib: ModuleType, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """Several windows set up the application identity a single time."""
-        DialogWindow()
-        DialogWindow()
+        DialogWindow(context)
+        DialogWindow(context)
 
         fake_gtk.Window.set_default_icon_from_file.assert_called_once()
         fake_glib.set_application_name.assert_called_once()
 
     def test_window_can_be_built_when_the_icons_module_cannot_be_imported(
-        self, monkeypatch: pytest.MonkeyPatch, fake_glib: ModuleType
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        fake_glib: ModuleType,
+        context: AppContext,
     ) -> None:
         """A failing import of the icons helper is tolerated."""
         monkeypatch.setitem(sys.modules, "simplyconvertfile.ui.icons", None)
 
-        window = DialogWindow(title="Still works")
+        window = DialogWindow(context, title="Still works")
 
         assert window.init_kwargs == {"title": "Still works"}
         fake_glib.set_application_name.assert_not_called()
 
     def test_run_returns_the_response_of_the_inner_dialog(
-        self, fake_gtk: ModuleType
+        self, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """The wrapper hands back whatever the dialog answered."""
-        window = DialogWindow()
+        window = DialogWindow(context)
         window.dialog = MagicMock()
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
 
         assert window.run() == fake_gtk.ResponseType.OK
         window.dialog.run.assert_called_once_with()
 
-    def test_destroy_destroys_the_dialog_before_the_window(self) -> None:
+    def test_destroy_destroys_the_dialog_before_the_window(
+        self, context: AppContext
+    ) -> None:
         """Both widgets are destroyed, the inner dialog first."""
-        window = DialogWindow()
+        window = DialogWindow(context)
         window.dialog = MagicMock()
         window_destroys_seen_by_dialog: List[int] = []
         window.dialog.destroy.side_effect = lambda: (
@@ -184,7 +193,7 @@ class TestInfoDialog:
     """The internal information dialog and its window wrapper."""
 
     @staticmethod
-    def build(**overrides: Any) -> aui._InfoDialog:
+    def build(context: AppContext, **overrides: Any) -> aui._InfoDialog:
         """Create an information dialog with sensible defaults.
 
         Args:
@@ -200,27 +209,33 @@ class TestInfoDialog:
             "height": 150,
         }
         options.update(overrides)
-        return aui._InfoDialog(**options)
+        return aui._InfoDialog(context, **options)
 
-    def test_gtk_dialog_receives_title_and_extra_arguments(self) -> None:
+    def test_gtk_dialog_receives_title_and_extra_arguments(
+        self, context: AppContext
+    ) -> None:
         """Positional arguments, the title and other keywords reach ``Gtk.Dialog``."""
-        dialog = self.build(flags=0)
+        dialog = self.build(context, flags=0)
 
         assert dialog.init_kwargs == {"title": "Title", "flags": 0}
-        positional_dialog = aui._InfoDialog("first", message="m", width=1, height=1)
+        positional_dialog = aui._InfoDialog(
+            context, "first", message="m", width=1, height=1
+        )
         assert positional_dialog.init_args == ("first",)
 
-    def test_has_a_single_ok_button(self, fake_gtk: ModuleType) -> None:
+    def test_has_a_single_ok_button(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
         """Only OK is offered."""
-        dialog = self.build()
+        dialog = self.build(context)
 
         dialog.add_buttons.assert_called_once_with("OK", fake_gtk.ResponseType.OK)
 
     def test_message_label_is_centered_selectable_markup(
-        self, fake_gtk: ModuleType
+        self, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """The message is shown as selectable, centred, padded markup."""
-        dialog = self.build(message="<b>Done</b>")
+        dialog = self.build(context, message="<b>Done</b>")
 
         label = dialog.label
         label.set_markup.assert_called_once_with("<b>Done</b>")
@@ -238,9 +253,9 @@ class TestInfoDialog:
         ):
             margin_setter.assert_called_once_with(8)
 
-    def test_layout_and_size_without_expander(self) -> None:
+    def test_layout_and_size_without_expander(self, context: AppContext) -> None:
         """The label fills the content area and the dialog gets its size."""
-        dialog = self.build(width=420, height=130)
+        dialog = self.build(context, width=420, height=130)
 
         assert dialog._box.pack_start.call_args_list == [
             call(dialog.label, True, True, 0)
@@ -249,9 +264,9 @@ class TestInfoDialog:
         dialog.set_default_size.assert_called_once_with(420, 130)
         dialog.show_all.assert_called_once_with()
 
-    def test_no_expander_by_default(self) -> None:
+    def test_no_expander_by_default(self, context: AppContext) -> None:
         """Without an expander label no expander widgets exist."""
-        dialog = self.build(expanded_text="ignored without a label")
+        dialog = self.build(context, expanded_text="ignored without a label")
 
         attributes = vars(dialog)
         assert "expander" not in attributes
@@ -259,9 +274,9 @@ class TestInfoDialog:
         assert dialog.expander_label is None
         assert dialog.expanded_text is None
 
-    def test_expander_holds_the_details_text(self) -> None:
+    def test_expander_holds_the_details_text(self, context: AppContext) -> None:
         """With an expander label the details sit in a collapsible section."""
-        dialog = self.build(expander_label="More", expanded_text="the details")
+        dialog = self.build(context, expander_label="More", expanded_text="the details")
 
         assert dialog.expander.init_kwargs == {"label": "More"}
         dialog.expanded_text_label.set_markup.assert_called_once_with("the details")
@@ -276,13 +291,14 @@ class TestInfoDialog:
         self,
         message: str,
         shown_text: Callable[[MagicMock], str],
+        context: AppContext,
     ) -> None:
         """Awkward characters in a message must not break the label markup.
 
         GTK renders an empty label for invalid markup, so '&' and '<' (as in a
         file name) have to reach ``set_markup`` escaped.
         """
-        dialog = self.build(message=message)
+        dialog = self.build(context, message=message)
 
         assert shown_text(dialog.label) == message
 
@@ -290,17 +306,20 @@ class TestInfoDialog:
 class TestInfoDialogWindow:
     """The information dialog wrapper."""
 
-    def test_defaults(self) -> None:
+    def test_defaults(self, context: AppContext) -> None:
         """Without options the dialog is 360 by 120 and has no expander."""
-        window = InfoDialogWindow("Message")
+        window = InfoDialogWindow(context, "Message")
 
         assert window.init_kwargs == {"title": None}
         window.dialog.set_default_size.assert_called_once_with(360, 120)
         assert "expander" not in vars(window.dialog)
 
-    def test_dialog_is_transient_for_the_window_and_gets_every_option(self) -> None:
+    def test_dialog_is_transient_for_the_window_and_gets_every_option(
+        self, context: AppContext
+    ) -> None:
         """All options are forwarded to the inner dialog."""
         window = InfoDialogWindow(
+            context,
             "Message",
             title="Title",
             width=500,
@@ -321,17 +340,19 @@ class TestInfoDialogWindow:
         window.dialog.expanded_text_label.set_markup.assert_called_once_with("Details")
 
     def test_window_icon_is_loaded_when_the_file_exists(
-        self, icon_file: Path, fake_pixbuf: ModuleType
+        self, icon_file: Path, fake_pixbuf: ModuleType, context: AppContext
     ) -> None:
         """``window_icon_path`` becomes the icon of the wrapper window."""
-        window = InfoDialogWindow("Message", window_icon_path=str(icon_file))
+        window = InfoDialogWindow(context, "Message", window_icon_path=str(icon_file))
 
         fake_pixbuf.Pixbuf.new_from_file.assert_called_once_with(str(icon_file))
         window.set_icon.assert_called_once()
 
-    def test_run_and_destroy_use_the_inner_dialog(self, fake_gtk: ModuleType) -> None:
+    def test_run_and_destroy_use_the_inner_dialog(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
         """Running shows the dialog; destroying removes both widgets."""
-        window = InfoDialogWindow("Message")
+        window = InfoDialogWindow(context, "Message")
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
 
         assert window.run() == fake_gtk.ResponseType.OK
@@ -341,13 +362,13 @@ class TestInfoDialogWindow:
         assert window.destroy_calls == 1
 
     def test_realistic_not_found_message_is_valid_markup(
-        self, shown_text: Callable[[MagicMock], str]
+        self, shown_text: Callable[[MagicMock], str], context: AppContext
     ) -> None:
         """The 'File not found' text for 'R&D plan.pdf' must be displayable."""
-        message = text.Validation.FILE_NOT_FOUND_MESSAGE.format(
+        message = context.text.Validation.FILE_NOT_FOUND_MESSAGE.format(
             path="/home/user/R&D plan.pdf"
         )
-        window = InfoDialogWindow(message=message)
+        window = InfoDialogWindow(context, message=message)
 
         assert shown_text(window.dialog.label) == message
 
@@ -361,10 +382,10 @@ class TestQuestionDialogWindow:
         assert QuestionDialogWindow.RESPONSE_NO == "n"
 
     def test_message_dialog_is_built_with_yes_no_buttons(
-        self, fake_gtk: ModuleType
+        self, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """A modal question with Yes/No buttons shows the message as secondary text."""
-        window = QuestionDialogWindow("Continue?", title="Question")
+        window = QuestionDialogWindow(context, "Continue?", title="Question")
 
         assert window.init_kwargs == {"title": "Question"}
         assert window.dialog.init_kwargs == {
@@ -388,10 +409,14 @@ class TestQuestionDialogWindow:
         ],
     )
     def test_run_maps_the_response(
-        self, fake_gtk: ModuleType, response_name: str, expected: Optional[str]
+        self,
+        fake_gtk: ModuleType,
+        response_name: str,
+        expected: Optional[str],
+        context: AppContext,
     ) -> None:
         """Only Yes and No are translated; everything else counts as cancelled."""
-        window = QuestionDialogWindow("Continue?")
+        window = QuestionDialogWindow(context, "Continue?")
         window.dialog.run.return_value = getattr(fake_gtk.ResponseType, response_name)
 
         assert window.run() == expected
@@ -401,18 +426,20 @@ class TestQuestionDialogWindow:
 class TestEntryDialogWindow:
     """The text entry dialog."""
 
-    def test_dialog_has_cancel_and_ok_buttons(self, fake_gtk: ModuleType) -> None:
+    def test_dialog_has_cancel_and_ok_buttons(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
         """Cancel comes first, then OK."""
-        window = EntryDialogWindow("Rename")
+        window = EntryDialogWindow(context, "Rename")
 
         window.dialog.add_buttons.assert_called_once_with(
             "Cancel", fake_gtk.ResponseType.CANCEL, "OK", fake_gtk.ResponseType.OK
         )
 
-    def test_window_and_dialog_receive_the_options(self) -> None:
+    def test_window_and_dialog_receive_the_options(self, context: AppContext) -> None:
         """Title, size and default text reach the right widgets."""
         window = EntryDialogWindow(
-            title="Rename", label="New name:", default_text="draft", width=300
+            context, title="Rename", label="New name:", default_text="draft", width=300
         )
 
         assert window.init_kwargs == {"title": "Rename"}
@@ -424,9 +451,9 @@ class TestEntryDialogWindow:
         assert window.dialog.entry.init_kwargs == {"text": "draft"}
         window.dialog.set_default_size.assert_called_once_with(300, 120)
 
-    def test_label_is_shown_above_the_entry(self) -> None:
+    def test_label_is_shown_above_the_entry(self, context: AppContext) -> None:
         """A label becomes markup above the entry field."""
-        window = EntryDialogWindow(label="<b>Name</b>")
+        window = EntryDialogWindow(context, label="<b>Name</b>")
 
         window.dialog._label.set_markup.assert_called_once_with("<b>Name</b>")
         assert window.dialog._box.pack_start.call_args_list == [
@@ -434,9 +461,9 @@ class TestEntryDialogWindow:
             call(window.dialog.entry, True, True, 0),
         ]
 
-    def test_no_label_means_only_the_entry(self) -> None:
+    def test_no_label_means_only_the_entry(self, context: AppContext) -> None:
         """Without a label only the entry field is packed."""
-        window = EntryDialogWindow()
+        window = EntryDialogWindow(context)
 
         assert "_label" not in vars(window.dialog)
         assert window.dialog._box.pack_start.call_args_list == [
@@ -444,17 +471,21 @@ class TestEntryDialogWindow:
         ]
         assert window.dialog.entry.init_kwargs == {"text": ""}
 
-    def test_pressing_enter_in_the_entry_is_connected(self) -> None:
+    def test_pressing_enter_in_the_entry_is_connected(
+        self, context: AppContext
+    ) -> None:
         """The entry's ``activate`` signal is wired to the OK shortcut."""
-        window = EntryDialogWindow()
+        window = EntryDialogWindow(context)
 
         window.dialog.entry.connect.assert_called_once_with(
             "activate", window.on_entry_activate
         )
 
-    def test_entry_activation_emits_the_ok_response(self, fake_gtk: ModuleType) -> None:
+    def test_entry_activation_emits_the_ok_response(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
         """Enter in the entry behaves like pressing OK."""
-        window = EntryDialogWindow()
+        window = EntryDialogWindow(context)
 
         window.on_entry_activate(window.dialog.entry)
 
@@ -462,10 +493,10 @@ class TestEntryDialogWindow:
 
     @pytest.mark.parametrize("entered_text", ["name", "", "ação & <more>"])
     def test_run_returns_the_text_on_ok(
-        self, fake_gtk: ModuleType, entered_text: str
+        self, fake_gtk: ModuleType, entered_text: str, context: AppContext
     ) -> None:
         """OK returns exactly what was typed, even an empty string."""
-        window = EntryDialogWindow()
+        window = EntryDialogWindow(context)
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
         window.dialog.entry.get_text.return_value = entered_text
 
@@ -473,10 +504,10 @@ class TestEntryDialogWindow:
 
     @pytest.mark.parametrize("response_name", ["CANCEL", "DELETE_EVENT", "NONE"])
     def test_run_returns_none_unless_ok(
-        self, fake_gtk: ModuleType, response_name: str
+        self, fake_gtk: ModuleType, response_name: str, context: AppContext
     ) -> None:
         """Cancelling or closing the window gives no text."""
-        window = EntryDialogWindow()
+        window = EntryDialogWindow(context)
         window.dialog.run.return_value = getattr(fake_gtk.ResponseType, response_name)
         window.dialog.entry.get_text.return_value = "typed anyway"
 
@@ -494,7 +525,9 @@ def timeout_callback() -> MagicMock:
 
 
 @pytest.fixture
-def progress_window(timeout_callback: MagicMock) -> ProgressbarDialogWindow:
+def progress_window(
+    timeout_callback: MagicMock, context: AppContext
+) -> ProgressbarDialogWindow:
     """Build a progress window with a message and an expander.
 
     Args:
@@ -504,6 +537,7 @@ def progress_window(timeout_callback: MagicMock) -> ProgressbarDialogWindow:
         ProgressbarDialogWindow: The new window.
     """
     return ProgressbarDialogWindow(
+        context,
         timeout_callback,
         timeout_ms=50,
         title="Converting",
@@ -596,10 +630,10 @@ class TestProgressbarDialogLayout:
 
     @pytest.mark.parametrize("message", [None, ""], ids=["none", "empty"])
     def test_no_message_means_no_message_widgets(
-        self, timeout_callback: MagicMock, message: Optional[str]
+        self, timeout_callback: MagicMock, message: Optional[str], context: AppContext
     ) -> None:
         """Without message text only the progress bar is packed."""
-        window = ProgressbarDialogWindow(timeout_callback, message=message)
+        window = ProgressbarDialogWindow(context, timeout_callback, message=message)
 
         attributes = vars(window.dialog)
         assert "message_label" not in attributes
@@ -609,20 +643,24 @@ class TestProgressbarDialogLayout:
         ]
 
     def test_no_expander_label_means_no_expander(
-        self, timeout_callback: MagicMock
+        self, timeout_callback: MagicMock, context: AppContext
     ) -> None:
         """Without an expander label the expander attributes are ``None``."""
         window = ProgressbarDialogWindow(
-            timeout_callback, message="Working", expanded_text="ignored"
+            context, timeout_callback, message="Working", expanded_text="ignored"
         )
 
         assert window.dialog.expander is None
         assert window.dialog.expanded_text_label is None
         assert len(window.dialog.box.pack_start.call_args_list) == 2
 
-    def test_custom_size_is_applied(self, timeout_callback: MagicMock) -> None:
+    def test_custom_size_is_applied(
+        self, timeout_callback: MagicMock, context: AppContext
+    ) -> None:
         """Width and height reach ``set_default_size``."""
-        window = ProgressbarDialogWindow(timeout_callback, width=500, height=240)
+        window = ProgressbarDialogWindow(
+            context, timeout_callback, width=500, height=240
+        )
 
         window.dialog.set_default_size.assert_called_once_with(500, 240)
 
@@ -631,9 +669,12 @@ class TestProgressbarDialogLayout:
         timeout_callback: MagicMock,
         icon_file: Path,
         fake_pixbuf: ModuleType,
+        context: AppContext,
     ) -> None:
         """``window_icon_path`` is handed to the base window."""
-        ProgressbarDialogWindow(timeout_callback, window_icon_path=str(icon_file))
+        ProgressbarDialogWindow(
+            context, timeout_callback, window_icon_path=str(icon_file)
+        )
 
         fake_pixbuf.Pixbuf.new_from_file.assert_called_once_with(str(icon_file))
 
@@ -797,13 +838,14 @@ class TestProgressbarDialogUpdates:
         self,
         timeout_callback: MagicMock,
         strict_attributes: Callable[..., None],
+        context: AppContext,
     ) -> None:
         """A dialog created without a message must not fail on a later update.
 
         A real GObject raises ``AttributeError`` for the missing ``message_label``.
         """
         strict_attributes("message_label")
-        window = ProgressbarDialogWindow(timeout_callback)
+        window = ProgressbarDialogWindow(context, timeout_callback)
 
         window.set_message("Converting 1 of 3")
 
@@ -823,10 +865,11 @@ class TestProgressbarDialogUpdates:
         self,
         timeout_callback: MagicMock,
         strict_attributes: Callable[..., None],
+        context: AppContext,
     ) -> None:
         """Details can be pushed to a dialog that has no expander."""
         strict_attributes("expanded_text_label")
-        window = ProgressbarDialogWindow(timeout_callback, message="Working")
+        window = ProgressbarDialogWindow(context, timeout_callback, message="Working")
 
         window.set_expanded_text("ignored")
 
@@ -836,12 +879,13 @@ class TestProgressbarDialogUpdates:
         timeout_callback: MagicMock,
         shown_text: Callable[[MagicMock], str],
         message: str,
+        context: AppContext,
     ) -> None:
         """File names with '&' or '<' reach the progress message label.
 
         The label markup has to stay well formed or GTK shows nothing.
         """
-        window = ProgressbarDialogWindow(timeout_callback, message=message)
+        window = ProgressbarDialogWindow(context, timeout_callback, message=message)
 
         assert shown_text(window.dialog.message_label) == message
 
@@ -864,12 +908,13 @@ class TestProgressbarDialogUpdates:
         self,
         timeout_callback: MagicMock,
         shown_text: Callable[[MagicMock], str],
+        context: AppContext,
     ) -> None:
         """The label every conversion shows must work for 'R&D plan.pdf'."""
-        message = text.UI.CONVERSION_PROGRESS_LABEL.format(
+        message = context.text.UI.CONVERSION_PROGRESS_LABEL.format(
             file="R&D plan.pdf", extension="PNG"
         )
-        window = ProgressbarDialogWindow(timeout_callback, message=message)
+        window = ProgressbarDialogWindow(context, timeout_callback, message=message)
 
         assert shown_text(window.dialog.message_label) == message
 
@@ -979,10 +1024,11 @@ class TestRadioChoiceDialog:
         radio_widgets: SimpleNamespace,
         default_id: Optional[str],
         active_labels: List[str],
+        context: AppContext,
     ) -> None:
         """The button whose id matches the default is switched on explicitly."""
         aui._RadioChoiceDialog(
-            radio_buttons=make_choices(), default_active_button_id=default_id
+            context, radio_buttons=make_choices(), default_active_button_id=default_id
         )
 
         for label, widget in radio_widgets.widgets.items():
@@ -992,10 +1038,10 @@ class TestRadioChoiceDialog:
                 widget.set_active.assert_not_called()
 
     def test_buttons_form_one_group_and_are_packed_in_order(
-        self, radio_widgets: SimpleNamespace
+        self, radio_widgets: SimpleNamespace, context: AppContext
     ) -> None:
         """Later buttons join the first one's group and keep their order."""
-        dialog = aui._RadioChoiceDialog(radio_buttons=make_choices())
+        dialog = aui._RadioChoiceDialog(context, radio_buttons=make_choices())
 
         widgets = radio_widgets.widgets
         assert radio_widgets.groups == {
@@ -1010,20 +1056,20 @@ class TestRadioChoiceDialog:
         ]
 
     def test_empty_choice_list_builds_an_empty_dialog(
-        self, radio_widgets: SimpleNamespace
+        self, radio_widgets: SimpleNamespace, context: AppContext
     ) -> None:
         """No choices means no radio buttons and no error."""
-        dialog = aui._RadioChoiceDialog(radio_buttons=[])
+        dialog = aui._RadioChoiceDialog(context, radio_buttons=[])
 
         assert radio_widgets.widgets == {}
         dialog._radio_box.pack_start.assert_not_called()
         dialog.show_all.assert_called_once_with()
 
     def test_buttons_layout_and_defaults(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """Default spacing, vertical orientation, size and OK/Cancel buttons."""
-        dialog = aui._RadioChoiceDialog(radio_buttons=make_choices())
+        dialog = aui._RadioChoiceDialog(context, radio_buttons=make_choices())
 
         assert dialog._radio_box.init_kwargs == {
             "spacing": 8,
@@ -1036,10 +1082,11 @@ class TestRadioChoiceDialog:
         dialog._content_area.add.assert_called_once_with(dialog._box)
 
     def test_custom_spacing_and_orientation_are_used(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """Layout options reach the box holding the radio buttons."""
         dialog = aui._RadioChoiceDialog(
+            context,
             radio_buttons=make_choices(),
             radio_spacing=20,
             radio_orientation=fake_gtk.Orientation.HORIZONTAL,
@@ -1051,10 +1098,12 @@ class TestRadioChoiceDialog:
         }
 
     def test_label_is_shown_above_the_buttons(
-        self, radio_widgets: SimpleNamespace
+        self, radio_widgets: SimpleNamespace, context: AppContext
     ) -> None:
         """A label is packed before the radio box."""
-        dialog = aui._RadioChoiceDialog(radio_buttons=make_choices(), label="Pick one")
+        dialog = aui._RadioChoiceDialog(
+            context, radio_buttons=make_choices(), label="Pick one"
+        )
 
         dialog._label.set_markup.assert_called_once_with("Pick one")
         assert dialog._box.pack_start.call_args_list == [
@@ -1063,10 +1112,10 @@ class TestRadioChoiceDialog:
         ]
 
     def test_no_label_means_only_the_radio_box(
-        self, radio_widgets: SimpleNamespace
+        self, radio_widgets: SimpleNamespace, context: AppContext
     ) -> None:
         """Without a label only the radio box is packed."""
-        dialog = aui._RadioChoiceDialog(radio_buttons=make_choices())
+        dialog = aui._RadioChoiceDialog(context, radio_buttons=make_choices())
 
         assert "_label" not in vars(dialog)
         assert dialog._box.pack_start.call_args_list == [
@@ -1085,12 +1134,13 @@ class TestRadioChoiceDialogWindow:
         )
 
     def test_options_reach_the_inner_dialog(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """Choices, default, layout and size are forwarded."""
         choices = make_choices()
 
         window = RadioChoiceDialogWindow(
+            context,
             choices,
             default_active_button_id="b",
             radio_spacing=4,
@@ -1116,10 +1166,10 @@ class TestRadioChoiceDialogWindow:
         window.dialog.set_default_size.assert_called_once_with(300, 200)
 
     def test_run_returns_the_id_of_the_selected_button_on_ok(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """The first active button decides the returned id."""
-        window = RadioChoiceDialogWindow(make_choices())
+        window = RadioChoiceDialogWindow(context, make_choices())
         for label, active in {"A": False, "B": True, "C": False}.items():
             radio_widgets.widgets[label].get_active.return_value = active
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
@@ -1127,10 +1177,10 @@ class TestRadioChoiceDialogWindow:
         assert window.run() == "b"
 
     def test_run_returns_none_when_ok_but_nothing_is_active(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """OK without any active button yields no selection."""
-        window = RadioChoiceDialogWindow(make_choices())
+        window = RadioChoiceDialogWindow(context, make_choices())
         for widget in radio_widgets.widgets.values():
             widget.get_active.return_value = False
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
@@ -1138,10 +1188,10 @@ class TestRadioChoiceDialogWindow:
         assert window.run() is None
 
     def test_run_with_no_choices_returns_none(
-        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType
+        self, radio_widgets: SimpleNamespace, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """An empty dialog answers OK with no selection."""
-        window = RadioChoiceDialogWindow([])
+        window = RadioChoiceDialogWindow(context, [])
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
 
         assert window.run() is None
@@ -1152,9 +1202,10 @@ class TestRadioChoiceDialogWindow:
         radio_widgets: SimpleNamespace,
         fake_gtk: ModuleType,
         response_name: str,
+        context: AppContext,
     ) -> None:
         """Cancelling never reports a selection, even if a button is active."""
-        window = RadioChoiceDialogWindow(make_choices())
+        window = RadioChoiceDialogWindow(context, make_choices())
         for widget in radio_widgets.widgets.values():
             widget.get_active.return_value = True
         window.dialog.run.return_value = getattr(fake_gtk.ResponseType, response_name)

@@ -10,11 +10,11 @@ escalation, network access, and system control commands.
 from pathlib import PurePosixPath
 from typing import Optional, Sequence, Union
 
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.text import text
+from simplyconvertfile.utils.logging import Logger
+from simplyconvertfile.utils.text import Text
 
 from .commands import Step
-from .constants import DANGEROUS_COMMAND_CATEGORIES, DANGEROUS_COMMANDS
+from .constants import DANGEROUS_COMMAND_CATEGORY_NAMES, DANGEROUS_COMMANDS
 
 
 class CommandSanitizer:
@@ -26,7 +26,7 @@ class CommandSanitizer:
     chokepoint.
 
     Examples:
-        >>> sanitizer = CommandSanitizer()
+        >>> sanitizer = CommandSanitizer(logger, text)
         >>> reason = sanitizer.check_command("ffmpeg -i input.mp4 output.mp3")
         >>> print(reason)
         None
@@ -34,6 +34,16 @@ class CommandSanitizer:
         >>> print(reason)
         Blocked command 'rm' detected (file deletion)
     """
+
+    def __init__(self, logger: Logger, text: Text) -> None:
+        """Initialize the sanitizer.
+
+        Args:
+            logger: Logger used for warnings.
+            text: Translated messages, used to label the blocked commands.
+        """
+        self.logger = logger
+        self.text = text
 
     def check_command(self, command: Union[str, Sequence[str], Step]) -> Optional[str]:
         """Check one command for dangerous executables.
@@ -51,7 +61,7 @@ class CommandSanitizer:
             ValueError: If a command line has an unclosed quote.
 
         Examples:
-            >>> sanitizer = CommandSanitizer()
+            >>> sanitizer = CommandSanitizer(logger, text)
             >>> sanitizer.check_command("convert input.jpg output.png")
             >>> sanitizer.check_command("sudo ffmpeg -i input.mp4 output.mp3")
             "Blocked command 'sudo' detected (privilege escalation)"
@@ -98,11 +108,12 @@ class CommandSanitizer:
             base_name = PurePosixPath(executable).name
 
             if base_name in DANGEROUS_COMMANDS:
-                category = DANGEROUS_COMMAND_CATEGORIES.get(
-                    base_name, text.Security.CATEGORY_DANGEROUS_OPERATION
+                category_name = DANGEROUS_COMMAND_CATEGORY_NAMES.get(
+                    base_name, "CATEGORY_DANGEROUS_OPERATION"
                 )
+                category = getattr(self.text.Security, category_name)
                 reason = f"Blocked command '{base_name}' detected ({category})"
-                logger.warning(
+                self.logger.warning(
                     "Dangerous command detected: '{}' in command: {}",
                     base_name,
                     step.command_line[:100],

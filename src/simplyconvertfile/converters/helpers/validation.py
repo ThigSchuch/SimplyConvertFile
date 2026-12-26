@@ -7,7 +7,7 @@ Provides utilities for checking tool availability and managing dependencies.
 
 from typing import Callable, List, Optional, Sequence
 
-from simplyconvertfile.utils import dependency_manager
+from simplyconvertfile.context import AppContext
 
 from .commands import Step, split_steps, tokenize
 from .constants import SHELL_BUILTINS
@@ -27,7 +27,9 @@ class ToolValidator:
 
     Examples:
         >>> def show_dialog(msg): print(f"Missing tool: {msg}")
-        >>> validator = ToolValidator(batch_mode=False, show_missing_dialog_fn=show_dialog)
+        >>> validator = ToolValidator(
+        ...     context, batch_mode=False, show_missing_dialog_fn=show_dialog
+        ... )
         >>> available = validator.check_tool("ffmpeg")
         >>> if not available:
         ...     print("ffmpeg is not available")
@@ -35,17 +37,20 @@ class ToolValidator:
 
     def __init__(
         self,
+        context: AppContext,
         batch_mode: bool = False,
         show_missing_dialog_fn: Optional[Callable[[str], None]] = None,
     ):
         """Initialize the tool validator.
 
         Args:
+            context: Application services.
             batch_mode: Whether running in batch mode, which suppresses
                        individual error dialogs.
             show_missing_dialog_fn: Optional callback function to display
                                   dialogs for missing tools.
         """
+        self.dependencies = context.dependencies
         self.batch_mode = batch_mode
         self.show_missing_dialog_fn = show_missing_dialog_fn
         self._dialog_shown = False
@@ -63,11 +68,11 @@ class ToolValidator:
             bool: True if the tool is available, False if it's missing.
 
         Examples:
-            >>> validator = ToolValidator()
+            >>> validator = ToolValidator(context)
             >>> available = validator.check_tool("convert")  # ImageMagick
             >>> print(f"ImageMagick available: {available}")
         """
-        install_cmd = dependency_manager.get_install_instructions(tool_name)
+        install_cmd = self.dependencies.get_install_instructions(tool_name)
 
         if install_cmd:
             if (
@@ -93,7 +98,7 @@ class ToolValidator:
             bool: True if all tools are available, False if any are missing.
 
         Examples:
-            >>> validator = ToolValidator()
+            >>> validator = ToolValidator(context)
             >>> tools = ["ffmpeg", "ffprobe", "lame"]
             >>> all_available = validator.check_tools(tools)
             >>> print(f"All audio tools available: {all_available}")
@@ -136,7 +141,7 @@ class ToolValidator:
             ValueError: If the command line has an unclosed quote.
 
         Examples:
-            >>> validator = ToolValidator()
+            >>> validator = ToolValidator(context)
             >>> cmd = "ffmpeg -i input.mp4 output.mp3 && rm temp.mp4"
             >>> valid = validator.check_shell_command(cmd)
             >>> print(f"Command tools available: {valid}")

@@ -15,10 +15,10 @@ from converters.support import (
     run_with_deadline,
 )
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
 from simplyconvertfile.converters.helpers import conversion_manager as manager_module
 from simplyconvertfile.converters.helpers import error_manager as error_manager_module
-from simplyconvertfile.utils import dependency_manager, text
 
 MakeConverter = Callable[..., Converter]
 
@@ -28,7 +28,7 @@ END_TO_END = pytest.mark.parametrize(
 
 
 @pytest.fixture
-def make_converter(tmp_path: Path) -> MakeConverter:
+def make_converter(tmp_path: Path, context: AppContext) -> MakeConverter:
     """Return a function that writes a source file and wraps it in a converter.
 
     Args:
@@ -50,6 +50,7 @@ def make_converter(tmp_path: Path) -> MakeConverter:
         source.parent.mkdir(exist_ok=True)
         source.write_text("source content")
         return Converter(
+            context,
             source,
             target_format,
             batch_mode=batch_mode,
@@ -79,7 +80,9 @@ def temp_leftovers(temp_sandbox: Path) -> Callable[[], List[Path]]:
 
 
 @pytest.fixture
-def no_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def no_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, context: AppContext
+) -> None:
     """Make every external tool count as missing and pin the package manager.
 
     Args:
@@ -89,7 +92,7 @@ def no_tools(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     empty_dir = tmp_path / "empty-path"
     empty_dir.mkdir()
     monkeypatch.setenv("PATH", str(empty_dir))
-    monkeypatch.setattr(dependency_manager, "_detected_manager", "apt")
+    monkeypatch.setattr(context.dependencies, "_detected_manager", "apt")
 
 
 @pytest.fixture
@@ -705,6 +708,7 @@ class TestCancellation:
         fake_toolbox: FakeToolbox,
         progress_window: ProgressWindowController,
         send_notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """The user is told which conversion was cancelled."""
         fake_toolbox.slow_tool("convert")
@@ -720,7 +724,7 @@ class TestCancellation:
         assert outcome.value is False
         send_notification_mock.assert_called_once()
         assert send_notification_mock.call_args.args[0] == (
-            text.Notifications.SINGLE_CONVERSION_CANCELLED_TITLE
+            context.text.Notifications.SINGLE_CONVERSION_CANCELLED_TITLE
         )
         timer.cancel()
 
@@ -732,26 +736,32 @@ class ImageConverter(Converter):
 class TestConverterTypeFallback:
     """Type chosen when neither a rule nor a format group decides it."""
 
-    def test_subclass_name_selects_the_template_section(self, tmp_path: Path) -> None:
+    def test_subclass_name_selects_the_template_section(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """``ImageConverter`` uses the image templates for unknown formats."""
-        converter = ImageConverter(tmp_path / "data.foo", "BAR", batch_mode=True)
+        converter = ImageConverter(
+            context, tmp_path / "data.foo", "BAR", batch_mode=True
+        )
 
         assert converter.get_converter_type() == "image"
         assert converter.steps[0].argv[0] == "convert"
 
     def test_plain_converter_has_no_template_for_unknown_formats(
-        self, tmp_path: Path
+        self, tmp_path: Path, context: AppContext
     ) -> None:
         """Nothing is guessed when no information is available."""
-        converter = Converter(tmp_path / "data.foo", "BAR", batch_mode=True)
+        converter = Converter(context, tmp_path / "data.foo", "BAR", batch_mode=True)
 
         assert converter.steps == []
 
-    def test_converter_without_a_command_fails_cleanly(self, tmp_path: Path) -> None:
+    def test_converter_without_a_command_fails_cleanly(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
         """Converting with nothing to run reports an error instead of raising."""
         source = tmp_path / "data.foo"
         source.write_text("x")
-        converter = Converter(source, "BAR", batch_mode=True)
+        converter = Converter(context, source, "BAR", batch_mode=True)
 
         succeeded = converter.convert()
 

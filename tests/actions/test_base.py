@@ -1,5 +1,6 @@
 """Tests for the behaviour shared by the single and batch conversion actions."""
 
+import dataclasses
 import json
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
@@ -8,10 +9,8 @@ from unittest.mock import MagicMock, call
 import pytest
 
 from simplyconvertfile.actions import BaseAction
-from simplyconvertfile.actions import base as base_module
-from simplyconvertfile.ui import Gtk, notification
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils import usage_tracker as usage_tracker_module
+from simplyconvertfile.context import AppContext
+from simplyconvertfile.ui import Gtk
 from simplyconvertfile.utils.usage_tracker import UsageTracker
 from simplyconvertfile.utils.validation import FileValidator
 
@@ -30,18 +29,20 @@ JPG_TARGETS = ("BMP", "PNG", "WEBP")
 
 
 @pytest.fixture
-def base_action() -> BaseAction:
+def base_action(context: AppContext) -> BaseAction:
     """Return a bare action; the base class needs no constructor arguments.
 
     Returns:
         BaseAction: A fresh instance.
     """
-    return BaseAction()
+    return BaseAction(context)
 
 
-def test_base_action_exposes_the_shared_notification_service() -> None:
+def test_base_action_exposes_the_shared_notification_service(
+    context: AppContext,
+) -> None:
     """Subclasses reach the desktop notifications through ``self.notification``."""
-    assert BaseAction.notification is notification
+    assert BaseAction(context).notification is context.notification
 
 
 class TestShowError:
@@ -52,12 +53,13 @@ class TestShowError:
         base_action: BaseAction,
         error_dialog_class: MagicMock,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """Details open the error dialog and its expandable details section."""
         base_action._show_error("Conversion failed", "exit code 1")
 
         error_dialog_class.assert_called_once_with(
-            message="Conversion failed", error_details="exit code 1"
+            context, message="Conversion failed", error_details="exit code 1"
         )
         info_dialog_class.assert_not_called()
 
@@ -68,20 +70,21 @@ class TestShowError:
         error_dialog_class: MagicMock,
         info_dialog_class: MagicMock,
         details: Optional[str],
+        context: AppContext,
     ) -> None:
         """No details, or empty ones, open the plain information dialog."""
         base_action._show_error("File not found", details)
 
-        info_dialog_class.assert_called_once_with(message="File not found")
+        info_dialog_class.assert_called_once_with(context, message="File not found")
         error_dialog_class.assert_not_called()
 
     def test_details_default_to_none(
-        self, base_action: BaseAction, info_dialog_class: MagicMock
+        self, base_action: BaseAction, info_dialog_class: MagicMock, context: AppContext
     ) -> None:
         """The details argument is optional."""
         base_action._show_error(message="Only a message")
 
-        info_dialog_class.assert_called_once_with(message="Only a message")
+        info_dialog_class.assert_called_once_with(context, message="Only a message")
 
     @pytest.mark.parametrize("details", ["exit code 1", None], ids=["error", "info"])
     def test_dialog_is_run_then_destroyed(
@@ -104,20 +107,24 @@ class TestShowError:
         base_action: BaseAction,
         info_dialog_class: MagicMock,
         file_name: str,
+        context: AppContext,
     ) -> None:
         """Text with braces, percent signs or quotes reaches the dialog as is."""
         message = f"Cannot open {file_name}"
 
         base_action._show_error(message)
 
-        info_dialog_class.assert_called_once_with(message=message)
+        info_dialog_class.assert_called_once_with(context, message=message)
 
 
 class TestShowUnexpectedError:
     """``_show_unexpected_error`` shows a standard dialog with the traceback."""
 
     def test_dialog_has_the_standard_message_and_the_traceback(
-        self, base_action: BaseAction, error_dialog_class: MagicMock
+        self,
+        base_action: BaseAction,
+        error_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """The details hold the error text and the traceback of the exception."""
         try:
@@ -127,7 +134,9 @@ class TestShowUnexpectedError:
 
         error_dialog_class.assert_called_once()
         keyword_arguments = error_dialog_class.call_args.kwargs
-        assert keyword_arguments["message"] == text.Errors.UNEXPECTED_ERROR_MESSAGE
+        assert (
+            keyword_arguments["message"] == context.text.Errors.UNEXPECTED_ERROR_MESSAGE
+        )
         details = keyword_arguments["error_details"]
         assert details.startswith("Error: disk exploded\n\nTraceback:\n")
         assert "Traceback (most recent call last)" in details
@@ -160,7 +169,7 @@ class TestShowUnexpectedError:
     ) -> None:
         """Both the message and the traceback go to the debug log."""
         logger = MagicMock(name="logger")
-        monkeypatch.setattr(base_module, "logger", logger)
+        monkeypatch.setattr(base_action, "logger", logger)
 
         try:
             raise ValueError("disk exploded")
@@ -202,7 +211,9 @@ def test_get_file_format_maps_the_extension_to_a_format(
     base_action: BaseAction, file_name: str, expected_format: str
 ) -> None:
     """The format comes from the extension, handling compound ones."""
-    assert base_action._get_file_format(Path("/some/dir") / file_name) == expected_format
+    assert (
+        base_action._get_file_format(Path("/some/dir") / file_name) == expected_format
+    )
 
 
 class TestValidateSingleFile:
@@ -229,6 +240,7 @@ class TestValidateSingleFile:
         base_action: BaseAction,
         tmp_path: Path,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """A file that does not exist is reported with its path."""
         missing = tmp_path / "missing.jpg"
@@ -236,7 +248,8 @@ class TestValidateSingleFile:
         assert base_action._validate_single_file(missing) is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Validation.FILE_NOT_FOUND_MESSAGE.format(path=missing)
+            context,
+            message=context.text.Validation.FILE_NOT_FOUND_MESSAGE.format(path=missing),
         )
         info_dialog_class.return_value.run.assert_called_once_with()
         info_dialog_class.return_value.destroy.assert_called_once_with()
@@ -246,6 +259,7 @@ class TestValidateSingleFile:
         base_action: BaseAction,
         tmp_path: Path,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """A directory is rejected even when its name looks like a file."""
         folder = tmp_path / "folder.jpg"
@@ -254,7 +268,8 @@ class TestValidateSingleFile:
         assert base_action._validate_single_file(folder) is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Validation.INVALID_FILE_MESSAGE.format(path=folder)
+            context,
+            message=context.text.Validation.INVALID_FILE_MESSAGE.format(path=folder),
         )
 
     def test_file_without_extension_shows_the_missing_extension_message(
@@ -263,6 +278,7 @@ class TestValidateSingleFile:
         make_files: Callable[..., List[Path]],
         tmp_path: Path,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """Without an extension the format cannot be known."""
         readme = make_files(tmp_path, "README")[0]
@@ -270,7 +286,10 @@ class TestValidateSingleFile:
         assert base_action._validate_single_file(readme) is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Validation.MISSING_EXTENSION_MESSAGE.format(path=readme)
+            context,
+            message=context.text.Validation.MISSING_EXTENSION_MESSAGE.format(
+                path=readme
+            ),
         )
 
     def test_unsupported_format_shows_the_unsupported_message(
@@ -279,6 +298,7 @@ class TestValidateSingleFile:
         make_files: Callable[..., List[Path]],
         tmp_path: Path,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """An extension that no format group knows is reported."""
         unknown = make_files(tmp_path, "data.xyz")[0]
@@ -286,9 +306,10 @@ class TestValidateSingleFile:
         assert base_action._validate_single_file(unknown) is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Validation.UNSUPPORTED_FORMAT_ERROR_MESSAGE.format(
+            context,
+            message=context.text.Validation.UNSUPPORTED_FORMAT_ERROR_MESSAGE.format(
                 extension="XYZ"
-            )
+            ),
         )
 
     @pytest.mark.parametrize("error_message", [None, ""], ids=["none", "empty"])
@@ -335,6 +356,7 @@ class TestNoConversionOptionsError:
         base_action: BaseAction,
         info_dialog_class: MagicMock,
         file_name: str,
+        context: AppContext,
     ) -> None:
         """The formatted message shows the format and only the file name."""
         file_path = Path("/some/private/dir") / file_name
@@ -342,9 +364,10 @@ class TestNoConversionOptionsError:
         base_action._show_no_conversion_options_error(file_path, "XYZ")
 
         info_dialog_class.assert_called_once_with(
-            message=text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
+            context,
+            message=context.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
                 extension="XYZ", filename=file_name
-            )
+            ),
         )
         message = info_dialog_class.call_args.kwargs["message"]
         assert "XYZ" in message
@@ -367,13 +390,13 @@ class TestGetAvailableFormats:
     """``_get_available_formats`` lists the targets of a source format."""
 
     def test_returns_the_sorted_targets_of_the_format(
-        self, base_action: BaseAction
+        self, base_action: BaseAction, context: AppContext
     ) -> None:
         """MP4 can become other videos and audio, but not itself."""
         formats = base_action._get_available_formats("MP4")
 
         assert isinstance(formats, tuple)
-        assert formats == FileValidator.get_available_formats("MP4")
+        assert formats == context.validator.get_available_formats("MP4")
         assert list(formats) == sorted(formats)
         assert {"AVI", "MKV", "MP3", "GIF"} <= set(formats)
         assert "MP4" not in formats
@@ -513,6 +536,7 @@ class TestSelectFormat:
         base_action: BaseAction,
         override_settings: Callable[..., Dict[str, Any]],
         select_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """The dropdown dialog gets the translated label and the Start button."""
         override_settings(preselect_format_by_usage=False)
@@ -520,10 +544,11 @@ class TestSelectFormat:
         base_action._select_format("JPG", JPG_TARGETS)
 
         select_dialog_class.assert_called_once_with(
-            label=text.UI.FORMAT_SELECTION_LABEL,
+            context,
+            label=context.text.UI.FORMAT_SELECTION_LABEL,
             choices=JPG_TARGETS,
             default_choice="PNG",
-            ok_button_label=text.UI.START_BUTTON_LABEL,
+            ok_button_label=context.text.UI.START_BUTTON_LABEL,
         )
         assert select_dialog_class.call_args.kwargs["choices"] is JPG_TARGETS
 
@@ -623,24 +648,25 @@ class TestSelectFormat:
 
     def test_real_usage_history_drives_the_preselection_and_is_recorded(
         self,
-        base_action: BaseAction,
         override_settings: Callable[..., Dict[str, Any]],
         choose_format: Callable[[Optional[str]], MagicMock],
         select_dialog_class: MagicMock,
         isolated_home: Path,
-        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
     ) -> None:
         """A real tracker preselects the favourite and persists the new choice."""
         override_settings(preselect_format_by_usage=True)
-        tracker = UsageTracker()
+        tracker = UsageTracker(context.logger)
         for target_format in ("WEBP", "WEBP", "PNG"):
             tracker.record_conversion("JPG", target_format)
-        monkeypatch.setattr(usage_tracker_module, "usage_tracker", tracker)
         choose_format("PNG")
+        action = BaseAction(dataclasses.replace(context, usage=tracker))
 
-        result = base_action._select_format("JPG", JPG_TARGETS)
+        result = action._select_format("JPG", JPG_TARGETS)
 
         assert result == "PNG"
         assert select_dialog_class.call_args.kwargs["default_choice"] == "WEBP"
-        usage_file = isolated_home / ".config" / "simplyconvertfile" / "usage_stats.json"
+        usage_file = (
+            isolated_home / ".config" / "simplyconvertfile" / "usage_stats.json"
+        )
         assert json.loads(usage_file.read_text()) == {"JPG": {"WEBP": 2, "PNG": 2}}

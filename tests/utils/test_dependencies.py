@@ -8,6 +8,7 @@ from typing import Any, Callable, Iterator, List, Optional, Set
 
 import pytest
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.utils import dependencies as dependencies_module
 from simplyconvertfile.utils.dependencies import (
     PACKAGE_MANAGERS,
@@ -162,7 +163,7 @@ def system_tools(monkeypatch: pytest.MonkeyPatch) -> SystemTools:
 
 
 @pytest.fixture
-def apt_manager(system_tools: SystemTools) -> DependencyManager:
+def apt_manager(system_tools: SystemTools, context: AppContext) -> DependencyManager:
     """Return a manager on a system where only ``apt`` exists.
 
     Args:
@@ -172,7 +173,7 @@ def apt_manager(system_tools: SystemTools) -> DependencyManager:
         DependencyManager: Fresh manager that will detect ``apt``.
     """
     system_tools.install("apt")
-    return DependencyManager()
+    return DependencyManager(context.logger, context.text)
 
 
 def commands_in_settings(node: Any) -> Iterator[str]:
@@ -239,68 +240,77 @@ class TestDetectPackageManager:
     """``detect_package_manager`` picks the first supported manager on ``PATH``."""
 
     def test_new_manager_has_not_detected_anything(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """Detection is deferred until a command is requested."""
         system_tools.install("apt")
 
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
 
         assert manager._detected_manager is None
         assert system_tools.lookups == []
 
     @pytest.mark.parametrize("name", list(PACKAGE_MANAGERS))
     def test_detects_each_manager_when_it_is_the_only_one(
-        self, system_tools: SystemTools, name: str
+        self, system_tools: SystemTools, name: str, context: AppContext
     ) -> None:
         """Every manager of the table can be detected on its own."""
         system_tools.install(name)
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
 
         assert manager.detect_package_manager() == name
         assert manager._detected_manager == name
 
     @pytest.mark.parametrize(("installed", "expected"), REALISTIC_SYSTEMS)
     def test_first_manager_of_the_table_wins(
-        self, system_tools: SystemTools, installed: Set[str], expected: str
+        self,
+        system_tools: SystemTools,
+        installed: Set[str],
+        expected: str,
+        context: AppContext,
     ) -> None:
         """Systems with several managers resolve to the earliest table entry."""
         system_tools.install(*installed)
 
-        assert DependencyManager().detect_package_manager() == expected
+        assert (
+            DependencyManager(context.logger, context.text).detect_package_manager()
+            == expected
+        )
 
-    def test_lookup_stops_at_the_first_match(self, system_tools: SystemTools) -> None:
+    def test_lookup_stops_at_the_first_match(
+        self, system_tools: SystemTools, context: AppContext
+    ) -> None:
         """Managers after the match are never searched."""
         names = list(PACKAGE_MANAGERS)
         system_tools.install("dnf", "pacman")
 
-        DependencyManager().detect_package_manager()
+        DependencyManager(context.logger, context.text).detect_package_manager()
 
         assert system_tools.lookups == names[: names.index("dnf") + 1]
 
     def test_every_manager_is_searched_before_giving_up(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """Without a match the whole table is consulted, once each, in order."""
-        DependencyManager().detect_package_manager()
+        DependencyManager(context.logger, context.text).detect_package_manager()
 
         assert system_tools.lookups == list(PACKAGE_MANAGERS)
 
     def test_returns_none_when_no_manager_is_installed(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """A system without a known manager yields ``None``."""
         system_tools.install("ffmpeg", "convert", "python3")
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
 
         assert manager.detect_package_manager() is None
         assert manager._detected_manager is None
 
     def test_detected_state_follows_the_latest_detection(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """Each call refreshes the stored manager, including back to ``None``."""
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         system_tools.install("apt")
         assert manager.detect_package_manager() == "apt"
 
@@ -314,67 +324,101 @@ class TestDetectPackageManager:
 
     @pytest.mark.integration
     def test_manager_is_found_on_the_real_path(
-        self, fake_bin: Callable[[str, str], Path], monkeypatch: pytest.MonkeyPatch
+        self,
+        fake_bin: Callable[[str, str], Path],
+        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
     ) -> None:
         """An executable called like a manager is enough, without any patching."""
         executable = fake_bin("pacman", "exit 0")
         monkeypatch.setenv("PATH", str(executable.parent))
 
-        assert DependencyManager().detect_package_manager() == "pacman"
+        assert (
+            DependencyManager(context.logger, context.text).detect_package_manager()
+            == "pacman"
+        )
 
     @pytest.mark.integration
     def test_empty_path_has_no_manager(
-        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, context: AppContext
     ) -> None:
         """A ``PATH`` without any manager yields ``None`` using the real lookup."""
         monkeypatch.setenv("PATH", str(tmp_path))
 
-        assert DependencyManager().detect_package_manager() is None
+        assert (
+            DependencyManager(context.logger, context.text).detect_package_manager()
+            is None
+        )
 
 
 class TestIsInstalled:
     """``is_installed`` reports whether an executable is on ``PATH``."""
 
-    def test_installed_command_is_reported(self, system_tools: SystemTools) -> None:
+    def test_installed_command_is_reported(
+        self, system_tools: SystemTools, context: AppContext
+    ) -> None:
         """A resolvable command returns exactly ``True``."""
         system_tools.install("ffmpeg")
 
-        assert DependencyManager().is_installed("ffmpeg") is True
+        assert (
+            DependencyManager(context.logger, context.text).is_installed("ffmpeg")
+            is True
+        )
 
-    def test_missing_command_is_reported(self, system_tools: SystemTools) -> None:
+    def test_missing_command_is_reported(
+        self, system_tools: SystemTools, context: AppContext
+    ) -> None:
         """An unresolvable command returns exactly ``False``."""
-        assert DependencyManager().is_installed("ffmpeg") is False
+        assert (
+            DependencyManager(context.logger, context.text).is_installed("ffmpeg")
+            is False
+        )
 
     def test_only_the_requested_command_is_looked_up(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """No package manager detection happens as a side effect."""
-        DependencyManager().is_installed("ffmpeg")
+        DependencyManager(context.logger, context.text).is_installed("ffmpeg")
 
         assert system_tools.lookups == ["ffmpeg"]
 
     @pytest.mark.integration
     def test_executable_on_the_real_path_is_installed(
-        self, fake_bin: Callable[[str, str], Path]
+        self, fake_bin: Callable[[str, str], Path], context: AppContext
     ) -> None:
         """A fake tool placed on ``PATH`` is found."""
         fake_bin("sample-converter-tool", "exit 0")
 
-        assert DependencyManager().is_installed("sample-converter-tool") is True
+        assert (
+            DependencyManager(context.logger, context.text).is_installed(
+                "sample-converter-tool"
+            )
+            is True
+        )
 
     @pytest.mark.integration
     def test_file_without_execute_permission_is_not_installed(
-        self, fake_bin: Callable[[str, str], Path]
+        self, fake_bin: Callable[[str, str], Path], context: AppContext
     ) -> None:
         """Only executable files count as installed."""
         fake_bin("plain-file-tool", "exit 0").chmod(0o644)
 
-        assert DependencyManager().is_installed("plain-file-tool") is False
+        assert (
+            DependencyManager(context.logger, context.text).is_installed(
+                "plain-file-tool"
+            )
+            is False
+        )
 
     @pytest.mark.integration
-    def test_unknown_command_is_not_installed(self) -> None:
+    def test_unknown_command_is_not_installed(self, context: AppContext) -> None:
         """A name that exists nowhere is reported missing."""
-        assert DependencyManager().is_installed("definitely-missing-tool-4f9c") is False
+        assert (
+            DependencyManager(context.logger, context.text).is_installed(
+                "definitely-missing-tool-4f9c"
+            )
+            is False
+        )
 
 
 class TestGetInstallCommand:
@@ -389,11 +433,17 @@ class TestGetInstallCommand:
         manager_name: str,
         dependency: str,
         expected: str,
+        context: AppContext,
     ) -> None:
         """Package names differ per manager and fall back to the default one."""
         system_tools.install(manager_name)
 
-        assert DependencyManager().get_install_command(dependency) == expected
+        assert (
+            DependencyManager(context.logger, context.text).get_install_command(
+                dependency
+            )
+            == expected
+        )
 
     def test_unsupported_dependency_returns_none_without_any_lookup(
         self, apt_manager: DependencyManager, system_tools: SystemTools
@@ -402,16 +452,23 @@ class TestGetInstallCommand:
         assert apt_manager.get_install_command("not-a-supported-tool") is None
         assert system_tools.lookups == []
 
-    def test_no_package_manager_returns_none(self, system_tools: SystemTools) -> None:
+    def test_no_package_manager_returns_none(
+        self, system_tools: SystemTools, context: AppContext
+    ) -> None:
         """A supported tool still has no command on a system without a manager."""
-        assert DependencyManager().get_install_command("ffmpeg") is None
+        assert (
+            DependencyManager(context.logger, context.text).get_install_command(
+                "ffmpeg"
+            )
+            is None
+        )
 
     def test_manager_is_detected_lazily_on_first_use(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """The first supported lookup triggers the detection."""
         system_tools.install("pacman")
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         assert manager._detected_manager is None
 
         manager.get_install_command("zip")
@@ -429,10 +486,10 @@ class TestGetInstallCommand:
         assert system_tools.lookups == ["apt"]
 
     def test_already_detected_manager_is_used_without_looking_again(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """A manager stored on the instance short-circuits the detection."""
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         manager._detected_manager = "dnf"
 
         assert manager.get_install_command("7z") == "sudo dnf install p7zip"
@@ -450,11 +507,11 @@ class TestGetInstallCommand:
         assert system_tools.lookups == lookups_after_first_call
         assert DependencyManager.get_install_command.cache_info().hits == 1
 
-    def test_instances_do_not_share_cached_commands(self) -> None:
+    def test_instances_do_not_share_cached_commands(self, context: AppContext) -> None:
         """Each manager answers with its own package manager."""
-        apt_instance = DependencyManager()
+        apt_instance = DependencyManager(context.logger, context.text)
         apt_instance._detected_manager = "apt"
-        dnf_instance = DependencyManager()
+        dnf_instance = DependencyManager(context.logger, context.text)
         dnf_instance._detected_manager = "dnf"
 
         assert apt_instance.get_install_command("7z") == "sudo apt install p7zip-full"
@@ -539,10 +596,12 @@ class TestGetInstallInstructions:
         )
 
     def test_missing_supported_tool_without_a_manager_gets_the_manual_message(
-        self, system_tools: SystemTools
+        self, system_tools: SystemTools, context: AppContext
     ) -> None:
         """Without a package manager even supported tools need manual steps."""
-        instructions = DependencyManager().get_install_instructions("ffmpeg")
+        instructions = DependencyManager(
+            context.logger, context.text
+        ).get_install_instructions("ffmpeg")
 
         assert instructions == (
             "No installation instructions available. "
@@ -587,40 +646,45 @@ class TestGetPackageName:
         ],
     )
     def test_manager_entry_wins_over_the_default(
-        self, manager_name: str, dependency: str, expected: str
+        self, manager_name: str, dependency: str, expected: str, context: AppContext
     ) -> None:
         """A manager-specific name is preferred, the default is the fallback."""
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         manager._detected_manager = manager_name
 
         assert manager._get_package_name(dependency) == expected
 
-    def test_default_is_used_when_no_manager_was_detected(self) -> None:
+    def test_default_is_used_when_no_manager_was_detected(
+        self, context: AppContext
+    ) -> None:
         """Without a detected manager the default package name applies."""
-        assert DependencyManager()._get_package_name("7z") == "p7zip-full"
+        assert (
+            DependencyManager(context.logger, context.text)._get_package_name("7z")
+            == "p7zip-full"
+        )
 
-    def test_unknown_dependency_is_returned_as_its_own_package_name(self) -> None:
+    def test_unknown_dependency_is_returned_as_its_own_package_name(
+        self, context: AppContext
+    ) -> None:
         """Tools outside the table are assumed to be packaged under their name."""
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         manager._detected_manager = "apt"
 
         assert manager._get_package_name("mystery-tool") == "mystery-tool"
 
     def test_entry_without_default_falls_back_to_the_dependency_name(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, context: AppContext
     ) -> None:
         """An incomplete table entry still yields a usable package name."""
         monkeypatch.setitem(PACKAGE_NAMES, "custom-tool", {"apt": "custom-package"})
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         manager._detected_manager = "dnf"
 
         assert manager._get_package_name("custom-tool") == "custom-tool"
 
-    def test_module_level_manager_is_a_dependency_manager(self) -> None:
-        """The shared instance used by the converters has the public interface."""
-        shared = dependencies_module.dependency_manager
-
-        assert isinstance(shared, DependencyManager)
+    def test_context_holds_a_dependency_manager(self, context: AppContext) -> None:
+        """The instance shared through the context has the public interface."""
+        assert isinstance(context.dependencies, DependencyManager)
 
 
 class TestPackageTables:
@@ -669,10 +733,10 @@ class TestPackageTables:
 
     @pytest.mark.parametrize("name", list(PACKAGE_MANAGERS))
     def test_every_dependency_resolves_to_a_command_for_every_manager(
-        self, name: str
+        self, name: str, context: AppContext
     ) -> None:
         """No dependency/manager combination produces a malformed command."""
-        manager = DependencyManager()
+        manager = DependencyManager(context.logger, context.text)
         manager._detected_manager = name
         prefix = PACKAGE_MANAGERS[name].split("{package}")[0]
 

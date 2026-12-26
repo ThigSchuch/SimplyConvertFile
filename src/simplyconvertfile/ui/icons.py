@@ -13,30 +13,38 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.utils.logging import Logger
+from simplyconvertfile.utils.text import Text
 
 from .gi import GLib, Gtk
 
 _app_initialized = False
 
 
-def _ensure_app_initialized() -> None:
-    """Ensure GTK application is initialized with icon and name."""
+def _ensure_app_initialized(logger: Logger, text: Text) -> None:
+    """Ensure GTK application is initialized with icon and name.
+
+    Args:
+        logger: Logger used for debug output.
+        text: Translated messages.
+    """
     global _app_initialized
     if not _app_initialized:
-        set_application_icon()
-        set_application_name()
+        set_application_icon(logger)
+        set_application_name(logger, text)
         _app_initialized = True
 
 
 @lru_cache(maxsize=1)
-def is_dark_theme() -> bool:
+def is_dark_theme(logger: Logger) -> bool:
     """Detect if the current desktop theme is dark or light.
 
     Checks the GTK theme name from GNOME settings to determine if the
     current desktop theme uses dark colors. This is used to select
     appropriate icon variants for better visibility.
+
+    Args:
+        logger: Logger used for debug output.
 
     Returns:
         bool: True if dark theme is detected, False for light theme.
@@ -46,9 +54,9 @@ def is_dark_theme() -> bool:
         common dark theme indicators in the theme name.
 
     Examples:
-        >>> is_dark_theme()
+        >>> is_dark_theme(logger)
         False  # Light theme detected
-        >>> is_dark_theme()
+        >>> is_dark_theme(logger)
         True   # Dark theme detected
     """
     logger.debug("Detecting desktop theme (dark/light)")
@@ -77,12 +85,15 @@ def is_dark_theme() -> bool:
     return False
 
 
-def set_application_icon() -> None:
+def set_application_icon(logger: Logger) -> None:
     """Set the default application icon for GTK windows.
 
     Sets the default window icon that appears in the taskbar and window
     decorations for all application windows. Attempts to use the custom
     icon.png file, falling back to the system gtk-convert icon if unavailable.
+
+    Args:
+        logger: Logger used for debug output.
 
     Returns:
         None
@@ -110,12 +121,16 @@ def set_application_icon() -> None:
             logger.debug("GTK not available, skipping icon setup")
 
 
-def set_application_name() -> None:
+def set_application_name(logger: Logger, text: Text) -> None:
     """Set the application name for consistent taskbar display.
 
     Sets the application name that appears in window titles, taskbar tooltips,
     and window manager identification. This ensures all windows show the same
     consistent name across different desktop environments.
+
+    Args:
+        logger: Logger used for debug output.
+        text: Translated messages.
 
     Returns:
         None
@@ -136,12 +151,15 @@ def set_application_name() -> None:
 
 
 @lru_cache(maxsize=1)
-def get_notification_icon() -> Optional[str]:
+def get_notification_icon(logger: Logger) -> Optional[str]:
     """Get the path to the appropriate notification icon based on theme.
 
     Returns the path to a theme-appropriate notification icon. Uses
     icon_dark.png for dark themes and icon_light.png for light themes
     to ensure good visibility against the notification background.
+
+    Args:
+        logger: Logger used for debug output.
 
     Returns:
         Optional[str]: Path to the appropriate icon file, or None if not found.
@@ -151,13 +169,15 @@ def get_notification_icon() -> Optional[str]:
         and selects the corresponding icon variant.
 
     Examples:
-        >>> icon_path = get_notification_icon()
+        >>> icon_path = get_notification_icon(logger)
         >>> icon_path
         '/path/to/action/icon_light.png'
     """
     logger.debug("Getting notification icon path")
     with contextlib.suppress(Exception):
-        icon_filename: str = "icon_dark.png" if is_dark_theme() else "icon_light.png"
+        icon_filename: str = (
+            "icon_dark.png" if is_dark_theme(logger) else "icon_light.png"
+        )
         icon_path = Path(__file__).parent.parent / "resources" / icon_filename
         if not icon_path.exists():
             # Fallback to legacy location

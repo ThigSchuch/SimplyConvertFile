@@ -86,7 +86,7 @@ tests/converters/helpers/test_execution.py::TestExecuteSingleStep::test_output_t
 tests/converters/helpers/test_file_manager.py::TestDeleteTargetFile::test_missing_target_never_deletes_a_same_named_file_next_to_the_source
 
 # tests/converters/helpers/test_temp_file.py
-tests/converters/helpers/test_temp_file.py::TestClassDefaults::test_directory_prefix_setting_names_temporary_directories
+tests/converters/helpers/test_temp_file.py::TestSettingsDefaults::test_directory_prefix_setting_names_temporary_directories
 
 # tests/converters/helpers/test_template_processor.py
 tests/converters/helpers/test_template_processor.py::TestTempResources::test_temp_file_and_dir_together_are_both_cleaned_up

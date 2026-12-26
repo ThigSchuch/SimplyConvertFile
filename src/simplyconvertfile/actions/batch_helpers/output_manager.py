@@ -10,8 +10,7 @@ import contextlib
 from pathlib import Path
 from typing import Optional
 
-from simplyconvertfile.config import settings_manager
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.context import AppContext
 
 
 class OutputManager:
@@ -26,24 +25,27 @@ class OutputManager:
         output_directory: Currently active output directory, or None.
 
     Examples:
-        >>> manager = OutputManager(Path("/tmp"))
+        >>> manager = OutputManager(context, Path("/tmp"))
         >>> output_dir = manager.create_output_directory(10)
         >>> if output_dir:
         ...     print(f"Output directory: {output_dir}")
         >>> manager.cleanup_empty_directory()  # Clean up if empty
     """
 
-    def __init__(self, base_directory: Path) -> None:
+    def __init__(self, context: AppContext, base_directory: Path) -> None:
         """Initialize the output manager.
 
         Args:
+            context: Application services.
             base_directory: Base directory where output directories will be
                            created for batch operations.
 
         Examples:
-            >>> manager = OutputManager(Path("/home/user/videos"))
+            >>> manager = OutputManager(context, Path("/home/user/videos"))
             >>> print(f"Base dir: {manager.base_directory}")
         """
+        self.logger = context.logger
+        self.settings_manager = context.settings
         self.base_directory = base_directory
         self.output_directory: Optional[Path] = None
 
@@ -62,7 +64,7 @@ class OutputManager:
                            using source directories (for small batches).
 
         Examples:
-            >>> manager = OutputManager(Path("/tmp"))
+            >>> manager = OutputManager(context, Path("/tmp"))
             >>> # Small batch - no separate directory
             >>> output = manager.create_output_directory(3)
             >>> print(f"Output dir: {output}")  # None
@@ -71,21 +73,21 @@ class OutputManager:
             >>> output = manager.create_output_directory(10)
             >>> print(f"Output dir: {output}")  # /tmp/converted_files
         """
-        logger.debug("Creating output directory for {} files", file_count)
-        threshold = settings_manager.get("directory_creation_threshold", 5)
-        logger.debug("Directory creation threshold: {}", threshold)
+        self.logger.debug("Creating output directory for {} files", file_count)
+        threshold = self.settings_manager.get("directory_creation_threshold", 5)
+        self.logger.debug("Directory creation threshold: {}", threshold)
         if file_count <= threshold:
-            logger.debug(
+            self.logger.debug(
                 "File count {} <= threshold {}, using source directories",
                 file_count,
                 threshold,
             )
             return None
 
-        output_folder_name = settings_manager.get(
+        output_folder_name = self.settings_manager.get(
             "output_directory_name", "converted_files"
         )
-        logger.debug("Output folder name: {}", output_folder_name)
+        self.logger.debug("Output folder name: {}", output_folder_name)
 
         output_dir = self.base_directory / output_folder_name
 
@@ -97,10 +99,10 @@ class OutputManager:
         try:
             output_dir.mkdir(parents=True, exist_ok=True)
             self.output_directory = output_dir
-            logger.info("Created output directory: {}", output_dir)
+            self.logger.info("Created output directory: {}", output_dir)
             return output_dir
         except OSError as e:
-            logger.error("Failed to create output directory: {}", str(e))
+            self.logger.error("Failed to create output directory: {}", str(e))
             self.output_directory = None
             return None
 
@@ -111,24 +113,24 @@ class OutputManager:
         This prevents leaving behind empty directories after failed batch operations.
 
         Examples:
-            >>> manager = OutputManager(Path("/tmp"))
+            >>> manager = OutputManager(context, Path("/tmp"))
             >>> manager.create_output_directory(10)
             >>> # ... batch operation fails, no files created ...
             >>> manager.cleanup_empty_directory()  # Removes empty directory
         """
-        logger.debug("Checking for empty output directory cleanup")
+        self.logger.debug("Checking for empty output directory cleanup")
         if not self.output_directory or not self.output_directory.exists():
-            logger.debug("No output directory to clean up")
+            self.logger.debug("No output directory to clean up")
             return
 
         with contextlib.suppress(OSError):
             if not any(self.output_directory.iterdir()):
-                logger.info(
+                self.logger.info(
                     "Removing empty output directory: {}", self.output_directory
                 )
                 self.output_directory.rmdir()
             else:
-                logger.debug(
+                self.logger.debug(
                     "Output directory not empty, keeping: {}", self.output_directory
                 )
 
@@ -143,7 +145,7 @@ class OutputManager:
                            no output directory is set.
 
         Examples:
-            >>> manager = OutputManager(Path("/tmp"))
+            >>> manager = OutputManager(context, Path("/tmp"))
             >>> output = manager.create_output_directory(10)
             >>> current = manager.get_output_directory()
             >>> print(f"Current output: {current}")  # /tmp/converted_files

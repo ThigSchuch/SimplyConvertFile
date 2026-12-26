@@ -33,12 +33,16 @@ class TestConverterType:
 
         assert members == EXPECTED_CONVERTER_TYPES
 
-    @pytest.mark.parametrize("member", list(ConverterType), ids=lambda member: member.name)
+    @pytest.mark.parametrize(
+        "member", list(ConverterType), ids=lambda member: member.name
+    )
     def test_value_is_the_lowercase_member_name(self, member: ConverterType) -> None:
         """Values double as settings section prefixes such as ``image_rules``."""
         assert member.value == member.name.lower()
 
-    @pytest.mark.parametrize("member", list(ConverterType), ids=lambda member: member.name)
+    @pytest.mark.parametrize(
+        "member", list(ConverterType), ids=lambda member: member.name
+    )
     def test_members_can_be_looked_up_by_value(self, member: ConverterType) -> None:
         """``ConverterType("image")`` returns the ``IMAGE`` singleton."""
         assert ConverterType(member.value) is member
@@ -46,7 +50,14 @@ class TestConverterType:
     @pytest.mark.parametrize(
         "value",
         ["document", "IMAGE", "Image", "", " image", "images"],
-        ids=["retired-document", "uppercase", "capitalised", "empty", "space", "plural"],
+        ids=[
+            "retired-document",
+            "uppercase",
+            "capitalised",
+            "empty",
+            "space",
+            "plural",
+        ],
     )
     def test_unknown_values_are_rejected(self, value: str) -> None:
         """Only the exact lower-case values are valid."""
@@ -171,7 +182,9 @@ class TestFormatGroup:
         ],
         ids=["list", "tuple", "frozenset", "generator"],
     )
-    def test_any_iterable_of_formats_becomes_a_set(self, formats: Iterable[str]) -> None:
+    def test_any_iterable_of_formats_becomes_a_set(
+        self, formats: Iterable[str]
+    ) -> None:
         """The formats are rebuilt as a plain ``set``."""
         group = FormatGroup("IMAGE", formats, ConverterType.IMAGE, [])
 
@@ -214,8 +227,6 @@ class TestPackageExports:
                 "FormatConfiguration",
                 "FormatGroup",
                 "SettingsManager",
-                "format_config",
-                "settings_manager",
             ]
         )
 
@@ -230,9 +241,7 @@ class TestPackageExports:
         assert config_package.ConverterType is config_types.ConverterType
         assert config_package.FormatGroup is config_types.FormatGroup
 
-    def test_singletons_are_instances_of_the_exported_classes(self) -> None:
-        """``format_config`` and ``settings_manager`` are ready-made instances."""
-        assert isinstance(config_package.format_config, FormatConfiguration)
-        assert isinstance(config_package.settings_manager, SettingsManager)
+    def test_classes_are_exported_from_their_modules(self) -> None:
+        """The package re-exports the service classes."""
         assert config_package.FormatConfiguration is FormatConfiguration
         assert config_package.SettingsManager is SettingsManager

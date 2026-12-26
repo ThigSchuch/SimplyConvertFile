@@ -28,8 +28,8 @@ from simplyconvertfile.config.schema import (
     remove_invalid_entries,
     validate_settings,
 )
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
+from simplyconvertfile.utils.logging import Logger
+from simplyconvertfile.utils.text import Text
 
 # Remote settings URL (GitHub Pages)
 REMOTE_SETTINGS_URL = (
@@ -65,16 +65,23 @@ class SettingsManager:
         >>> template = manager.get_converter_template("image", "PNG")
     """
 
-    def __init__(self) -> None:
+    def __init__(self, logger: Logger, text: Text) -> None:
         """Initialize the settings manager.
 
         Sets up file paths for default, system, and user configuration files.
         Creates the user configuration directory if it doesn't exist and
-        ensures all required configuration files are present.
+        ensures all required configuration files are present. The remote
+        settings check does not start until ``start_remote_check`` is called.
+
+        Args:
+            logger: Logger used for debug output.
+            text: Translated messages.
 
         Returns:
             None
         """
+        self.logger = logger
+        self.text = text
         self._default_config_file = Path(__file__).parent / "settings.json"
         self._default_user_config_file = Path(__file__).parent / "user_settings.json"
         self._user_config_dir = Path.home() / ".config" / "simplyconvertfile"
@@ -83,12 +90,21 @@ class SettingsManager:
 
         self._merged_settings: Optional[Dict[str, Any]] = None
 
-        logger.debug(
+        self.logger.debug(
             "Initializing settings manager with config dir: {}", self._user_config_dir
         )
         self._ensure_user_config_exists()
         self.load_settings()
-        threading.Thread(target=self._check_remote_settings, daemon=True).start()
+
+    def start_remote_check(self) -> threading.Thread:
+        """Check for remote settings updates in a background thread.
+
+        Returns:
+            threading.Thread: The running daemon thread.
+        """
+        thread = threading.Thread(target=self._check_remote_settings, daemon=True)
+        thread.start()
+        return thread
 
     def _check_remote_settings(self) -> None:
         """Check for remote settings updates from GitHub Pages.
@@ -107,7 +123,7 @@ class SettingsManager:
         try:
             # Check if user opted out
             if not self.get("auto_update_settings", True):
-                logger.debug("Remote settings check disabled by user")
+                self.logger.debug("Remote settings check disabled by user")
                 return
 
             # Check if enough time has passed since last check
@@ -120,10 +136,12 @@ class SettingsManager:
             if timestamp_file.exists():
                 last_check = float(timestamp_file.read_text().strip())
                 if time.time() - last_check < interval_seconds:
-                    logger.debug("Skipping remote settings check (checked recently)")
+                    self.logger.debug(
+                        "Skipping remote settings check (checked recently)"
+                    )
                     return
 
-            logger.debug("Checking for remote settings updates...")
+            self.logger.debug("Checking for remote settings updates...")
 
             # Fetch remote settings
             req = urllib.request.Request(
@@ -136,7 +154,7 @@ class SettingsManager:
             remote_issues = validate_settings(remote_data)
             if remote_issues:
                 for issue in remote_issues:
-                    logger.warning("Ignoring invalid remote settings: {}", issue)
+                    self.logger.warning("Ignoring invalid remote settings: {}", issue)
                 return
 
             # Compare versions
@@ -145,7 +163,7 @@ class SettingsManager:
                 # Write remote settings as new system settings
                 with open(self._system_config_file, "w", encoding="utf-8") as f:
                     json.dump(remote_data, f, indent=4, ensure_ascii=False)
-                logger.info(
+                self.logger.info(
                     "Updated system settings from remote (version {} -> {})",
                     local_settings.get("version", "unknown"),
                     remote_data.get("version", "unknown"),
@@ -153,13 +171,13 @@ class SettingsManager:
                 # Reload merged settings
                 self.load_settings(force_reload=True)
             else:
-                logger.debug("System settings are up to date")
+                self.logger.debug("System settings are up to date")
 
             # Update timestamp
             timestamp_file.write_text(str(time.time()))
 
         except Exception as e:
-            logger.debug("Remote settings check failed (non-fatal): {}", str(e))
+            self.logger.debug("Remote settings check failed (non-fatal): {}", str(e))
 
     def _ensure_user_config_exists(self) -> None:
         """Ensure user configuration directory and files exist.
@@ -175,10 +193,12 @@ class SettingsManager:
             This method handles version updates by replacing system settings
             when the default version differs from the installed version.
         """
-        logger.debug("Ensuring user config directory exists: {}", self._user_config_dir)
+        self.logger.debug(
+            "Ensuring user config directory exists: {}", self._user_config_dir
+        )
         if not self._user_config_dir.exists():
             self._user_config_dir.mkdir(parents=True, exist_ok=True)
-            logger.debug("Created user config directory")
+            self.logger.debug("Created user config directory")
 
         if self._system_config_file.exists():
             try:
@@ -187,17 +207,19 @@ class SettingsManager:
 
                 if self._needs_version_update(system_settings, default_settings):
                     shutil.copy2(self._default_config_file, self._system_config_file)
-                    logger.debug("Updated system settings to new version")
+                    self.logger.debug("Updated system settings to new version")
             except Exception:
                 shutil.copy2(self._default_config_file, self._system_config_file)
-                logger.debug("Copied default settings due to error loading existing")
+                self.logger.debug(
+                    "Copied default settings due to error loading existing"
+                )
         elif self._default_config_file.exists():
             shutil.copy2(self._default_config_file, self._system_config_file)
-            logger.debug("Copied default settings to system config")
+            self.logger.debug("Copied default settings to system config")
 
         if not self._user_config_file.exists():
             shutil.copy2(self._default_user_config_file, self._user_config_file)
-            logger.debug("Created user settings file")
+            self.logger.debug("Created user settings file")
 
     def _load_json_file(self, file_path: Path) -> Dict[str, Any]:
         """Load and parse a JSON configuration file.
@@ -243,7 +265,9 @@ class SettingsManager:
 
         issues = validate_settings(document)
         for issue in issues:
-            logger.warning("Ignoring invalid setting in {}: {}", file_path.name, issue)
+            self.logger.warning(
+                "Ignoring invalid setting in {}: {}", file_path.name, issue
+            )
 
         return remove_invalid_entries(document, issues), not issues
 
@@ -254,15 +278,15 @@ class SettingsManager:
                 [
                     "notify-send",
                     "--urgency=critical",
-                    f"--app-name={text.UI.APPLICATION_TITLE}",
-                    text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
-                    text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
+                    f"--app-name={self.text.UI.APPLICATION_TITLE}",
+                    self.text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
+                    self.text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
                 ],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
             )
         except Exception as e:
-            logger.debug("Failed to show corrupted settings notification: {}", e)
+            self.logger.debug("Failed to show corrupted settings notification: {}", e)
 
     def _deep_merge_dicts(
         self, base: Dict[str, Any], override: Dict[str, Any]
@@ -323,19 +347,19 @@ class SettingsManager:
             Use force_reload=True to refresh from disk.
         """
         if self._merged_settings is not None and not force_reload:
-            logger.debug("Returning cached settings")
+            self.logger.debug("Returning cached settings")
             return self._merged_settings
 
-        logger.debug("Loading settings from disk (force_reload={})", force_reload)
+        self.logger.debug("Loading settings from disk (force_reload={})", force_reload)
         try:
             system_settings, _ = self._load_validated_file(self._system_config_file)
-            logger.debug("Loaded system settings successfully")
+            self.logger.debug("Loaded system settings successfully")
         except (FileNotFoundError, ValueError):
             try:
                 system_settings, _ = self._load_validated_file(
                     self._default_config_file
                 )
-                logger.debug("Loaded default settings as fallback")
+                self.logger.debug("Loaded default settings as fallback")
             except (FileNotFoundError, ValueError):
                 system_settings = {
                     "version": "1.0.0",
@@ -344,30 +368,30 @@ class SettingsManager:
                     "image_rules": {},
                     "special_rules": [],
                 }
-                logger.warning("Using hardcoded fallback settings")
+                self.logger.warning("Using hardcoded fallback settings")
 
         user_settings: Dict[str, Any] = {}
         try:
             user_settings, user_file_is_valid = self._load_validated_file(
                 self._user_config_file
             )
-            logger.debug("Loaded user settings successfully")
+            self.logger.debug("Loaded user settings successfully")
             if not user_file_is_valid:
                 self._notify_user_settings_corrupted()
         except FileNotFoundError:
-            logger.debug("User settings file not found, using defaults")
+            self.logger.debug("User settings file not found, using defaults")
         except ValueError:
-            logger.warning("User settings file corrupted, using defaults")
+            self.logger.warning("User settings file corrupted, using defaults")
             self._notify_user_settings_corrupted()
 
         if user_settings:
             self._merged_settings = self._deep_merge_dicts(
                 system_settings, user_settings
             )
-            logger.debug("Merged system and user settings")
+            self.logger.debug("Merged system and user settings")
         else:
             self._merged_settings = system_settings
-            logger.debug("Using system settings only")
+            self.logger.debug("Using system settings only")
 
         return self._merged_settings
 
@@ -513,75 +537,68 @@ class SettingsManager:
 
         return [fmt.upper() for fmt in formats]
 
+    def get_converter_template(
+        self,
+        converter_type: str,
+        target_format: str,
+        source_format: str = "",
+    ) -> tuple[Optional[str], Optional[dict]]:
+        """Get the appropriate command template for a converter type and target format.
 
-settings_manager = SettingsManager()
+        Retrieves command templates from settings, checking format-specific
+        templates first, then falling back to general command templates. Handles
+        special conversion rules for cross-format conversions.
 
+        Args:
+            converter_type: Type of converter ('audio', 'video', 'image', 'document', 'archive', 'special').
+            target_format: Target format (e.g., 'MP3', 'MP4', 'JPEG').
+            source_format: Source format, required for the special converter type.
 
-def get_converter_template(
-    converter_type: str,
-    target_format: str,
-    input_file: Optional[Path] = None,
-) -> tuple[Optional[str], Optional[dict]]:
-    """Get the appropriate command template for a converter type and target format.
+        Returns:
+            tuple[Optional[str], Optional[dict]]: Tuple containing:
+                - Command template string or None if not found
+                - Rule dictionary or None (for additional context)
 
-    Retrieves command templates from settings, checking format-specific templates
-    first, then falling back to general command templates. Handles special
-    conversion rules for cross-format conversions and multi-file scenarios.
+        Examples:
+            >>> template, rule = manager.get_converter_template("image", "PNG")
+            >>> template is not None
+            True
+        """
+        self.logger.debug(
+            "Getting converter template for type '{}' and format '{}'",
+            converter_type,
+            target_format,
+        )
+        settings = self.load_settings()
 
-    Args:
-        converter_type: Type of converter ('audio', 'video', 'image', 'document', 'archive', 'special').
-        target_format: Target format (e.g., 'MP3', 'MP4', 'JPEG').
-        input_file: Optional input file path, required for special converter type.
+        if converter_type == "special":
+            rule = self.find_special_rule(source_format, target_format)
+            if not rule:
+                self.logger.warning(
+                    "No special rule found for {} -> {}", source_format, target_format
+                )
+                return None, None
 
-    Returns:
-        tuple[Optional[str], Optional[dict]]: Tuple containing:
-            - Command template string or None if not found
-            - Rule dictionary or None (for additional context)
+            self.logger.debug("Found special rule for conversion")
 
-    Examples:
-        >>> template, rule = get_converter_template("image", "PNG")
-        >>> template is not None
-        True
-    """
-    logger.debug(
-        "Getting converter template for type '{}' and format '{}'",
-        converter_type,
-        target_format,
-    )
-    settings = settings_manager.load_settings()
+            command = rule.get("command")
+            if command:
+                self.logger.debug("Returning special rule command")
+                return command, rule
+            else:
+                self.logger.warning("Special rule found but has no command")
+                return None, None
 
-    if converter_type == "special":
-        from simplyconvertfile.utils.validation import FileValidator
+        rule_key = f"{converter_type}_rules"
+        rule = settings.get(rule_key, {})
 
-        source_format = FileValidator.get_file_format(input_file) if input_file else ""
+        format_commands = rule.get("by_target", {})
+        target_format_upper = target_format.upper()
 
-        rule = settings_manager.find_special_rule(source_format, target_format)
-        if not rule:
-            logger.warning(
-                "No special rule found for {} -> {}", source_format, target_format
-            )
-            return None, None
+        if target_format_upper in format_commands:
+            self.logger.debug("Using format-specific command template")
+            return format_commands[target_format_upper], None
 
-        logger.debug("Found special rule for conversion")
-
-        command = rule.get("command")
-        if command:
-            logger.debug("Returning special rule command")
-            return command, rule
-        else:
-            logger.warning("Special rule found but has no command")
-            return None, None
-
-    rule_key = f"{converter_type}_rules"
-    rule = settings.get(rule_key, {})
-
-    format_commands = rule.get("by_target", {})
-    target_format_upper = target_format.upper()
-
-    if target_format_upper in format_commands:
-        logger.debug("Using format-specific command template")
-        return format_commands[target_format_upper], None
-
-    template = rule.get("default")
-    logger.debug("Using general command template: {}", template is not None)
-    return template, rule
+        template = rule.get("default")
+        self.logger.debug("Using general command template: {}", template is not None)
+        return template, rule

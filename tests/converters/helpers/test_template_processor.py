@@ -5,18 +5,21 @@ from typing import Any, Callable, Dict, List, Optional
 from unittest.mock import MagicMock
 
 import pytest
+from testsupport.services import shared_context
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.commands import Step
 from simplyconvertfile.converters.helpers.template_processor import (
     BuiltCommand,
     TemplateProcessor,
 )
-from simplyconvertfile.utils import text
 
 SetRules = Callable[..., None]
 Build = Callable[..., BuiltCommand]
 
-TEMPLATE_ERROR_PREFIX = text.Conversion.TEMPLATE_ERROR_MESSAGE.split("{error}")[0]
+TEMPLATE_ERROR_PREFIX = shared_context().text.Conversion.TEMPLATE_ERROR_MESSAGE.split(
+    "{error}"
+)[0]
 
 LIBREOFFICE_STEPS = [
     "libreoffice --headless --convert-to pdf --outdir '{temp_dir}' '{input}'",
@@ -66,7 +69,7 @@ def set_rules(override_settings: Callable[..., Dict[str, Any]]) -> SetRules:
 
 
 @pytest.fixture
-def build(tmp_path: Path) -> Build:
+def build(tmp_path: Path, context: AppContext) -> Build:
     """Return a function that builds a command for an image conversion.
 
     Args:
@@ -84,7 +87,7 @@ def build(tmp_path: Path) -> Build:
         fallback: Optional[Callable[[], Any]] = None,
     ) -> BuiltCommand:
         """Run the processor on ``<tmp>/in/<stem>.jpg`` -> ``<tmp>/out/<stem>.png``."""
-        processor = TemplateProcessor(converter_type, target_format)
+        processor = TemplateProcessor(context, converter_type, target_format)
         input_file = tmp_path / "in" / (input_name or f"{stem}.jpg")
         output_file = tmp_path / "out" / f"{stem}.{target_format.lower()}"
         return processor.build_command_from_template(fallback, input_file, output_file)
@@ -123,13 +126,13 @@ def release(built: BuiltCommand) -> None:
 class TestConstruction:
     """State kept by a new processor."""
 
-    def test_target_format_is_uppercased(self) -> None:
+    def test_target_format_is_uppercased(self, context: AppContext) -> None:
         """Formats are compared upper case everywhere else."""
-        assert TemplateProcessor("image", "png").target_format == "PNG"
+        assert TemplateProcessor(context, "image", "png").target_format == "PNG"
 
-    def test_converter_type_is_kept(self) -> None:
+    def test_converter_type_is_kept(self, context: AppContext) -> None:
         """The type selects the ``<type>_rules`` section."""
-        assert TemplateProcessor("video", "MP4").converter_type == "video"
+        assert TemplateProcessor(context, "video", "MP4").converter_type == "video"
 
 
 class TestTemplateLookup:
@@ -211,6 +214,46 @@ class TestTemplateLookup:
         set_rules(default="")
 
         assert build().used_template is False
+
+
+class TestSpecialRules:
+    """Special rules are looked up by the source format of the input file."""
+
+    @pytest.mark.parametrize(
+        ("input_name", "source_format"),
+        [("logo.svg", "SVG"), ("backup.tar.gz", "TAR.GZ")],
+        ids=["simple-extension", "compound-extension"],
+    )
+    def test_rule_is_found_through_the_input_file_format(
+        self,
+        input_name: str,
+        source_format: str,
+        override_settings: Callable[..., Dict[str, Any]],
+        build: Build,
+    ) -> None:
+        """The extension of the input file selects the rule, compound ones included."""
+        override_settings(
+            special_rules=[
+                {"from": source_format, "to": "PNG", "command": "repack {input}"}
+            ]
+        )
+
+        built = build(converter_type="special", input_name=input_name)
+
+        assert built.used_template is True
+        assert [step.argv[0] for step in built.steps] == ["repack"]
+
+    def test_file_without_an_extension_matches_no_rule(
+        self, override_settings: Callable[..., Dict[str, Any]], build: Build
+    ) -> None:
+        """Without a source format no special rule can apply."""
+        override_settings(
+            special_rules=[{"from": "SVG", "to": "PNG", "command": "repack {input}"}]
+        )
+
+        built = build(converter_type="special", input_name="no_extension")
+
+        assert built.used_template is False
 
 
 class TestFallback:

@@ -15,6 +15,7 @@ debugging is not active, making it safe to include in production code.
 import contextlib
 from functools import lru_cache
 from pathlib import Path
+from typing import Optional
 
 
 class LogColors:
@@ -55,13 +56,18 @@ class Logger:
         >>> logger.error("Conversion failed: {}", str(error))
     """
 
-    def __init__(self) -> None:
+    def __init__(self, debug_file_path: Optional[Path] = None) -> None:
         """Initialize the conditional logger.
 
         Sets up the path to the DEBUG trigger file.
+
+        Args:
+            debug_file_path: Trigger file whose presence enables logging.
+                Defaults to ``DEBUG`` in the user configuration directory.
         """
-        config_dir = Path.home() / ".config" / "simplyconvertfile"
-        self._debug_file_path = config_dir / "DEBUG"
+        if debug_file_path is None:
+            debug_file_path = Path.home() / ".config" / "simplyconvertfile" / "DEBUG"
+        self._debug_file_path = debug_file_path
 
     @lru_cache(maxsize=1)
     def _is_debug_enabled(self) -> bool:
@@ -186,6 +192,3 @@ class Logger:
             >>> logger.critical("Required system dependency missing: {}", tool_name)
         """
         self._print_log_message("CRITICAL", message, *args)
-
-
-logger = Logger()

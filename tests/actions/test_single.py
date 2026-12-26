@@ -8,8 +8,8 @@ import pytest
 
 from simplyconvertfile.actions import Action, BaseAction
 from simplyconvertfile.actions import single as single_module
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
-from simplyconvertfile.utils import text
 from simplyconvertfile.utils.validation import FileValidator
 
 
@@ -68,11 +68,13 @@ def assert_no_dialog_was_built(*dialog_classes: MagicMock) -> None:
         dialog_class.assert_not_called()
 
 
-def test_init_stores_the_file_without_validating_it(tmp_path: Path) -> None:
+def test_init_stores_the_file_without_validating_it(
+    tmp_path: Path, context: AppContext
+) -> None:
     """The path is only stored; validation waits for ``run``."""
     missing = tmp_path / "missing.jpg"
 
-    action = Action(missing)
+    action = Action(context, missing)
 
     assert action.file == missing
     assert action.last_converter is None
@@ -89,14 +91,16 @@ class TestRunStopsEarly:
         info_dialog_class: MagicMock,
         select_dialog_class: MagicMock,
         notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """A missing file is reported and nothing else happens."""
         missing = tmp_path / "missing.jpg"
 
-        assert Action(missing).run() is False
+        assert Action(context, missing).run() is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Validation.FILE_NOT_FOUND_MESSAGE.format(path=missing)
+            context,
+            message=context.text.Validation.FILE_NOT_FOUND_MESSAGE.format(path=missing),
         )
         select_dialog_class.assert_not_called()
         converter_factory.create_converter.assert_not_called()
@@ -109,16 +113,20 @@ class TestRunStopsEarly:
         converter_factory: MagicMock,
         info_dialog_class: MagicMock,
         select_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """No target formats means an explanatory dialog and no selection."""
-        monkeypatch.setattr(Action, "_get_available_formats", MagicMock(return_value=()))
+        monkeypatch.setattr(
+            Action, "_get_available_formats", MagicMock(return_value=())
+        )
 
-        assert Action(photo).run() is False
+        assert Action(context, photo).run() is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
+            context,
+            message=context.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
                 extension="JPG", filename="photo.jpg"
-            )
+            ),
         )
         select_dialog_class.assert_not_called()
         converter_factory.create_converter.assert_not_called()
@@ -132,16 +140,20 @@ class TestRunStopsEarly:
         info_dialog_class: MagicMock,
         select_dialog_class: MagicMock,
         detected: Optional[str],
+        context: AppContext,
     ) -> None:
         """A file whose format cannot be detected is treated as ``unknown``."""
-        monkeypatch.setattr(Action, "_get_file_format", MagicMock(return_value=detected))
+        monkeypatch.setattr(
+            Action, "_get_file_format", MagicMock(return_value=detected)
+        )
 
-        assert Action(photo).run() is False
+        assert Action(context, photo).run() is False
 
         info_dialog_class.assert_called_once_with(
-            message=text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
+            context,
+            message=context.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
                 extension="unknown", filename="photo.jpg"
-            )
+            ),
         )
         select_dialog_class.assert_not_called()
 
@@ -151,10 +163,11 @@ class TestRunStopsEarly:
         choose_format: Callable[[Optional[str]], MagicMock],
         converter_factory: MagicMock,
         notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """Cancelling the format dialog ends the run quietly."""
         choose_format(None)
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is False
 
@@ -169,17 +182,19 @@ class TestRunStopsEarly:
         converter_factory: MagicMock,
         error_dialog_class: MagicMock,
         notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """When no converter exists the dialog explains the failed combination."""
         choose_format("PNG")
         converter_factory.create_converter.return_value = None
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is False
 
         error_dialog_class.assert_called_once_with(
-            message=text.Conversion.NO_SUITABLE_CONVERTER_MESSAGE,
-            error_details=text.Conversion.CONVERTER_ERROR_DETAILS_MESSAGE.format(
+            context,
+            message=context.text.Conversion.NO_SUITABLE_CONVERTER_MESSAGE,
+            error_details=context.text.Conversion.CONVERTER_ERROR_DETAILS_MESSAGE.format(
                 source="JPG", target="PNG", file=photo
             ),
         )
@@ -198,14 +213,15 @@ class TestRunConverts:
         choose_format: Callable[[Optional[str]], MagicMock],
         converter_factory: MagicMock,
         select_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """The dropdown lists the targets of the file's own format."""
         choose_format("PNG")
 
-        Action(photo).run()
+        Action(context, photo).run()
 
         choices = select_dialog_class.call_args.kwargs["choices"]
-        assert choices == FileValidator.get_available_formats("JPG")
+        assert choices == context.validator.get_available_formats("JPG")
         assert "PNG" in choices
 
     def test_success_notifies_start_converts_then_notifies_success(
@@ -215,15 +231,18 @@ class TestRunConverts:
         converter: MagicMock,
         converter_factory: MagicMock,
         notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """The success path notifies around the call to ``convert``."""
         choose_format("PNG")
         notification_mock.attach_mock(converter.convert, "convert")
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is True
 
-        converter_factory.create_converter.assert_called_once_with(photo, "PNG")
+        converter_factory.create_converter.assert_called_once_with(
+            context, photo, "PNG"
+        )
         assert notification_mock.mock_calls == [
             call.notify_conversion_started(file_name="photo.jpg", extension="PNG"),
             call.convert(),
@@ -240,11 +259,12 @@ class TestRunConverts:
         notification_mock: MagicMock,
         error_dialog_class: MagicMock,
         info_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """A failed conversion is left to the converter to report."""
         choose_format("PNG")
         converter.convert.return_value = False
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is False
 
@@ -260,11 +280,12 @@ class TestRunConverts:
         monkeypatch: pytest.MonkeyPatch,
         choose_format: Callable[[Optional[str]], MagicMock],
         notification_mock: MagicMock,
+        context: AppContext,
     ) -> None:
         """With the real factory the action keeps a ready converter."""
         choose_format("PNG")
         monkeypatch.setattr(Converter, "convert", MagicMock(return_value=True))
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is True
 
@@ -311,11 +332,12 @@ class TestRunHandlesExceptions:
         error_dialog_class: MagicMock,
         info_dialog_class: MagicMock,
         message: str,
+        context: AppContext,
     ) -> None:
         """Messages meaning a cancellation, or exactly ``error``, stay silent."""
         choose_format("PNG")
         converter.convert.side_effect = RuntimeError(message)
-        action = Action(photo)
+        action = Action(context, photo)
 
         assert action.run() is False
 
@@ -344,16 +366,19 @@ class TestRunHandlesExceptions:
         converter_factory: MagicMock,
         error_dialog_class: MagicMock,
         message: str,
+        context: AppContext,
     ) -> None:
         """Any other exception is reported with its message and traceback."""
         choose_format("PNG")
         converter.convert.side_effect = RuntimeError(message)
 
-        assert Action(photo).run() is False
+        assert Action(context, photo).run() is False
 
         error_dialog_class.assert_called_once()
         keyword_arguments = error_dialog_class.call_args.kwargs
-        assert keyword_arguments["message"] == text.Errors.UNEXPECTED_ERROR_MESSAGE
+        assert (
+            keyword_arguments["message"] == context.text.Errors.UNEXPECTED_ERROR_MESSAGE
+        )
         assert keyword_arguments["error_details"].startswith(f"Error: {message}\n")
         assert "Traceback" in keyword_arguments["error_details"]
         assert "RuntimeError" in keyword_arguments["error_details"]
@@ -368,6 +393,7 @@ class TestRunHandlesExceptions:
         notification_mock: MagicMock,
         error_dialog_class: MagicMock,
         stage: str,
+        context: AppContext,
     ) -> None:
         """A failure in any step is caught and shown, not raised."""
         choose_format("PNG")
@@ -381,7 +407,7 @@ class TestRunHandlesExceptions:
                 FileValidator, "validate_single_file", MagicMock(side_effect=failure)
             )
 
-        assert Action(photo).run() is False
+        assert Action(context, photo).run() is False
 
         details = error_dialog_class.call_args.kwargs["error_details"]
         assert details.startswith("Error: stage failed\n")
@@ -393,12 +419,13 @@ class TestRunHandlesExceptions:
         converter: MagicMock,
         converter_factory: MagicMock,
         error_dialog_class: MagicMock,
+        context: AppContext,
     ) -> None:
         """A keyboard interrupt is not swallowed by the generic handler."""
         choose_format("PNG")
         converter.convert.side_effect = KeyboardInterrupt
 
         with pytest.raises(KeyboardInterrupt):
-            Action(photo).run()
+            Action(context, photo).run()
 
         error_dialog_class.assert_not_called()

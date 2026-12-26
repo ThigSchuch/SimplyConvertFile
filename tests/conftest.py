@@ -1,9 +1,9 @@
 """Shared pytest setup that isolates the test process from the real machine.
 
-Importing ``simplyconvertfile`` has side effects: it writes config files under
-``$HOME``, starts a background network check and imports GTK. Everything that
-neutralises those effects therefore runs at the top of this module, before the
-first import of the package.
+Creating the application context writes config files under ``$HOME`` and
+importing the package imports GTK. Everything that neutralises those effects
+therefore runs at the top of this module, before the first import of the
+package.
 """
 
 import copy
@@ -41,11 +41,11 @@ FAKE_GI = fake_gi.install()
 
 # isort: split
 
-from simplyconvertfile.config import format_config, settings_manager  # noqa: E402
+from testsupport.services import shared_context  # noqa: E402
+
+from simplyconvertfile.config.formats import FormatConfiguration  # noqa: E402
 from simplyconvertfile.config.settings import SettingsManager  # noqa: E402
-from simplyconvertfile.converters.helpers.temp_file import (  # noqa: E402
-    TempFileManager,
-)
+from simplyconvertfile.context import AppContext  # noqa: E402
 from simplyconvertfile.ui import icons  # noqa: E402
 from simplyconvertfile.ui.notifications import NotificationService  # noqa: E402
 from simplyconvertfile.utils.dependencies import DependencyManager  # noqa: E402
@@ -71,10 +71,10 @@ FORBIDDEN_EXECUTABLES = frozenset(
 def clear_all_caches() -> None:
     """Reset every ``lru_cache`` and module flag that survives between tests."""
     cached_callables = [
-        type(format_config).get_canonical_format,
-        type(format_config).get_format_group,
-        type(format_config).get_available_formats,
-        type(format_config).get_default_format,
+        FormatConfiguration.get_canonical_format,
+        FormatConfiguration.get_format_group,
+        FormatConfiguration.get_available_formats,
+        FormatConfiguration.get_default_format,
         SettingsManager.find_special_rule,
         SettingsManager.get_output_restricted_formats,
         SettingsManager.get_default_formats,
@@ -137,6 +137,19 @@ def session_home() -> Path:
         Path: Directory used as ``$HOME`` for the whole session.
     """
     return SESSION_HOME
+
+
+@pytest.fixture(scope="session")
+def context() -> AppContext:
+    """Return the application context shared by the tests of the session.
+
+    Services that a test mutates are restored by the fixtures that mutate them,
+    such as ``override_settings`` and ``temp_sandbox``.
+
+    Returns:
+        AppContext: Services built once, with ``$HOME`` pointing at the session home.
+    """
+    return shared_context()
 
 
 @pytest.fixture(autouse=True)
@@ -249,18 +262,23 @@ def check_remote_settings() -> Callable[[SettingsManager], None]:
 
 
 @pytest.fixture(autouse=True)
-def temp_sandbox(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+def temp_sandbox(
+    tmp_path: Path, context: AppContext, monkeypatch: pytest.MonkeyPatch
+) -> Path:
     """Send converter temp files and directories to a per-test folder.
 
     Args:
         tmp_path: Per-test directory provided by pytest.
-        monkeypatch: Pytest fixture used to patch ``TempFileManager.TEMP_DIR``.
+        context: Application services whose settings name the temp directory.
+        monkeypatch: Pytest fixture used to patch the merged settings.
 
     Returns:
         Path: Folder that receives every ``TempFileManager`` artifact.
     """
     sandbox = tmp_path / "convert-tmp"
-    monkeypatch.setattr(TempFileManager, "TEMP_DIR", sandbox)
+    merged = copy.deepcopy(context.settings.load_settings())
+    merged.setdefault("temporary", {})["directory"] = str(sandbox)
+    monkeypatch.setattr(context.settings, "_merged_settings", merged)
     return sandbox
 
 
@@ -286,12 +304,13 @@ def isolated_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 @pytest.fixture
 def override_settings(
-    monkeypatch: pytest.MonkeyPatch,
+    context: AppContext, monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., Dict[str, Any]]:
     """Replace top-level keys of the shared settings for one test.
 
     Args:
-        monkeypatch: Pytest fixture used to patch the singleton.
+        context: Application services whose settings are patched.
+        monkeypatch: Pytest fixture used to patch the settings manager.
 
     Returns:
         Callable[..., Dict[str, Any]]: Function taking keyword overrides and
@@ -300,9 +319,9 @@ def override_settings(
 
     def apply(**overrides: Any) -> Dict[str, Any]:
         """Install the overrides on a copy of the current merged settings."""
-        merged = copy.deepcopy(settings_manager.load_settings())
+        merged = copy.deepcopy(context.settings.load_settings())
         merged.update(overrides)
-        monkeypatch.setattr(settings_manager, "_merged_settings", merged)
+        monkeypatch.setattr(context.settings, "_merged_settings", merged)
         clear_all_caches()
         return merged
 

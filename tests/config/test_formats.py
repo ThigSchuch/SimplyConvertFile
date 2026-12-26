@@ -9,8 +9,8 @@ import pytest
 
 from simplyconvertfile.config import ConverterType, FormatConfiguration
 from simplyconvertfile.config import settings as settings_module
-from simplyconvertfile.config import settings_manager
 from simplyconvertfile.config.types import ConversionRule
+from simplyconvertfile.context import AppContext
 
 SHIPPED_SETTINGS: Dict[str, Any] = json.loads(
     (Path(settings_module.__file__).parent / "settings.json").read_text("utf-8")
@@ -127,6 +127,7 @@ def make_rule(
 @pytest.fixture
 def build_config(
     override_settings: Callable[..., Dict[str, Any]],
+    context: AppContext,
 ) -> Callable[..., FormatConfiguration]:
     """Return a factory for configurations built from overridden settings.
 
@@ -141,7 +142,7 @@ def build_config(
     def build(**overrides: Any) -> FormatConfiguration:
         """Apply the overrides, then construct a configuration from them."""
         override_settings(**overrides)
-        return FormatConfiguration()
+        return FormatConfiguration(context.settings, context.logger)
 
     return build
 
@@ -162,7 +163,9 @@ def config(build_config: Callable[..., FormatConfiguration]) -> FormatConfigurat
 class TestFormatGroups:
     """Group membership and group configuration."""
 
-    def test_group_names_are_the_expected_set(self, config: FormatConfiguration) -> None:
+    def test_group_names_are_the_expected_set(
+        self, config: FormatConfiguration
+    ) -> None:
         """Nine groups exist, one per converter type except ``SPECIAL``."""
         assert set(config._format_groups) == set(EXPECTED_GROUPS)
 
@@ -264,11 +267,11 @@ class TestCanonicalFormat:
 
     @pytest.mark.parametrize(("alias", "canonical"), ALIAS_CASES)
     def test_every_shipped_alias_resolves_to_its_target(
-        self, alias: str, canonical: str
+        self, alias: str, canonical: str, context: AppContext
     ) -> None:
         """Aliases map to canonical names in any letter case."""
-        assert FormatConfiguration.get_canonical_format(alias) == canonical
-        assert FormatConfiguration.get_canonical_format(alias.lower()) == canonical
+        assert context.formats.get_canonical_format(alias) == canonical
+        assert context.formats.get_canonical_format(alias.lower()) == canonical
 
     @pytest.mark.parametrize(
         ("format_name", "expected"),
@@ -276,28 +279,28 @@ class TestCanonicalFormat:
         ids=["lower", "upper", "canonical", "unknown", "empty"],
     )
     def test_non_aliases_are_only_upper_cased(
-        self, format_name: str, expected: str
+        self, format_name: str, expected: str, context: AppContext
     ) -> None:
         """Names that are not aliases come back upper-cased."""
-        assert FormatConfiguration.get_canonical_format(format_name) == expected
+        assert context.formats.get_canonical_format(format_name) == expected
 
     def test_aliases_come_from_the_settings(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """A user-defined alias is honoured."""
         override_settings(format_aliases={"JPE": "JPEG"})
 
-        assert FormatConfiguration.get_canonical_format("jpe") == "JPEG"
-        assert FormatConfiguration.get_canonical_format("JPG") == "JPG"
+        assert context.formats.get_canonical_format("jpe") == "JPEG"
+        assert context.formats.get_canonical_format("JPG") == "JPG"
 
     def test_missing_alias_section_means_no_aliases(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """Without ``format_aliases`` every name is its own canonical form."""
         merged = override_settings()
         del merged["format_aliases"]
 
-        assert FormatConfiguration.get_canonical_format("jpg") == "JPG"
+        assert context.formats.get_canonical_format("jpg") == "JPG"
 
     def test_method_is_available_on_instances_too(
         self, config: FormatConfiguration
@@ -305,39 +308,45 @@ class TestCanonicalFormat:
         """It is a static method, usable from the class and from an instance."""
         assert config.get_canonical_format("tif") == "TIFF"
 
-    def test_canonical_lookup_is_cached(self) -> None:
+    def test_canonical_lookup_is_cached(self, context: AppContext) -> None:
         """A repeated lookup is a cache hit."""
-        FormatConfiguration.get_canonical_format("jpg")
+        context.formats.get_canonical_format("jpg")
         info_before = FormatConfiguration.get_canonical_format.cache_info()
 
-        FormatConfiguration.get_canonical_format("jpg")
+        context.formats.get_canonical_format("jpg")
 
         info_after = FormatConfiguration.get_canonical_format.cache_info()
         assert info_after.hits == info_before.hits + 1
 
-    def test_normalize_collapses_aliases_and_canonical_names(self) -> None:
+    def test_normalize_collapses_aliases_and_canonical_names(
+        self, context: AppContext
+    ) -> None:
         """``JPG`` and ``JPEG`` count as one format."""
-        result = FormatConfiguration.normalize_format_set({"JPG", "JPEG", "PNG"})
+        result = context.formats.normalize_format_set({"JPG", "JPEG", "PNG"})
 
         assert result == {"JPEG", "PNG"}
 
-    def test_normalize_upper_cases_and_resolves_lowercase_input(self) -> None:
+    def test_normalize_upper_cases_and_resolves_lowercase_input(
+        self, context: AppContext
+    ) -> None:
         """Lower-case aliases are resolved as well."""
-        assert FormatConfiguration.normalize_format_set({"jpg", "tif", "png"}) == {
+        assert context.formats.normalize_format_set({"jpg", "tif", "png"}) == {
             "JPEG",
             "TIFF",
             "PNG",
         }
 
-    def test_normalize_empty_set(self) -> None:
+    def test_normalize_empty_set(self, context: AppContext) -> None:
         """An empty set stays empty."""
-        assert FormatConfiguration.normalize_format_set(set()) == set()
+        assert context.formats.normalize_format_set(set()) == set()
 
-    def test_normalize_returns_a_new_set_and_keeps_the_input(self) -> None:
+    def test_normalize_returns_a_new_set_and_keeps_the_input(
+        self, context: AppContext
+    ) -> None:
         """The argument is not modified."""
         formats = {"JPG", "TIF"}
 
-        result = FormatConfiguration.normalize_format_set(formats)
+        result = context.formats.normalize_format_set(formats)
 
         assert formats == {"JPG", "TIF"}
         assert result is not formats
@@ -559,20 +568,22 @@ class TestAvailableFormats:
         assert "JPG" in targets
 
     def test_missing_canonical_setting_defaults_to_canonical_mode(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """``use_canonical_formats`` defaults to ``True``."""
         merged = override_settings()
         del merged["use_canonical_formats"]
 
-        assert "JPG" not in FormatConfiguration().get_available_formats("PNG")
+        assert "JPG" not in FormatConfiguration(
+            context.settings, context.logger
+        ).get_available_formats("PNG")
 
     @pytest.mark.parametrize("alias", ["JPG", "jpg", "TIF", "HTM", "XLS", "PPT"])
     def test_alias_source_never_offers_its_own_canonical_format(
-        self, alias: str, config: FormatConfiguration
+        self, alias: str, config: FormatConfiguration, context: AppContext
     ) -> None:
         """A ``.jpg`` file is not offered a conversion to JPEG."""
-        canonical = FormatConfiguration.get_canonical_format(alias)
+        canonical = context.formats.get_canonical_format(alias)
 
         targets = config.get_available_formats(alias)
 
@@ -663,11 +674,11 @@ class TestAvailableFormats:
 
     @pytest.mark.parametrize("format_name", ALL_FORMATS)
     def test_results_are_clean_for_every_known_format(
-        self, format_name: str, config: FormatConfiguration
+        self, format_name: str, config: FormatConfiguration, context: AppContext
     ) -> None:
         """Targets are unique, upper-case, canonical and never the source itself."""
         targets = config.get_available_formats(format_name)
-        canonical_source = FormatConfiguration.get_canonical_format(format_name)
+        canonical_source = context.formats.get_canonical_format(format_name)
 
         assert list(targets) == sorted(set(targets))
         assert all(target == target.upper() for target in targets)
@@ -677,13 +688,13 @@ class TestAvailableFormats:
 
     @pytest.mark.parametrize("format_name", ALL_FORMATS)
     def test_restricted_targets_only_appear_when_a_rule_allows_them(
-        self, format_name: str, config: FormatConfiguration
+        self, format_name: str, config: FormatConfiguration, context: AppContext
     ) -> None:
         """Output-restricted formats are filtered for every source."""
-        restricted = settings_manager.get_output_restricted_formats()
+        restricted = context.settings.get_output_restricted_formats()
         allowed = {
             rule["to"].upper()
-            for rule in settings_manager.get_special_rules()
+            for rule in context.settings.get_special_rules()
             if rule.get("from", "").upper() == format_name
         }
 
@@ -693,14 +704,14 @@ class TestAvailableFormats:
 
     @pytest.mark.parametrize("format_name", ALL_FORMATS)
     def test_same_group_formats_are_offered_for_every_known_format(
-        self, format_name: str, config: FormatConfiguration
+        self, format_name: str, config: FormatConfiguration, context: AppContext
     ) -> None:
         """Every unrestricted same-group format (canonical) is a target."""
         group = config._format_groups[config.get_format_group(format_name)]
-        canonical_source = FormatConfiguration.get_canonical_format(format_name)
+        canonical_source = context.formats.get_canonical_format(format_name)
         expected = (
-            FormatConfiguration.normalize_format_set(group.formats)
-            - settings_manager.get_output_restricted_formats()
+            context.formats.normalize_format_set(group.formats)
+            - context.settings.get_output_restricted_formats()
             - {canonical_source}
         )
 
@@ -725,7 +736,12 @@ class TestConversionRule:
         """Rules from the settings become ``SPECIAL`` conversion rules."""
         config = build_config(
             special_rules=[
-                make_rule("SVG", "PNG", "convert '{input}' '{output}'", temp_file_suffix=".tmp")
+                make_rule(
+                    "SVG",
+                    "PNG",
+                    "convert '{input}' '{output}'",
+                    temp_file_suffix=".tmp",
+                )
             ]
         )
 
@@ -744,7 +760,9 @@ class TestConversionRule:
     ) -> None:
         """Multi-step commands become a single ``&&`` chain."""
         config = build_config(
-            special_rules=[make_rule("MOBI", "PDF", ["step one", "step two", "step three"])]
+            special_rules=[
+                make_rule("MOBI", "PDF", ["step one", "step two", "step three"])
+            ]
         )
 
         result = config.get_conversion_rule("MOBI", "PDF")
@@ -877,11 +895,12 @@ class TestConversionRule:
         self,
         build_config: Callable[..., FormatConfiguration],
         monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
     ) -> None:
         """The built-in rules still apply when the settings lookup is unusable."""
         config = build_config(special_rules=[make_rule("JPEG", "PDF", "built-in")])
         monkeypatch.setattr(
-            settings_manager, "find_special_rule", MagicMock(side_effect=ImportError)
+            context.settings, "find_special_rule", MagicMock(side_effect=ImportError)
         )
 
         exact = config.get_conversion_rule("JPEG", "PDF")
@@ -1145,22 +1164,27 @@ class TestSetupSpecialRules:
             ]
         )
 
-        assert [(rule.from_format, rule.to_format) for rule in config._conversion_rules] == [
+        assert [
+            (rule.from_format, rule.to_format) for rule in config._conversion_rules
+        ] == [
             ("SVG", "PNG"),
             ("GIF", "MP4"),
         ]
 
     def test_settings_failure_results_in_no_rules(
-        self, monkeypatch: pytest.MonkeyPatch
+        self, monkeypatch: pytest.MonkeyPatch, context: AppContext
     ) -> None:
         """If the rules cannot be read the configuration starts without them."""
         monkeypatch.setattr(
-            settings_manager,
+            context.settings,
             "get_special_rules",
             MagicMock(side_effect=RuntimeError("settings unavailable")),
         )
 
-        assert FormatConfiguration()._conversion_rules == []
+        assert (
+            FormatConfiguration(context.settings, context.logger)._conversion_rules
+            == []
+        )
 
     def test_null_special_rules_result_in_no_rules(
         self, build_config: Callable[..., FormatConfiguration]
@@ -1169,13 +1193,16 @@ class TestSetupSpecialRules:
         assert build_config(special_rules=None)._conversion_rules == []
 
     def test_missing_special_rules_result_in_no_rules(
-        self, override_settings: Callable[..., Dict[str, Any]]
+        self, override_settings: Callable[..., Dict[str, Any]], context: AppContext
     ) -> None:
         """A settings file without the key has no special conversions."""
         merged = override_settings()
         del merged["special_rules"]
 
-        assert FormatConfiguration()._conversion_rules == []
+        assert (
+            FormatConfiguration(context.settings, context.logger)._conversion_rules
+            == []
+        )
 
 
 class TestShippedRulesEndToEnd:

@@ -11,14 +11,14 @@ import struct
 import subprocess
 from pathlib import Path
 from types import ModuleType
-from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 import pytest
 
 from simplyconvertfile import APP_ID, APP_URL
 from simplyconvertfile import utils as utils_package
-from simplyconvertfile.utils.dependencies import DependencyManager
-from simplyconvertfile.utils.text import Text, text
+from simplyconvertfile.context import AppContext
+from simplyconvertfile.utils.text import Text
 
 text_module = importlib.import_module("simplyconvertfile.utils.text")
 
@@ -224,10 +224,10 @@ def execute_text_module(source: Path = TEXT_SOURCE) -> ModuleType:
 
 
 class LocaleProbe:
-    """Re-executes ``text.py`` with gettext, the shell and the filesystem stubbed.
+    """Runs the translation setup with gettext, the shell and the filesystem stubbed.
 
-    Directory existence is simulated for chosen paths and every side effect of
-    the module-level code is recorded instead of performed.
+    Directory existence is simulated for chosen paths and every side effect is
+    recorded instead of performed.
     """
 
     def __init__(self) -> None:
@@ -236,6 +236,7 @@ class LocaleProbe:
         self.textdomain_calls: List[Optional[str]] = []
         self.compile_calls: List[List[str]] = []
         self.created_directories: List[Path] = []
+        self.locale_calls: List[Tuple[int, str]] = []
 
     def bindtextdomain(self, domain: str, localedir: Optional[str] = None) -> str:
         """Record a ``gettext.bindtextdomain`` call.
@@ -262,6 +263,19 @@ class LocaleProbe:
         self.textdomain_calls.append(domain)
         return domain
 
+    def setlocale(self, category: int, locale_name: str) -> str:
+        """Record a ``locale.setlocale`` call.
+
+        Args:
+            category: Locale category being set.
+            locale_name: Locale requested for the category.
+
+        Returns:
+            str: The locale name, like the real function.
+        """
+        self.locale_calls.append((category, locale_name))
+        return locale_name
+
     def run_command(self, arguments: List[str], **keywords: Any) -> Any:
         """Record a ``subprocess.run`` call instead of starting a process.
 
@@ -276,16 +290,21 @@ class LocaleProbe:
         return subprocess.CompletedProcess(arguments, 0)
 
     def run(
-        self, directory_exists: Dict[str, bool], locale_error: bool = False
+        self,
+        directory_exists: Dict[str, bool],
+        locale_error: bool = False,
+        import_only: bool = False,
     ) -> ModuleType:
-        """Execute ``text.py`` with the stubs installed.
+        """Run ``setup_translations`` with the stubs installed.
 
         Args:
             directory_exists: Simulated ``Path.is_dir`` answers keyed by path text.
             locale_error: Make ``locale.setlocale`` raise ``locale.Error``.
+            import_only: Only execute a copy of the module, without calling
+                ``setup_translations``.
 
         Returns:
-            ModuleType: The executed module.
+            ModuleType: The module that was used.
         """
         original_is_dir = Path.is_dir
         original_glob = Path.glob
@@ -317,9 +336,15 @@ class LocaleProbe:
             patch.setattr(Path, "is_dir", is_dir)
             patch.setattr(Path, "glob", glob)
             patch.setattr(Path, "mkdir", make_directory)
-            if locale_error:
-                patch.setattr(locale, "setlocale", failing_setlocale)
-            return execute_text_module()
+            patch.setattr(
+                locale,
+                "setlocale",
+                failing_setlocale if locale_error else self.setlocale,
+            )
+            if import_only:
+                return execute_text_module()
+            text_module.setup_translations()
+            return text_module
 
 
 @pytest.fixture
@@ -347,11 +372,18 @@ class TestMessageCatalogue:
 
         assert EXPECTED_GROUPS <= groups
 
+    def test_context_holds_a_text_instance(self, context: AppContext) -> None:
+        """The application context carries the translated messages."""
+        assert isinstance(context.text, Text)
+
     def test_text_instance_exposes_the_same_groups(self) -> None:
-        """The module-level ``text`` object gives access to the class groups."""
-        assert isinstance(text, Text)
-        for group in EXPECTED_GROUPS:
-            assert getattr(text, group) is getattr(Text, group)
+        """An instance has one group per class group with the same constants."""
+        english = Text(translate=lambda message: message)
+
+        for group_name, name, message in collect_messages():
+            assert getattr(getattr(english, group_name), name) == message
+        for group_name in EXPECTED_GROUPS:
+            assert hasattr(english, group_name)
 
     @pytest.mark.parametrize(("group", "name", "message"), MESSAGE_PARAMS)
     def test_message_is_a_non_empty_string(
@@ -385,18 +417,19 @@ class TestMessageCatalogue:
 
     def test_documented_examples_render_as_in_the_class_docstring(self) -> None:
         """The examples shown in ``Text`` match the English messages."""
-        rendered = text.Validation.FILE_NOT_FOUND_MESSAGE.format(path="/tmp/test.jpg")
+        english = Text(translate=lambda message: message)
+        rendered = english.Validation.FILE_NOT_FOUND_MESSAGE.format(
+            path="/tmp/test.jpg"
+        )
 
-        assert text.UI.APPLICATION_TITLE == "File Converter"
+        assert english.UI.APPLICATION_TITLE == "File Converter"
         assert rendered == "File not found:\n/tmp/test.jpg\n\nCheck if the file exists."
 
-    def test_github_link_message_contains_the_project_url(self) -> None:
-        """The link message is already formatted with the repository address."""
-        message = text.CLI.GITHUB_LINK_MESSAGE
+    def test_github_link_message_takes_the_project_url(self) -> None:
+        """The link message is a template that ``main`` fills with the address."""
+        message = Text.CLI.GITHUB_LINK_MESSAGE.format(url=APP_URL)
 
-        assert APP_URL in message
         assert message == f"For more info, visit {APP_URL}"
-        assert "{" not in message
 
     def test_application_modules_only_reference_existing_constants(self) -> None:
         """A typo in ``text.<Group>.<NAME>`` would raise at runtime."""
@@ -445,26 +478,22 @@ class TestMessageCatalogue:
 
 
 class TestPackageExports:
-    """The ``simplyconvertfile.utils`` package re-exports two objects."""
+    """The ``simplyconvertfile.utils`` package no longer builds shared objects."""
 
-    def test_all_lists_the_exported_names(self) -> None:
-        """``__all__`` names exactly the two re-exported objects."""
-        assert sorted(utils_package.__all__) == ["dependency_manager", "text"]
+    def test_package_exports_no_names(self) -> None:
+        """Importing the package exposes no ``__all__`` and no service objects."""
+        assert not hasattr(utils_package, "__all__")
+        assert not hasattr(utils_package, "dependency_manager")
 
-    def test_text_is_the_message_object_not_the_module(self) -> None:
-        """The ``text`` attribute shadows the submodule with the shared instance."""
-        assert utils_package.text is text
-        assert isinstance(utils_package.text, Text)
-        assert text_module.text is text
+    def test_text_attribute_is_the_submodule(self) -> None:
+        """``utils.text`` is the module, not a message object."""
+        assert utils_package.text is text_module
         assert isinstance(text_module, ModuleType)
-
-    def test_dependency_manager_is_a_shared_instance(self) -> None:
-        """The exported dependency manager is a ready-to-use instance."""
-        assert isinstance(utils_package.dependency_manager, DependencyManager)
+        assert not hasattr(text_module, "text")
 
 
-class TestTranslateFunction:
-    """Behaviour of the ``_`` helper."""
+class TestTranslateMarker:
+    """Behaviour of the ``_`` marker."""
 
     @pytest.mark.parametrize(
         "message",
@@ -475,69 +504,42 @@ class TestTranslateFunction:
             pytest.param("Zażółć gęślą jaźń ✓", id="unicode"),
         ],
     )
-    def test_unknown_message_is_returned_unchanged(self, message: str) -> None:
-        """Without a translation the msgid itself is the result."""
+    def test_message_is_returned_unchanged(self, message: str) -> None:
+        """The marker only flags a message for extraction."""
         assert text_module._(message) == message
 
-    def test_result_is_a_string(self) -> None:
-        """The helper always returns ``str``."""
-        assert isinstance(text_module._("Cancel"), str)
-
-    def test_known_message_is_translated_from_the_bound_catalogue(
+    def test_catalogue_is_not_consulted(
         self,
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch,
         restore_gettext_binding: None,
     ) -> None:
-        """A catalogue for the active language provides the translation."""
+        """Even with a matching catalogue the marker leaves the message alone."""
         write_catalogue(tmp_path / "locales", "xx", {"Cancel": "Abbrechen"})
         gettext.bindtextdomain(APP_ID, str(tmp_path / "locales"))
+        gettext.textdomain(APP_ID)
         monkeypatch.setenv("LANGUAGE", "xx")
-
-        assert text_module._("Cancel") == "Abbrechen"
-        assert text_module._("Not in the catalogue") == "Not in the catalogue"
-
-    def test_other_languages_keep_the_original_message(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        restore_gettext_binding: None,
-    ) -> None:
-        """A catalogue for another language is not applied."""
-        write_catalogue(tmp_path / "locales", "xx", {"Cancel": "Abbrechen"})
-        gettext.bindtextdomain(APP_ID, str(tmp_path / "locales"))
-        monkeypatch.setenv("LANGUAGE", "en")
 
         assert text_module._("Cancel") == "Cancel"
 
 
-class TestImportTimeTranslation:
-    """``Text`` constants are translated once, when the module is imported."""
+class TestTextTranslation:
+    """``Text`` translates its constants when an instance is created."""
 
     @pytest.fixture
-    def translated_module_copy(
-        self,
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        restore_gettext_binding: None,
-    ) -> Path:
-        """Place a copy of ``text.py`` next to a ``po`` directory with a catalogue.
+    def catalogue_dir(self, tmp_path: Path) -> Path:
+        """Write a German-like catalogue for the language ``xx``.
 
         Args:
             tmp_path: Per-test directory.
-            monkeypatch: Pytest fixture used to select the language.
-            restore_gettext_binding: Puts the real binding back afterwards.
 
         Returns:
-            Path: Location of the copied module.
+            Path: Directory holding the compiled catalogue.
         """
-        package_dir = tmp_path / "package"
-        (package_dir / "utils").mkdir(parents=True)
-        copied_source = package_dir / "utils" / "text.py"
-        copied_source.write_text(TEXT_SOURCE.read_text(encoding="utf-8"))
         progress_label = "Converting\n{file} to {extension}"
+        locale_dir = tmp_path / "po"
         write_catalogue(
-            package_dir / "po",
+            locale_dir,
             "xx",
             {
                 "Cancel": "Abbrechen",
@@ -545,40 +547,104 @@ class TestImportTimeTranslation:
                 "For more info, visit {url}": "Mehr Infos: {url}",
             },
         )
-        monkeypatch.setenv("LANGUAGE", "xx")
-        return copied_source
+        return locale_dir
 
-    def test_constants_use_the_catalogue_next_to_the_module(
-        self, translated_module_copy: Path
-    ) -> None:
+    @pytest.fixture
+    def translated(self, catalogue_dir: Path) -> Text:
+        """Build a ``Text`` that translates with the ``xx`` catalogue.
+
+        Args:
+            catalogue_dir: Directory holding the compiled catalogue.
+
+        Returns:
+            Text: Translated messages.
+        """
+        translation = gettext.translation(APP_ID, str(catalogue_dir), languages=["xx"])
+        return Text(translate=translation.gettext)
+
+    def test_constants_use_the_given_catalogue(self, translated: Text) -> None:
         """Strings found in the catalogue are translated, the rest stay English."""
-        module = execute_text_module(translated_module_copy)
+        assert translated.UI.CANCEL_BUTTON_LABEL == "Abbrechen"
+        assert translated.UI.OK_BUTTON_LABEL == "OK"
 
-        assert module.Text.UI.CANCEL_BUTTON_LABEL == "Abbrechen"
-        assert module.Text.UI.OK_BUTTON_LABEL == "OK"
-        assert gettext.bindtextdomain(APP_ID) == str(
-            translated_module_copy.parent.parent / "po"
-        )
-
-    def test_translated_link_message_is_formatted_at_import(
-        self, translated_module_copy: Path
+    def test_translated_link_message_is_filled_with_the_url(
+        self, translated: Text
     ) -> None:
         """The URL is substituted into the translated link message."""
-        module = execute_text_module(translated_module_copy)
+        message = translated.CLI.GITHUB_LINK_MESSAGE.format(url=APP_URL)
 
-        assert module.Text.CLI.GITHUB_LINK_MESSAGE == f"Mehr Infos: {APP_URL}"
+        assert message == f"Mehr Infos: {APP_URL}"
 
-    def test_translated_template_keeps_its_placeholders(
-        self, translated_module_copy: Path
-    ) -> None:
+    def test_translated_template_keeps_its_placeholders(self, translated: Text) -> None:
         """A translated template is formatted exactly like the English one."""
-        module = execute_text_module(translated_module_copy)
-
-        rendered = module.Text.UI.CONVERSION_PROGRESS_LABEL.format(
+        rendered = translated.UI.CONVERSION_PROGRESS_LABEL.format(
             file="a.jpg", extension="png"
         )
 
         assert rendered == "Konvertiere\na.jpg nach png"
+
+    def test_creating_an_instance_leaves_the_class_untouched(
+        self, translated: Text
+    ) -> None:
+        """Translating never changes the English messages kept on the class."""
+        assert translated.UI.CANCEL_BUTTON_LABEL == "Abbrechen"
+        assert Text.UI.CANCEL_BUTTON_LABEL == "Cancel"
+
+    def test_instances_translate_independently(self, translated: Text) -> None:
+        """Another instance with another translate function is not affected."""
+        shouting = Text(translate=str.upper)
+
+        assert shouting.UI.CANCEL_BUTTON_LABEL == "CANCEL"
+        assert translated.UI.CANCEL_BUTTON_LABEL == "Abbrechen"
+
+    def test_private_names_are_not_copied(self, translated: Text) -> None:
+        """Only the public constants of a group become attributes."""
+        private_names = [name for name in vars(translated.UI) if name.startswith("_")]
+
+        assert private_names == ["__doc__"]
+        assert translated.UI.__doc__ == Text.UI.__doc__
+
+    def test_default_translation_uses_the_bound_catalogue(
+        self,
+        catalogue_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        restore_gettext_binding: None,
+    ) -> None:
+        """Without a ``translate`` argument gettext supplies the translations."""
+        gettext.bindtextdomain(APP_ID, str(catalogue_dir))
+        gettext.textdomain(APP_ID)
+        monkeypatch.setenv("LANGUAGE", "xx")
+
+        assert Text().UI.CANCEL_BUTTON_LABEL == "Abbrechen"
+
+    def test_default_translation_keeps_english_for_other_languages(
+        self,
+        catalogue_dir: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        restore_gettext_binding: None,
+    ) -> None:
+        """A catalogue for another language is not applied."""
+        gettext.bindtextdomain(APP_ID, str(catalogue_dir))
+        gettext.textdomain(APP_ID)
+        monkeypatch.setenv("LANGUAGE", "en")
+
+        assert Text().UI.CANCEL_BUTTON_LABEL == "Cancel"
+
+
+class TestImportHasNoSideEffects:
+    """Loading the module neither binds gettext nor touches the system."""
+
+    def test_nothing_is_bound_compiled_or_localised(self) -> None:
+        """Only ``setup_translations`` may bind, compile or set the locale."""
+        probe = LocaleProbe()
+
+        probe.run({}, import_only=True)
+
+        assert probe.bind_calls == []
+        assert probe.textdomain_calls == []
+        assert probe.compile_calls == []
+        assert probe.created_directories == []
+        assert probe.locale_calls == []
 
 
 def write_po_files(po_dir: Path, *languages: str) -> List[Path]:
@@ -927,39 +993,56 @@ class TestLocaleDirectorySelection:
         self, user_locale_dir: Path
     ) -> None:
         """Package ``po``, system locale directory, then the user directory."""
-        module = LocaleProbe().run({})
-
-        assert module._locale_dirs == [
+        assert text_module.get_locale_directories() == [
             PACKAGE_PO_DIR,
             SYSTEM_LOCALE_DIR,
             str(user_locale_dir),
         ]
 
-    def test_loaded_module_uses_the_package_catalogues(self) -> None:
+    def test_home_directory_is_resolved_when_the_list_is_built(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The legacy directory follows the home that is active at the call."""
+        first_home = tmp_path / "first"
+        second_home = tmp_path / "second"
+
+        monkeypatch.setenv("HOME", str(first_home))
+        first_user_dir = text_module.get_locale_directories()[2]
+        monkeypatch.setenv("HOME", str(second_home))
+        second_user_dir = text_module.get_locale_directories()[2]
+
+        assert first_user_dir == str(first_home / ".local" / "share" / "locale")
+        assert second_user_dir == str(second_home / ".local" / "share" / "locale")
+
+    def test_setup_binds_the_package_catalogues(
+        self, restore_gettext_binding: None
+    ) -> None:
         """In this checkout the ``po`` directory next to the code is bound."""
+        text_module.setup_translations()
+
         assert gettext.bindtextdomain(APP_ID) == PACKAGE_PO_DIR
         assert gettext.textdomain() == APP_ID
-        assert text_module._locale_dirs[0] == PACKAGE_PO_DIR
-        assert text_module._locale_dirs[1] == SYSTEM_LOCALE_DIR
 
-    def test_loaded_module_resolved_the_home_directory_at_import(
-        self, session_home: Path
+    def test_system_locale_is_applied_from_the_environment(
+        self, user_locale_dir: Path
     ) -> None:
-        """The legacy directory was computed from the home active at import."""
-        expected = str(session_home / ".local" / "share" / "locale")
+        """An empty locale name asks ``setlocale`` to use the environment."""
+        probe = LocaleProbe()
 
-        assert text_module._locale_dirs[2] == expected
+        probe.run({})
+
+        assert probe.locale_calls == [(locale.LC_ALL, "")]
 
     @pytest.mark.parametrize(
-        ("package_exists", "system_exists", "user_exists", "expected_dir", "bound"),
+        ("package_exists", "system_exists", "user_exists", "expected_dir"),
         [
-            pytest.param(True, True, True, "package", True, id="all-exist"),
-            pytest.param(True, False, False, "package", True, id="only-package"),
-            pytest.param(True, False, True, "package", True, id="package-and-user"),
-            pytest.param(False, True, True, "system", True, id="system-and-user"),
-            pytest.param(False, True, False, "system", True, id="only-system"),
-            pytest.param(False, False, True, "user", True, id="only-user"),
-            pytest.param(False, False, False, "package", False, id="none-exist"),
+            pytest.param(True, True, True, "package", id="all-exist"),
+            pytest.param(True, False, False, "package", id="only-package"),
+            pytest.param(True, False, True, "package", id="package-and-user"),
+            pytest.param(False, True, True, "system", id="system-and-user"),
+            pytest.param(False, True, False, "system", id="only-system"),
+            pytest.param(False, False, True, "user", id="only-user"),
+            pytest.param(False, False, False, "package", id="none-exist"),
         ],
     )
     def test_binds_the_first_existing_directory(
@@ -969,7 +1052,6 @@ class TestLocaleDirectorySelection:
         system_exists: bool,
         user_exists: bool,
         expected_dir: str,
-        bound: bool,
     ) -> None:
         """The domain is bound once, to the first candidate that is a directory."""
         probe = LocaleProbe()
@@ -979,7 +1061,7 @@ class TestLocaleDirectorySelection:
             "user": str(user_locale_dir),
         }
 
-        module = probe.run(
+        probe.run(
             {
                 PACKAGE_PO_DIR: package_exists,
                 SYSTEM_LOCALE_DIR: system_exists,
@@ -989,7 +1071,6 @@ class TestLocaleDirectorySelection:
 
         assert probe.bind_calls == [(APP_ID, expected_paths[expected_dir])]
         assert probe.textdomain_calls == [APP_ID]
-        assert module._bound is bound
 
     def test_only_the_chosen_directory_is_compiled(self, user_locale_dir: Path) -> None:
         """Catalogues in lower-priority directories are not touched."""
@@ -1021,13 +1102,13 @@ class TestLocaleDirectorySelection:
         assert probe.created_directories == [mo_path(user_locale_dir, "de").parent]
         assert probe.bind_calls == [(APP_ID, str(user_locale_dir))]
 
-    def test_unsupported_system_locale_does_not_break_the_import(
+    def test_unsupported_system_locale_does_not_break_the_setup(
         self, user_locale_dir: Path
     ) -> None:
         """``locale.Error`` from ``setlocale`` is ignored."""
         probe = LocaleProbe()
 
-        module = probe.run({}, locale_error=True)
+        probe.run({}, locale_error=True)
 
-        assert module.Text.UI.APPLICATION_TITLE == "File Converter"
-        assert probe.bind_calls
+        assert probe.bind_calls == [(APP_ID, PACKAGE_PO_DIR)]
+        assert probe.textdomain_calls == [APP_ID]

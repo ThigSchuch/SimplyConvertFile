@@ -11,9 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
-from simplyconvertfile.utils import text
-from simplyconvertfile.utils.logging import logger
 
 
 @dataclass
@@ -60,7 +59,7 @@ class BatchStateManager:
 
     Examples:
         >>> files = [Path("/tmp/video1.mp4"), Path("/tmp/video2.mp4")]
-        >>> manager = BatchStateManager(files, "MP3")
+        >>> manager = BatchStateManager(context, files, "MP3")
         >>> manager.create_progress_dialog()
         >>> # ... run batch conversion ...
         >>> manager.run_progress_dialog()
@@ -70,18 +69,24 @@ class BatchStateManager:
     MAX_CANCELLING_TIMEOUTS = 50
     PROGRESS_UPDATE_TIMEOUT_MS = 10
 
-    def __init__(self, valid_files: List[Path], target_format: str) -> None:
+    def __init__(
+        self, context: AppContext, valid_files: List[Path], target_format: str
+    ) -> None:
         """Initialize the batch state manager.
 
         Args:
+            context: Application services.
             valid_files: List of validated file paths for batch processing.
             target_format: Target format string for all conversions (e.g., "MP3").
 
         Examples:
             >>> files = [Path("/tmp/test1.mp4"), Path("/tmp/test2.mp4")]
-            >>> manager = BatchStateManager(files, "AVI")
+            >>> manager = BatchStateManager(context, files, "AVI")
             >>> print(f"Processing {len(manager.valid_files)} files to {manager.target_format}")
         """
+        self.context = context
+        self.logger = context.logger
+        self.text = context.text
         self.valid_files = valid_files
         self.target_format = target_format
         self.state = BatchConversionState()
@@ -128,17 +133,18 @@ class BatchStateManager:
         callback for real-time progress updates during batch conversion.
 
         Examples:
-            >>> manager = BatchStateManager([Path("/tmp/file.mp4")], "MP3")
+            >>> manager = BatchStateManager(context, [Path("/tmp/file.mp4")], "MP3")
             >>> manager.create_progress_dialog()
             >>> # Dialog is now ready to display progress
         """
-        logger.debug(
+        self.logger.debug(
             "Creating progress dialog for batch conversion of {} files to {}",
             len(self.valid_files),
             self.target_format,
         )
         self._progress_window = ProgressbarDialogWindow(
-            message=text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
+            self.context,
+            message=self.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
                 file=self.valid_files[0].name,
                 extension=self.target_format,
                 current=1,
@@ -151,7 +157,7 @@ class BatchStateManager:
         if self._progress_window:
             self._progress_window.progressbar.set_fraction(0.0)
             self._setup_dialog_event_handlers()
-            logger.debug("Progress dialog created and configured")
+            self.logger.debug("Progress dialog created and configured")
 
     def _setup_dialog_event_handlers(self) -> None:
         """Set up event handlers for the progress dialog.
@@ -329,7 +335,7 @@ class BatchStateManager:
         progress_fraction = self.state.current_index / len(self.valid_files)
         progress_window.progressbar.set_fraction(progress_fraction)
         progress_window.set_message(
-            text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
+            self.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
                 file=self.valid_files[self.state.current_index].name,
                 extension=self.target_format,
                 current=self.state.current_index + 1,
@@ -342,7 +348,7 @@ class BatchStateManager:
         time.sleep(0.1)
 
         if self.state.cancelled:
-            raise Exception(text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE)
+            raise Exception(self.text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE)
 
     def _handle_cancellation_ui(self) -> None:
         """Update UI to show cancellation is in progress.
@@ -363,8 +369,8 @@ class BatchStateManager:
             for button in buttons:
                 if isinstance(button, Gtk.Button):
                     label = button.get_label()
-                    if label == text.UI.CANCEL_BUTTON_LABEL:
-                        button.set_label(text.UI.CANCELLING_BUTTON_LABEL)
+                    if label == self.text.UI.CANCEL_BUTTON_LABEL:
+                        button.set_label(self.text.UI.CANCELLING_BUTTON_LABEL)
                         button.set_sensitive(False)
                         break
 
@@ -393,7 +399,7 @@ class BatchStateManager:
             >>> print(f"Successful: {manager.state.successful_conversions}")
         """
         self.state.successful_conversions += 1
-        logger.debug(
+        self.logger.debug(
             "Incremented success count to {}", self.state.successful_conversions
         )
 
@@ -407,7 +413,9 @@ class BatchStateManager:
             >>> next_file = manager.get_current_file()
         """
         self.state.current_index += 1
-        logger.debug("Moved to next file, current index: {}", self.state.current_index)
+        self.logger.debug(
+            "Moved to next file, current index: {}", self.state.current_index
+        )
 
     def get_current_file(self) -> Optional[Path]:
         """Get the current file being processed.

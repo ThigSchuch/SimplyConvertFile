@@ -12,10 +12,8 @@ command building for all conversion types.
 from pathlib import Path
 from typing import Optional
 
-from simplyconvertfile.config import format_config
+from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
-from simplyconvertfile.utils.logging import logger
-from simplyconvertfile.utils.validation import FileValidator
 
 
 class ConverterFactory:
@@ -29,18 +27,23 @@ class ConverterFactory:
 
     Examples:
         >>> # Create a converter for any supported conversion
-        >>> converter = ConverterFactory.create_converter(Path("photo.jpg"), "PNG")
+        >>> converter = ConverterFactory.create_converter(
+        ...     context, Path("photo.jpg"), "PNG"
+        ... )
         >>> isinstance(converter, Converter)
         True
 
         >>> # Create a converter for cross-format conversion
-        >>> converter = ConverterFactory.create_converter(Path("document.pdf"), "JPEG")
+        >>> converter = ConverterFactory.create_converter(
+        ...     context, Path("document.pdf"), "JPEG"
+        ... )
         >>> isinstance(converter, Converter)
         True
     """
 
     @staticmethod
     def create_converter(
+        context: AppContext,
         file: Path,
         target_format: str,
         batch_mode: bool = False,
@@ -54,6 +57,7 @@ class ConverterFactory:
         like .tar.bz2 properly.
 
         Args:
+            context: Application services.
             file: Path to the source file to be converted.
             target_format: Target format string (case-insensitive).
             batch_mode: Whether the converter will be used in batch mode,
@@ -70,14 +74,16 @@ class ConverterFactory:
             command building from settings.
 
         Examples:
-            >>> converter = ConverterFactory.create_converter(Path("video.mp4"), "AVI")
+            >>> converter = ConverterFactory.create_converter(
+            ...     context, Path("video.mp4"), "AVI"
+            ... )
             >>> converter is not None
             True
         """
-        source_format = FileValidator.get_file_format(file)
+        source_format = context.validator.get_file_format(file)
         target_format = target_format.upper()
 
-        logger.debug(
+        context.logger.debug(
             "Creating converter for {} -> {} (batch_mode={}, output_dir={})",
             f"{source_format} file",
             target_format,
@@ -85,18 +91,21 @@ class ConverterFactory:
             output_dir,
         )
 
-        if not format_config.get_conversion_rule(
+        if not context.formats.get_conversion_rule(
             source_format, target_format
-        ) and not format_config.get_default_converter_type(
+        ) and not context.formats.get_default_converter_type(
             source_format, target_format
         ):
-            logger.debug(
+            context.logger.debug(
                 "No conversion available for {} -> {}", source_format, target_format
             )
             return None
 
-        logger.debug("Using Converter for {} -> {}", source_format, target_format)
+        context.logger.debug(
+            "Using Converter for {} -> {}", source_format, target_format
+        )
         return Converter(
+            context,
             file,
             target_format,
             batch_mode=batch_mode,
