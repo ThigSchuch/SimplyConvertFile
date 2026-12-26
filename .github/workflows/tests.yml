@@ -1,7 +1,9 @@
 # =============================================================================
 # SimplyConvertFile — Run the test suite
 # =============================================================================
-# Triggered on pushes to main and development, on every pull request and by hand.
+# Triggered on pushes to main and development, on every pull request, by hand
+# and by the release workflow, which needs them to pass before it builds.
+# Runs on the oldest supported Python (the `requires-python` floor) and the newest.
 # Tests marked `real_tools` run the shipped templates against the command-line
 # tools installed on the machine, so their result depends on the runner image and
 # they are left to local runs (`make test`).
@@ -16,15 +18,24 @@ on:
       - development
   pull_request:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    name: Run tests
+    name: Run tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -32,7 +43,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.14"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install test dependencies
         run: python -m pip install "pytest>=9.2" "pytest-cov>=7.1"

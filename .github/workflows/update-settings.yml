@@ -60,7 +60,7 @@ jobs:
           git add settings/settings.json
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "Update settings.json from main branch"
-          git push origin gh-pages
+          git push origin HEAD:gh-pages
 
       - name: Trigger docs rebuild
         if: success()

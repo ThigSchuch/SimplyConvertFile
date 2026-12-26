@@ -1,7 +1,8 @@
 # =============================================================================
 # SimplyConvertFile — Build .deb, create GitHub Release & publish APT repository
 # =============================================================================
-# Triggered when a version tag (v*) is pushed.
+# Triggered when a version tag (v*) is pushed. The tests must pass before
+# anything is built.
 #
 # Required GitHub Secrets:
 #   GPG_PRIVATE_KEY  — ASCII-armored GPG private key for signing the APT repo
@@ -17,15 +18,19 @@ on:
   push:
     tags:
       - "v*"
-  workflow_dispatch:
 
 permissions:
   contents: write
   actions: write
 
 jobs:
+  test:
+    name: Run tests
+    uses: ./.github/workflows/tests.yml
+
   build-deb:
     name: Build .deb Package
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -55,6 +60,7 @@ jobs:
 
   build-appimage:
     name: Build AppImage
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -72,7 +78,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y python3-pip python3-gi gir1.2-gtk-3.0 libnotify-bin
+          sudo apt-get update && sudo apt-get install -y gettext python3-pip python3-gi gir1.2-gtk-3.0 libnotify-bin
           mkdir -p ~/tools
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O ~/tools/linuxdeploy-x86_64.AppImage
           chmod +x ~/tools/linuxdeploy-x86_64.AppImage
@@ -110,6 +116,7 @@ jobs:
 
   build-rpm:
     name: Build RPM Package
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -161,8 +168,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y reprepro gnupg
 
       - name: Import GPG key
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          echo "${{ secrets.GPG_PRIVATE_KEY }}" | gpg --batch --import
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
           # Mark the imported key as ultimately trusted
           KEY_FP=$(gpg --list-secret-keys --with-colons | awk -F: '/^fpr/ { print $10; exit }')
           echo "${KEY_FP}:6:" | gpg --import-ownertrust
@@ -178,11 +187,13 @@ jobs:
           gpgconf --launch gpg-agent
 
       - name: Cache passphrase in GPG agent
+        env:
+          GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
           KEY_GRIP=$(gpg --list-secret-keys --with-keygrip --with-colons \
             | awk -F: '/^grp/ { print $10; exit }')
           GPG_PRESET="$(gpgconf --list-dirs libexecdir)/gpg-preset-passphrase"
-          echo "${{ secrets.GPG_PASSPHRASE }}" | "$GPG_PRESET" --preset "$KEY_GRIP"
+          printf '%s\n' "$GPG_PASSPHRASE" | "$GPG_PRESET" --preset "$KEY_GRIP"
 
       - name: Checkout gh-pages branch
         run: |

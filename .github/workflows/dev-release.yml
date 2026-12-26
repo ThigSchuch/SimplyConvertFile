@@ -15,7 +15,10 @@ on:
 
 permissions:
   contents: write
-  actions: write
+
+concurrency:
+  group: dev-release
+  cancel-in-progress: false
 
 jobs:
   build-deb:
@@ -74,7 +77,7 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y python3-pip python3-gi gir1.2-gtk-3.0 libnotify-bin
+          sudo apt-get update && sudo apt-get install -y gettext python3-pip python3-gi gir1.2-gtk-3.0 libnotify-bin
           mkdir -p ~/tools
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O ~/tools/linuxdeploy-x86_64.AppImage
           chmod +x ~/tools/linuxdeploy-x86_64.AppImage
@@ -175,19 +178,22 @@ jobs:
           name: rpm-package-${{ steps.sha.outputs.short_sha }}
           path: artifacts/rpm/
 
+      # The release and its tag are recreated on every run, so the assets and
+      # the tag always match this commit instead of piling up.
       - name: Publish rolling dev pre-release
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: dev-latest
-          name: "Development Build (latest)"
-          prerelease: true
-          make_latest: false
-          files: |
-            artifacts/deb/*.deb
-            artifacts/appimage/*.AppImage
-            artifacts/rpm/*.rpm
-          body: |
-            Automated development build from the `development` branch.
-            Commit: ${{ github.sha }}
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view dev-latest >/dev/null 2>&1; then
+            gh release delete dev-latest --cleanup-tag --yes
+          fi
+
+          printf 'Automated development build from the `development` branch.\nCommit: %s\n' \
+            "$GITHUB_SHA" | gh release create dev-latest \
+              artifacts/deb/*.deb artifacts/appimage/*.AppImage artifacts/rpm/*.rpm \
+              --target "$GITHUB_SHA" \
+              --title "Development Build (latest)" \
+              --notes-file - \
+              --prerelease \
+              --latest=false
