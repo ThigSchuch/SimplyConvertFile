@@ -60,6 +60,25 @@ sudo dpkg -i simplyconvertfile_*.deb
 sudo apt-get install -f  # install dependencies if needed
 ```
 
+## Via .rpm Package
+
+Download the latest `.rpm` from the [Releases page](https://github.com/ThigSchuch/SimplyConvertFile/releases) and install it (Fedora, RHEL and derivatives):
+
+```bash
+sudo dnf install ./simplyconvertfile-*.rpm
+```
+
+## Via AppImage
+
+Download the latest `.AppImage` from the [Releases page](https://github.com/ThigSchuch/SimplyConvertFile/releases), make it executable and run it:
+
+```bash
+chmod +x simplyconvertfile_*_x86_64.AppImage
+./simplyconvertfile_*_x86_64.AppImage
+```
+
+The AppImage contains the application only. It uses the Python 3, GTK 3 and PyGObject installed on your system, plus the conversion tools listed in [Dependencies]({% link getting-started/dependencies.md %}).
+
 ## Via pip
 
 ```bash
@@ -93,6 +112,8 @@ make deb
 
 ```bash
 sudo apt remove simplyconvertfile
+# or
+sudo dnf remove simplyconvertfile
 # or
 sudo make uninstall
 # or

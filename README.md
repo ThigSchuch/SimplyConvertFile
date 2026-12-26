@@ -1,6 +1,6 @@
 # SimplyConvertFile
 
-A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphical interface. Supports **80+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
+A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphical interface. Supports **70+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
 
 Originally developed as a [Nemo file manager action](https://github.com/linuxmint/cinnamon-spices-actions) (`convert-file@thigschuch`), now available as a **standalone Linux application**.
 
@@ -51,6 +51,10 @@ sudo dpkg -i simplyconvertfile_*.deb
 sudo apt-get install -f  # install dependencies if needed
 ```
 
+### Via .rpm package or AppImage
+
+Every release also ships an `.rpm` package and an AppImage on the [Releases page](https://github.com/ThigSchuch/SimplyConvertFile/releases). See the [installation guide](https://thigschuch.github.io/SimplyConvertFile/getting-started/installation) for the commands.
+
 ### Via pip
 
 ```bash
@@ -86,13 +90,13 @@ See the [usage guide](https://thigschuch.github.io/SimplyConvertFile/usage/singl
 
 **Images:** AVIF, BMP, CR2, GIF, HEIC, HEIF, ICO, JPEG, JPG, PNG, RAW, SVG, TIF, TIFF, WEBP  
 **Audio:** AAC, AC3, AIFF, ALAC, CAF, FLAC, M4A, MKA, MP3, OGG, OPUS, WAV, WMA  
-**Video:** AVI, M4V, MKV, MOV, MP4, MPEG, MTS, TS, WEBM, WMV  
+**Video:** AVI, M4V, MKV, MOV, MP4, MPEG, MPG, MTS, TS, WEBM, WMV  
 **Documents:** DOC, DOCX, EPUB, MOBI, ODT, PDF, RTF  
 **Spreadsheets:** CSV, ODS, XLS, XLSX  
 **Presentations:** ODP, PPT, PPTX  
-**Markup:** HTML, MD, XML  
-**Data:** JSON, TXT, YAML  
-**Archives:** 7Z, BZ2, DEB, DMG, GZ, ISO, LZMA, LZO, RAR, RPM, TAR, XZ, ZIP
+**Markup:** HTM, HTML, MD, XML  
+**Data:** JSON, TXT, YAML, YML  
+**Archives:** 7Z, DEB, DMG, ISO, RAR, RPM, TAR, TAR.BZ2, TAR.GZ, TAR.LZMA, TAR.LZO, TAR.XZ, TGZ, ZIP
 
 See the [full format list](https://thigschuch.github.io/SimplyConvertFile/formats) with common conversions.
 

@@ -50,7 +50,8 @@ Install only the tools you need for your desired conversion types.
 - **[Pandoc](https://pandoc.org/)** (optional)
   - Extended document format support: Markdown, HTML, RTF, EPUB
   - Installation: `sudo apt install pandoc`
-  - For PDF output: Also install `texlive-xetex` for PDF engine
+  - For PDF output from Markdown, XML and TXT: also install `texlive-latex-recommended` (provides `pdflatex`)
+  - For PDF output from HTML: also install `wkhtmltopdf`
 
 - **[Calibre](https://calibre-ebook.com/)** (optional)
   - Advanced ebook format support: EPUB, MOBI conversions
@@ -61,6 +62,12 @@ Install only the tools you need for your desired conversion types.
   - PDF processing tools: `pdftotext`, `pdftohtml`
   - Required for: PDF to text and PDF to HTML conversions
   - Installation: `sudo apt install poppler-utils`
+
+### Data Conversions
+
+- **Python modules** (optional)
+  - YAML conversions (JSON, CSV, XML, HTML, Markdown ↔ YAML): `sudo apt install python3-yaml`
+  - HTML to YAML: `sudo apt install python3-bs4`
 
 ### Archive Operations
 
@@ -89,6 +96,7 @@ Install only the tools you need for your desired conversion types.
   - `zip`/`unzip` for ZIP files
   - `tar` for TAR archives
   - `gzip`, `bzip2`, `xz` for compression
+  - `ar` (`binutils`) for DEB packages
 
 ## Quick Install Commands
 
@@ -96,7 +104,7 @@ Install only the tools you need for your desired conversion types.
 
 ```bash
 # Install all dependencies
-sudo apt install imagemagick ffmpeg libreoffice pandoc calibre poppler-utils p7zip-full rar genisoimage rpm2cpio cpio lzop xz-utils
+sudo apt install imagemagick ffmpeg libreoffice pandoc texlive-latex-recommended wkhtmltopdf calibre poppler-utils python3-yaml python3-bs4 p7zip-full rar genisoimage rpm2cpio cpio lzop xz-utils zip binutils
 
 # Minimal install (images and basic conversions only)
 sudo apt install imagemagick ffmpeg

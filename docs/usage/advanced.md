@@ -25,7 +25,7 @@ The system automatically validates intermediate files in multi-step conversions 
 - **Automatic Detection** — Identifies multi-step commands with temporary files
 - **Validation Injection** — Inserts `test -f '{file}'` checks between conversion steps
 - **Enhanced Error Messages** — Shows the actual conversion error instead of generic file-not-found errors
-- **Universal Coverage** — Works automatically for all converter types (image, video, audio, document, archive, etc.)
+- **Universal Coverage** — Works automatically for every multi-step command, whether it comes from the default templates or from your own rules
 
 ## Intelligent Tool Selection
 

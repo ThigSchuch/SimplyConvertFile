@@ -30,7 +30,7 @@ Efficiently process multiple files at once with advanced batch processing capabi
    - The dropdown comes pre-selected with default formats for each file group (configurable)
 3. **Select output location**:
    - **Same directory**: Files are converted in place (for batches ≤5 files by default, configurable)
-   - **Auto-create directory**: For 5+ files (configurable threshold), a "converted_files" folder is automatically created
+   - **Auto-create directory**: For batches larger than the threshold (more than 5 files by default), a "converted_files" folder is automatically created
 4. **Monitor progress** through the batch conversion dialog
    - Shows current file being processed
    - Overall progress (e.g., "3 of 10 files")
@@ -66,7 +66,7 @@ Choose "JPEG" format → Files are automatically organized in a "converted_files
 
 ## Output Directory Settings
 
-By default, when converting 5 or more files, SimplyConvertFile creates a `converted_files` directory in the source location. You can customize this in your `user_settings.json`:
+By default, when converting more than 5 files, SimplyConvertFile creates a `converted_files` directory in the source location. You can customize this in your `user_settings.json`:
 
 ```json
 {

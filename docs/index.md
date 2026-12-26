@@ -18,7 +18,7 @@ A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphic
 
 ## Overview
 
-SimplyConvertFile supports **80+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
+SimplyConvertFile supports **70+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
 
 Originally developed as a [Nemo file manager action](https://github.com/linuxmint/cinnamon-spices-actions) (`convert-file@thigschuch`), now available as a **standalone Linux application**.
 

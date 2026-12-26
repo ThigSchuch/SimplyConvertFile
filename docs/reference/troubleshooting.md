@@ -38,7 +38,7 @@ sudo apt install p7zip-full rar genisoimage rpm2cpio cpio lzop xz-utils
 
 See [Dependencies]({% link getting-started/dependencies.md %}) for the full list.
 
-## Conversion fails with "Invalid format" error
+## Conversion fails with "Unsupported file format" error
 
 **Problem:** The source or target format is not recognized.
 

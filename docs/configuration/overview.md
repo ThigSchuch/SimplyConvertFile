@@ -92,10 +92,10 @@ Controls whether to show format aliases (JPG/JPEG) or only canonical names. When
 ### Usage-Based Format Preselection
 
 ```json
-"preselect_format_by_usage": false
+"preselect_format_by_usage": true
 ```
 
-When enabled, the format selection dialog will pre-select the target format you use most frequently for each source format, based on your conversion history.
+Enabled by default. When enabled, the format selection dialog will pre-select the target format you use most frequently for each source format, based on your conversion history.
 
 How it works:
 - Tracks every conversion you perform (e.g., JPEG → PNG, JPEG → WEBP)
@@ -115,7 +115,7 @@ How it works:
 
 | Option | Description |
 |:-------|:------------|
-| `directory_creation_threshold` | Minimum number of files before automatically creating a separate output directory |
+| `directory_creation_threshold` | Batches with more files than this get their own output directory; smaller batches are converted next to the source files |
 | `output_directory_name` | Default name for auto-created output directories |
 
 ### Temporary Files
@@ -128,3 +128,15 @@ How it works:
     "file_prefix": "convert_file_"
 }
 ```
+
+### Settings Updates
+
+```json
+"auto_update_settings": true,
+"settings_check_interval_days": 7
+```
+
+| Option | Description |
+|:-------|:------------|
+| `auto_update_settings` | Checks GitHub Pages for a newer `settings.json` and replaces your copy in `~/.config/simplyconvertfile/` when the remote version is newer. Your `user_settings.json` is never touched |
+| `settings_check_interval_days` | Minimum number of days between checks |

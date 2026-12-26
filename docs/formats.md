@@ -7,7 +7,7 @@ nav_order: 5
 # Supported Formats
 {: .no_toc }
 
-SimplyConvertFile supports over 80 different file formats across 9 categories. Conversions can occur within the same category or between different categories using [special conversion rules]({% link configuration/special-rules.md %}).
+SimplyConvertFile supports over 70 different file formats across 9 categories. Conversions can occur within the same category or between different categories using [special conversion rules]({% link configuration/special-rules.md %}).
 
 ## Table of Contents
 {: .no_toc .text-delta }
@@ -17,7 +17,7 @@ SimplyConvertFile supports over 80 different file formats across 9 categories. C
 
 ---
 
-## Images (14 formats)
+## Images (15 formats)
 
 `AVIF` `BMP` `CR2` `GIF` `HEIC` `HEIF` `ICO` `JPEG` `JPG` `PNG` `RAW` `SVG` `TIF` `TIFF` `WEBP`
 
@@ -36,9 +36,9 @@ SimplyConvertFile supports over 80 different file formats across 9 categories. C
 - Video extraction (MP4/AVI/MKV → MP3/WAV/FLAC)
 - Quality optimization (various bitrate settings for MP3, AAC)
 
-## Video (10 formats)
+## Video (11 formats)
 
-`AVI` `M4V` `MKV` `MOV` `MP4` `MPEG` `MTS` `TS` `WEBM` `WMV`
+`AVI` `M4V` `MKV` `MOV` `MP4` `MPEG` `MPG` `MTS` `TS` `WEBM` `WMV`
 
 **Common conversions:**
 - MP4 ↔ MKV (container changes with quality presets)
@@ -66,23 +66,23 @@ SimplyConvertFile supports over 80 different file formats across 9 categories. C
 
 ## Markup
 
-`HTML` `MD` `XML`
+`HTM` `HTML` `MD` `XML`
 
 **Common conversions:**
 - Markdown → HTML/PDF (with styling)
 
 ## Data
 
-`JSON` `TXT` `YAML`
+`JSON` `TXT` `YAML` `YML`
 
-## Archives (13 formats)
+## Archives (14 formats)
 
-`7Z` `BZ2` `DEB` `DMG` `GZ` `ISO` `LZMA` `LZO` `RAR` `RPM` `TAR` `XZ` `ZIP`
+`7Z` `DEB` `DMG` `ISO` `RAR` `RPM` `TAR` `TAR.BZ2` `TAR.GZ` `TAR.LZMA` `TAR.LZO` `TAR.XZ` `TGZ` `ZIP`
 
 **Common conversions:**
 - RAR/7Z/TAR → ZIP (extract and recompress)
 - ZIP → 7Z (better compression)
-- Various → TAR/TGZ (Linux-friendly archives)
+- Various → TAR/TGZ/TAR.XZ (Linux-friendly archives)
 
 {: .note }
-> Some formats are **output-restricted** (can be converted from but not to): DMG, DEB, RPM, RAW, CR2, NEF. See [Special Rules]({% link configuration/special-rules.md %}#output-restricted-formats) for details.
+> Some formats are **output-restricted** (can be converted from but not to): DMG, DEB, RPM, RAW, CR2. See [Special Rules]({% link configuration/special-rules.md %}#output-restricted-formats) for details.

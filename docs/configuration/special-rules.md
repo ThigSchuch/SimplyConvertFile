@@ -51,7 +51,7 @@ Special rules define conversions that require custom handling, typically cross-f
         "ffmpeg -i '{input}' -vf 'fps=10,scale=320:-1:flags=lanczos,palettegen=stats_mode=diff' -y '{temp_file}'",
         "ffmpeg -i '{input}' -i '{temp_file}' -filter_complex 'fps=10,scale=320:-1:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5' -y '{output}'"
     ],
-    "temp_file_extension": ".png"
+    "temp_file_suffix": ".png"
 }
 ```
 
@@ -61,6 +61,7 @@ Map file extension aliases to their canonical format names:
 
 ```json
 "format_aliases": {
+    "ALAC": "M4A",
     "DOC": "DOCX",
     "HTM": "HTML",
     "JPG": "JPEG",
@@ -86,6 +87,11 @@ Customize the default target formats suggested for each format group:
     "VIDEO": ["MP4", "MKV"],
     "AUDIO": ["MP3", "AAC"],
     "DOCUMENT": ["PDF", "DOCX"],
+    "OFFICE": ["PDF", "DOCX"],
+    "SPREADSHEET": ["XLSX", "CSV"],
+    "PRESENTATION": ["PPTX", "PDF"],
+    "MARKUP": ["HTML", "MD"],
+    "DATA": ["JSON", "TXT"],
     "ARCHIVE": ["ZIP", "ISO"]
 }
 ```
@@ -106,7 +112,7 @@ Some formats cannot be used as conversion targets:
 
 ```json
 "output_restricted_formats": [
-    "DMG", "DEB", "RPM", "RAW", "CR2", "NEF"
+    "ARW", "CR2", "DEB", "DMG", "DNG", "NEF", "ORF", "PEF", "RAF", "RAW", "RPM", "RW2", "SR2"
 ]
 ```
 
@@ -116,7 +122,7 @@ To enable creation of a restricted format, define a custom `special_rule` in you
 
 ## Conversion Exclusions
 
-Exclude specific conversion pairs that are unreliable or unsupported:
+Exclude specific conversion pairs that are unreliable or unsupported. No pair is excluded by default; this example hides EPUB → PDF:
 
 ```json
 "conversion_exclusions": [
