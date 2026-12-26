@@ -44,6 +44,19 @@ Issues = "https://github.com/ThigSchuch/SimplyConvertFile/issues"
 [project.scripts]
 simplyconvertfile = "simplyconvertfile.main:main"
 
+[project.optional-dependencies]
+test = [
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+]
+dev = [
+    "pytest>=9.2",
+    "pytest-cov>=7.1",
+    "black>=26.12",
+    "isort>=9.0",
+    "ruff>=0.17",
+]
+
 [tool.hatch.build.targets.sdist]
 include = [
     "src/simplyconvertfile/",
@@ -57,3 +70,41 @@ packages = ["src/simplyconvertfile"]
 "src/simplyconvertfile/config/user_settings.json" = "simplyconvertfile/config/user_settings.json"
 "src/simplyconvertfile/resources" = "simplyconvertfile/resources"
 "src/simplyconvertfile/po" = "simplyconvertfile/po"
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+addopts = "-rfEsX --strict-markers --strict-config --import-mode=importlib"
+faulthandler_timeout = 120
+markers = [
+    "integration: runs the converter end to end against fake command-line tools",
+    "real_tools: runs the shipped templates against the real command-line tools installed on the machine",
+    "known_bug: fails today because of a bug in the application (listed in tests/known_bugs.txt)",
+]
+
+[tool.black]
+line-length = 88
+
+[tool.isort]
+profile = "black"
+src_paths = ["src"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]
+ignore = ["E501"]
+
+[tool.coverage.run]
+source_pkgs = ["simplyconvertfile"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 97
+skip_empty = true
+exclude_also = [
+    "if __name__ == .__main__.:",
+]
