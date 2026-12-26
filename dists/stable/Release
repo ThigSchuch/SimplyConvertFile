@@ -1,28 +1,28 @@
 Origin: SimplyConvertFile
 Label: SimplyConvertFile
 Codename: stable
-Date: Wed, 11 Mar 2026 20:33:35 UTC
+Date: Sat, 26 Dec 2026 19:49:39 UTC
 Architectures: amd64 arm64
 Components: main
 Description: SimplyConvertFile APT repository
 MD5Sum:
- 143bbd0d5d4694e807355ff0136a5909 1024 main/binary-amd64/Packages
- 6470be69515fabb32a7050bc1a69852b 660 main/binary-amd64/Packages.gz
+ 25cc48e6c7291eac5a63b0ba415beafd 1025 main/binary-amd64/Packages
+ 28ff87f4f4a220b1a97e8e325b9f8816 657 main/binary-amd64/Packages.gz
  40a8d360c6403d8cd23be4c87bbfec88 133 main/binary-amd64/Release
- 143bbd0d5d4694e807355ff0136a5909 1024 main/binary-arm64/Packages
- 6470be69515fabb32a7050bc1a69852b 660 main/binary-arm64/Packages.gz
+ 25cc48e6c7291eac5a63b0ba415beafd 1025 main/binary-arm64/Packages
+ 28ff87f4f4a220b1a97e8e325b9f8816 657 main/binary-arm64/Packages.gz
  ff991be0e5cf950e2237d913dd6cc2cf 133 main/binary-arm64/Release
 SHA1:
- 75e9df99180cdf635bcdf8d6c3a612b6041afbf4 1024 main/binary-amd64/Packages
- a9f98853e54baa7f1b939e40fa925328a16baaf1 660 main/binary-amd64/Packages.gz
+ 2012b5c227f6897357934cfbedf7cbde0f51d595 1025 main/binary-amd64/Packages
+ a4f096fe08b4feb40d57c1a57805d70aad146878 657 main/binary-amd64/Packages.gz
  96be9a6f05770bd48c11c3c19a86553fc3b87e02 133 main/binary-amd64/Release
- 75e9df99180cdf635bcdf8d6c3a612b6041afbf4 1024 main/binary-arm64/Packages
- a9f98853e54baa7f1b939e40fa925328a16baaf1 660 main/binary-arm64/Packages.gz
+ 2012b5c227f6897357934cfbedf7cbde0f51d595 1025 main/binary-arm64/Packages
+ a4f096fe08b4feb40d57c1a57805d70aad146878 657 main/binary-arm64/Packages.gz
  52175c9f9c3e84edad4104a3f08c739012dba96b 133 main/binary-arm64/Release
 SHA256:
- f1fc9aef56eba2334e83adf6e9349516611173c4deea24ab80f0aec0b523b381 1024 main/binary-amd64/Packages
- c7a723124000bc5dea771b1f88dac00176aa6e6a5dae4e5898542188f87cb0b5 660 main/binary-amd64/Packages.gz
+ 50d3a82f9cf56a997a138b6607211be7412438f40c94310ef1a47fe02598e249 1025 main/binary-amd64/Packages
+ e1fbd66f079a32b886b19ec0c8f7d4501f0ad06eedce97d6306abdf1a9138c5e 657 main/binary-amd64/Packages.gz
  c6a95919218478d0c89bc27aa4d6fb154b9409d39996cf014466a9e3c2a0cd9d 133 main/binary-amd64/Release
- f1fc9aef56eba2334e83adf6e9349516611173c4deea24ab80f0aec0b523b381 1024 main/binary-arm64/Packages
- c7a723124000bc5dea771b1f88dac00176aa6e6a5dae4e5898542188f87cb0b5 660 main/binary-arm64/Packages.gz
+ 50d3a82f9cf56a997a138b6607211be7412438f40c94310ef1a47fe02598e249 1025 main/binary-arm64/Packages
+ e1fbd66f079a32b886b19ec0c8f7d4501f0ad06eedce97d6306abdf1a9138c5e 657 main/binary-arm64/Packages.gz
  eaaf4729aaf7ba34014ffaea974603989a39e7178bcd6de190431c6fa58e1871 133 main/binary-arm64/Release
