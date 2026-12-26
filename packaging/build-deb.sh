@@ -24,6 +24,11 @@ else
         exit 1
     fi
 fi
+
+# Dev builds are named 2.1.0.dev0+gabc1234 (PEP 440), which dpkg sorts after the
+# release 2.1.0. A tilde sorts before it, so dev builds still upgrade to the release.
+DEB_VERSION="${APP_VERSION/.dev/\~dev}"
+
 ARCH="all"  # Pure Python = architecture-independent
 MAINTAINER="thigschuch"
 DESCRIPTION="Universal file format converter for Linux"
@@ -108,7 +113,7 @@ INSTALLED_SIZE=$(du -sk "$PKG_DIR" | cut -f1)
 echo "[5/6] Creating package metadata..."
 cat > "$PKG_DIR/DEBIAN/control" << CONTROL
 Package: ${APP_NAME}
-Version: ${APP_VERSION}
+Version: ${DEB_VERSION}
 Section: utils
 Priority: optional
 Architecture: ${ARCH}
@@ -161,7 +166,7 @@ chmod 755 "$PKG_DIR/DEBIAN/postrm"
 
 # --- Build the .deb ---
 echo "[6/6] Building .deb package..."
-DEB_FILE="$DIST_DIR/${APP_NAME}_${APP_VERSION}_${ARCH}.deb"
+DEB_FILE="$DIST_DIR/${APP_NAME}_${DEB_VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$PKG_DIR" "$DEB_FILE"
 
 # --- Cleanup build directory ---
