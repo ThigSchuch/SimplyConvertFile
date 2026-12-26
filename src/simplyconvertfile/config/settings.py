@@ -400,7 +400,6 @@ class SettingsManager:
             Use force_reload=True to refresh from disk.
         """
         if self._merged_settings is not None and not force_reload:
-            self.logger.debug("Returning cached settings")
             return self._merged_settings
 
         self.logger.debug("Loading settings from disk (force_reload={})", force_reload)

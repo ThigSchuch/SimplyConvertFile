@@ -1,8 +1,10 @@
 """Tests for the conditional debug logger."""
 
+import re
+from datetime import datetime, tzinfo
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, List, Tuple
+from typing import Any, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 import pytest
@@ -19,6 +21,9 @@ LEVELS = [
     pytest.param("critical", "CRITICAL", LogColors.CRITICAL, id="critical"),
 ]
 METHOD_NAMES = ["debug", "info", "warning", "error", "critical"]
+FROZEN_MOMENT = datetime(2026, 12, 26, 12, 34, 56, 789000)
+FROZEN_TIMESTAMP = "12:34:56.789"
+TIMESTAMP_PATTERN = re.compile(r"\d{2}:\d{2}:\d{2}\.\d{3}")
 
 
 class FormatSpy:
@@ -47,6 +52,25 @@ class ExplodingValue:
         raise RuntimeError("cannot be formatted")
 
 
+class FrozenDatetime(datetime):
+    """Datetime whose ``now`` always returns the same moment."""
+
+    @classmethod
+    def now(cls, tz: Optional[tzinfo] = None) -> datetime:
+        """Return the frozen moment."""
+        return FROZEN_MOMENT
+
+
+@pytest.fixture(autouse=True)
+def frozen_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every log entry carry the same time.
+
+    Args:
+        monkeypatch: Pytest patching helper.
+    """
+    monkeypatch.setattr(logging_module, "datetime", FrozenDatetime)
+
+
 def expected_line(color: str, level: str, message: str) -> str:
     """Build the exact text the logger prints for one entry.
 
@@ -58,7 +82,7 @@ def expected_line(color: str, level: str, message: str) -> str:
     Returns:
         str: The log entry including its trailing newline.
     """
-    return f"{color}[{level}]{LogColors.RESET}: {message}\n"
+    return f"[{FROZEN_TIMESTAMP}] {color}[{level}]{LogColors.RESET}: {message}\n"
 
 
 @pytest.fixture
@@ -87,6 +111,46 @@ def debug_logger(config_dir: Path) -> Logger:
     config_dir.mkdir(parents=True)
     (config_dir / "DEBUG").touch()
     return Logger()
+
+
+def test_every_entry_starts_with_the_time_in_milliseconds(
+    debug_logger: Logger, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The local time, as HH:MM:SS.mmm in brackets, comes before the level."""
+    debug_logger.warning("slow step")
+
+    assert capsys.readouterr().out.startswith(f"[{FROZEN_TIMESTAMP}] ")
+
+
+def test_milliseconds_are_always_printed(
+    debug_logger: Logger,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A moment that falls exactly on a second still shows three digits."""
+
+    class WholeSecondDatetime(FrozenDatetime):
+        """Datetime frozen at a moment without fractions of a second."""
+
+        @classmethod
+        def now(cls, tz: Optional[tzinfo] = None) -> datetime:
+            """Return a moment on a whole second."""
+            return datetime(2026, 12, 26, 1, 2, 3)
+
+    monkeypatch.setattr(logging_module, "datetime", WholeSecondDatetime)
+
+    debug_logger.info("tick")
+
+    assert capsys.readouterr().out.startswith("[01:02:03.000] ")
+
+
+def test_the_real_clock_gives_a_millisecond_timestamp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without the frozen clock the timestamp keeps the HH:MM:SS.mmm shape."""
+    monkeypatch.setattr(logging_module, "datetime", datetime)
+
+    assert TIMESTAMP_PATTERN.fullmatch(Logger._timestamp())
 
 
 def test_log_colors_are_the_documented_ansi_codes() -> None:

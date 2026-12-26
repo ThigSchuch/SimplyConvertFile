@@ -13,9 +13,12 @@ debugging is not active, making it safe to include in production code.
 """
 
 import contextlib
+from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional
+
+TIMESTAMP_PRECISION = "milliseconds"
 
 
 class LogColors:
@@ -35,7 +38,8 @@ class Logger:
 
     The logger checks for the existence of a DEBUG file in the user config
     directory (~/.config/simplyconvertfile/DEBUG). When present, it
-    prints formatted log messages to stdout with color coding by log level:
+    prints formatted log messages to stdout, each starting with the local time
+    (HH:MM:SS.mmm) and color coding by log level:
     - DEBUG: Cyan
     - INFO: Green
     - WARNING: Yellow
@@ -82,12 +86,21 @@ class Logger:
         """
         return self._debug_file_path.exists()
 
+    @staticmethod
+    def _timestamp() -> str:
+        """Return the current local time with millisecond precision.
+
+        Returns:
+            str: The time as ``HH:MM:SS.mmm``.
+        """
+        return datetime.now().time().isoformat(timespec=TIMESTAMP_PRECISION)
+
     def _print_log_message(self, level: str, message: str, *args) -> None:
         """Print a formatted log message to stdout with color coding.
 
         Formats the message with provided arguments and prints it to stdout
-        with a colored log level prefix in brackets. Only prints
-        when debugging is enabled.
+        after the current time, with a colored log level prefix in brackets.
+        Only prints when debugging is enabled.
 
         Args:
             level: Log level string (e.g., 'DEBUG', 'INFO', 'ERROR').
@@ -109,7 +122,10 @@ class Logger:
                 formatted_message = message
 
             color = getattr(LogColors, level, LogColors.RESET)
-            log_entry = f"{color}[{level}]{LogColors.RESET}: {formatted_message}\n"
+            log_entry = (
+                f"[{self._timestamp()}] "
+                f"{color}[{level}]{LogColors.RESET}: {formatted_message}\n"
+            )
             print(log_entry, end="")
 
     def debug(self, message: str, *args) -> None:
