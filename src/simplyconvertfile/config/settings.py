@@ -22,8 +22,12 @@ import time
 import urllib.request
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
+from simplyconvertfile.config.schema import (
+    remove_invalid_entries,
+    validate_settings,
+)
 from simplyconvertfile.utils import text
 from simplyconvertfile.utils.logging import logger
 
@@ -129,6 +133,12 @@ class SettingsManager:
             with urllib.request.urlopen(req, timeout=REMOTE_FETCH_TIMEOUT) as response:
                 remote_data = json.loads(response.read().decode("utf-8"))
 
+            remote_issues = validate_settings(remote_data)
+            if remote_issues:
+                for issue in remote_issues:
+                    logger.warning("Ignoring invalid remote settings: {}", issue)
+                return
+
             # Compare versions
             local_settings = self._load_json_file(self._system_config_file)
             if self._needs_version_update(local_settings, remote_data):
@@ -212,6 +222,48 @@ class SettingsManager:
                 f"Invalid JSON in configuration file: {file_path}", e.doc, e.pos
             ) from e
 
+    def _load_validated_file(self, file_path: Path) -> Tuple[Dict[str, Any], bool]:
+        """Load a settings file and leave out the entries that fail validation.
+
+        Args:
+            file_path: Path to the settings file.
+
+        Returns:
+            Tuple[Dict[str, Any], bool]: The usable settings, and whether the
+                file had no invalid entries.
+
+        Raises:
+            FileNotFoundError: If the file doesn't exist.
+            ValueError: If the file is not valid UTF-8 JSON, or its top level
+                is not an object.
+        """
+        document = self._load_json_file(file_path)
+        if not isinstance(document, dict):
+            raise ValueError(f"Settings file must contain a JSON object: {file_path}")
+
+        issues = validate_settings(document)
+        for issue in issues:
+            logger.warning("Ignoring invalid setting in {}: {}", file_path.name, issue)
+
+        return remove_invalid_entries(document, issues), not issues
+
+    def _notify_user_settings_corrupted(self) -> None:
+        """Warn the user that their settings file could not be used as written."""
+        try:
+            subprocess.Popen(
+                [
+                    "notify-send",
+                    "--urgency=critical",
+                    f"--app-name={text.UI.APPLICATION_TITLE}",
+                    text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
+                    text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
+                ],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception as e:
+            logger.debug("Failed to show corrupted settings notification: {}", e)
+
     def _deep_merge_dicts(
         self, base: Dict[str, Any], override: Dict[str, Any]
     ) -> Dict[str, Any]:
@@ -276,13 +328,15 @@ class SettingsManager:
 
         logger.debug("Loading settings from disk (force_reload={})", force_reload)
         try:
-            system_settings = self._load_json_file(self._system_config_file)
+            system_settings, _ = self._load_validated_file(self._system_config_file)
             logger.debug("Loaded system settings successfully")
-        except (FileNotFoundError, json.JSONDecodeError):
+        except (FileNotFoundError, ValueError):
             try:
-                system_settings = self._load_json_file(self._default_config_file)
+                system_settings, _ = self._load_validated_file(
+                    self._default_config_file
+                )
                 logger.debug("Loaded default settings as fallback")
-            except (FileNotFoundError, json.JSONDecodeError):
+            except (FileNotFoundError, ValueError):
                 system_settings = {
                     "version": "1.0.0",
                     "audio_rules": {},
@@ -292,29 +346,19 @@ class SettingsManager:
                 }
                 logger.warning("Using hardcoded fallback settings")
 
-        user_settings = {}
+        user_settings: Dict[str, Any] = {}
         try:
-            user_settings = self._load_json_file(self._user_config_file)
+            user_settings, user_file_is_valid = self._load_validated_file(
+                self._user_config_file
+            )
             logger.debug("Loaded user settings successfully")
+            if not user_file_is_valid:
+                self._notify_user_settings_corrupted()
         except FileNotFoundError:
             logger.debug("User settings file not found, using defaults")
-            pass
-        except json.JSONDecodeError:
+        except ValueError:
             logger.warning("User settings file corrupted, using defaults")
-            try:
-                subprocess.Popen(
-                    [
-                        "notify-send",
-                        "--urgency=critical",
-                        f"--app-name={text.UI.APPLICATION_TITLE}",
-                        text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
-                        text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
-                    ],
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
-                )
-            except Exception as e:
-                logger.debug("Failed to show corrupted settings notification: {}", e)
+            self._notify_user_settings_corrupted()
 
         if user_settings:
             self._merged_settings = self._deep_merge_dicts(

@@ -11,7 +11,7 @@
         "IMAGE": ["PNG", "JPEG"],
         "VIDEO": ["MP4", "MKV"],
         "AUDIO": ["MP3", "AAC"],
-        "DOCUMENT": ["PDF", "DOCX"],
+        "OFFICE": ["PDF", "DOCX"],
         "ARCHIVE": ["ZIP", "ISO"]
     },
     "special_rules": []

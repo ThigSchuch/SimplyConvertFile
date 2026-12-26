@@ -60,14 +60,8 @@ tests/config/test_settings.py::TestDefaultFormats::test_group_name_is_case_insen
 tests/config/test_settings.py::TestDefaultFormats::test_group_name_is_case_insensitive[image]
 tests/config/test_settings.py::TestDefaultFormats::test_user_order_decides_the_first_choice
 tests/config/test_settings.py::TestEnsureUserConfigExists::test_system_file_with_a_newer_version_is_kept[10.0]
-tests/config/test_settings.py::TestEnsureUserConfigExists::test_system_file_with_a_newer_version_is_kept[2.0.1]
+tests/config/test_settings.py::TestEnsureUserConfigExists::test_system_file_with_a_newer_version_is_kept[2.0.2]
 tests/config/test_settings.py::TestEnsureUserConfigExists::test_system_file_with_a_newer_version_is_kept[99.0]
-tests/config/test_settings.py::TestLoadSettings::test_system_file_with_invalid_utf8_falls_back_to_the_shipped_settings
-tests/config/test_settings.py::TestLoadSettings::test_user_file_with_invalid_utf8_falls_back_to_the_defaults
-tests/config/test_settings.py::TestLoadSettings::test_user_settings_that_are_not_an_object_fall_back_to_the_defaults[list]
-tests/config/test_settings.py::TestLoadSettings::test_user_settings_that_are_not_an_object_fall_back_to_the_defaults[number]
-tests/config/test_settings.py::TestLoadSettings::test_user_settings_that_are_not_an_object_fall_back_to_the_defaults[string]
-tests/config/test_settings.py::TestLoadSettings::test_user_settings_that_are_not_an_object_fall_back_to_the_defaults[true]
 tests/config/test_settings.py::TestNeedsVersionUpdate::test_only_a_newer_available_version_triggers_an_update[newer-installed-is-kept]
 tests/config/test_settings.py::TestNeedsVersionUpdate::test_only_a_newer_available_version_triggers_an_update[numeric-order-newer]
 tests/config/test_settings.py::TestNeedsVersionUpdate::test_only_a_newer_available_version_triggers_an_update[two-digit-major-is-newer]
@@ -77,21 +71,10 @@ tests/config/test_settings.py::TestSpecialRules::test_find_with_null_special_rul
 # tests/config/test_shipped_settings.py
 tests/config/test_shipped_settings.py::TestFormatSettings::test_alias_is_itself_a_supported_format[MK3D]
 tests/config/test_shipped_settings.py::TestFormatSettings::test_default_format_belongs_to_its_group[PRESENTATION-PDF]
-tests/config/test_shipped_settings.py::TestFormatSettings::test_default_formats_key_is_a_real_group[DOCUMENT]
-tests/config/test_shipped_settings.py::TestPackagedUserSettings::test_default_formats_key_is_a_real_group[DOCUMENT]
 tests/config/test_shipped_settings.py::TestRuleSections::test_by_target_key_is_a_format_of_a_matching_group[video_rules-FLV]
-tests/config/test_shipped_settings.py::TestSpecialRules::test_command_does_not_append_the_declared_suffix_again[MOBI->DOCX]
-tests/config/test_shipped_settings.py::TestSpecialRules::test_command_does_not_append_the_declared_suffix_again[MOBI->MD]
-tests/config/test_shipped_settings.py::TestSpecialRules::test_command_does_not_append_the_declared_suffix_again[MOBI->ODT]
-tests/config/test_shipped_settings.py::TestSpecialRules::test_no_pair_is_defined_twice
-tests/config/test_shipped_settings.py::TestSpecialRules::test_rule_using_a_temp_file_declares_its_extension[MOBI->RTF]
 tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[office_rules.default]
 tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[presentation_rules.default]
 tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[spreadsheet_rules.default]
-tests/config/test_shipped_settings.py::TestTemplates::test_python_snippets_open_the_output_file_for_writing[special.CSV->YAML]
-tests/config/test_shipped_settings.py::TestTemplates::test_python_snippets_open_the_output_file_for_writing[special.HTML->YAML]
-tests/config/test_shipped_settings.py::TestTemplates::test_python_snippets_open_the_output_file_for_writing[special.MD->YAML]
-tests/config/test_shipped_settings.py::TestTemplates::test_python_snippets_open_the_output_file_for_writing[special.XML->YAML]
 tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[ar]
 tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[convert]
 tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[lzma]
@@ -186,10 +169,6 @@ tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[photo.
 tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[unknown.foo-PNG]
 
 # tests/integration/test_real_tools.py
-tests/integration/test_real_tools.py::TestShippedTemplates::test_conversion_produces_a_file_of_the_target_format[csv-to-yaml]
-tests/integration/test_real_tools.py::TestShippedTemplates::test_conversion_produces_a_file_of_the_target_format[html-to-yaml]
-tests/integration/test_real_tools.py::TestShippedTemplates::test_conversion_produces_a_file_of_the_target_format[md-to-yaml]
-tests/integration/test_real_tools.py::TestShippedTemplates::test_conversion_produces_a_file_of_the_target_format[xml-to-yaml]
 
 # tests/test_main.py
 tests/test_main.py::TestMain::test_failed_conversion_gives_a_failing_exit_status[many]

@@ -86,7 +86,6 @@ Customize the default target formats suggested for each format group:
     "IMAGE": ["PNG", "JPEG"],
     "VIDEO": ["MP4", "MKV"],
     "AUDIO": ["MP3", "AAC"],
-    "DOCUMENT": ["PDF", "DOCX"],
     "OFFICE": ["PDF", "DOCX"],
     "SPREADSHEET": ["XLSX", "CSV"],
     "PRESENTATION": ["PPTX", "PDF"],

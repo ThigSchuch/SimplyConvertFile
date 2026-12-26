@@ -291,7 +291,7 @@ class TestEnsureUserConfigExists:
             shipped_directory / "settings.json"
         ).read_bytes()
 
-    @pytest.mark.parametrize("installed_version", ["2.0.1", "10.0", "99.0"])
+    @pytest.mark.parametrize("installed_version", ["2.0.2", "10.0", "99.0"])
     def test_system_file_with_a_newer_version_is_kept(
         self,
         installed_version: str,
@@ -1586,6 +1586,25 @@ class TestCheckRemoteSettings:
         assert manager.get("directory_creation_threshold") == 42
         assert json.loads(user_file.read_text()) == {"directory_creation_threshold": 42}
         assert timestamp_file.is_file()
+
+    def test_remote_settings_with_an_invalid_entry_are_not_installed(
+        self,
+        manager: SettingsManager,
+        remote_settings: RemoteSettings,
+        check_remote_settings: Callable[[SettingsManager], None],
+        system_file: Path,
+        timestamp_file: Path,
+    ) -> None:
+        """A newer version holding a wrongly typed value is ignored and retried later."""
+        installed = system_file.read_text()
+        remote_settings.serve(
+            {"version": "99.0", "directory_creation_threshold": "many"}
+        )
+
+        check_remote_settings(manager)
+
+        assert system_file.read_text() == installed
+        assert not timestamp_file.exists()
 
     def test_updated_system_file_is_indented_utf8(
         self,
