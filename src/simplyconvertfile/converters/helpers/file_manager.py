@@ -7,12 +7,18 @@ different converter implementations.
 """
 
 import contextlib
+import os
+import re
 import time
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
+
+NANOSECONDS_PER_SECOND = 1_000_000_000
+# Some file systems round modification times down by a couple of seconds.
+TIMESTAMP_TOLERANCE_SECONDS = 2
 
 
 class FileManager:
@@ -53,6 +59,7 @@ class FileManager:
                        If None, files are placed in the source file's directory.
         """
         self.validator = context.validator
+        self.logger = context.logger
         self.source_file = source_file
         self.target_format = target_format.upper()
         self.output_dir = output_dir
@@ -132,6 +139,93 @@ class FileManager:
             counter += 1
 
         return target_file
+
+    def collect_numbered_outputs(
+        self, target_file: Path, started_ns: int
+    ) -> Optional[Path]:
+        """Gather the numbered files of a multi-frame conversion into one folder.
+
+        A source with several frames or pages, such as an animated GIF or a PDF,
+        makes the image tools write ``name-0.png``, ``name-1.png`` and so on, and
+        no ``name.png``. The numbered files written since ``started_ns`` are moved
+        into a new folder named after the target without its extension.
+
+        Args:
+            target_file: The file the conversion was meant to write.
+            started_ns: ``time.time_ns()`` taken before the conversion started.
+
+        Returns:
+            Optional[Path]: The new folder, or ``None`` when the target exists or no
+                numbered file was written.
+        """
+        if target_file.exists():
+            return None
+
+        numbered_files = self._find_numbered_outputs(target_file, started_ns)
+        if not numbered_files:
+            return None
+
+        base_name, _ = self.validator.get_base_name_and_extension(target_file)
+        folder = self._unused_folder(target_file.parent / base_name)
+
+        try:
+            folder.mkdir()
+            for numbered_file in numbered_files:
+                numbered_file.replace(folder / numbered_file.name)
+        except OSError as error:
+            self.logger.warning("Could not gather the numbered files: {}", error)
+            return None
+
+        self.logger.info("Moved {} files into {}", len(numbered_files), folder)
+        return folder
+
+    def _find_numbered_outputs(self, target_file: Path, started_ns: int) -> List[Path]:
+        """List the ``name-N`` files written next to a target since a given time.
+
+        Args:
+            target_file: The file the conversion was meant to write.
+            started_ns: ``time.time_ns()`` taken before the conversion started.
+
+        Returns:
+            List[Path]: The matching files, in no particular order.
+        """
+        base_name, extension = self.validator.get_base_name_and_extension(target_file)
+        pattern = re.compile(f"{re.escape(base_name)}-[0-9]+{re.escape(extension)}")
+        oldest_ns = started_ns - TIMESTAMP_TOLERANCE_SECONDS * NANOSECONDS_PER_SECOND
+
+        numbered_files: List[Path] = []
+        try:
+            with os.scandir(target_file.parent) as entries:
+                for entry in entries:
+                    if (
+                        pattern.fullmatch(entry.name)
+                        and entry.is_file()
+                        and entry.stat().st_mtime_ns >= oldest_ns
+                    ):
+                        numbered_files.append(Path(entry.path))
+        except OSError:
+            return []
+
+        return numbered_files
+
+    @staticmethod
+    def _unused_folder(folder: Path) -> Path:
+        """Return ``folder``, or the first ``folder (N)`` that does not exist.
+
+        Args:
+            folder: The preferred folder path.
+
+        Returns:
+            Path: A path that is free.
+        """
+        candidate = folder
+        counter = 1
+
+        while candidate.exists():
+            candidate = folder.with_name(f"{folder.name} ({counter})")
+            counter += 1
+
+        return candidate
 
     def delete_target_file(self, target_file: Path) -> None:
         """Delete the target file with retries for stubborn files.

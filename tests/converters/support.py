@@ -264,6 +264,17 @@ cp "$source" "$target"
 
 _LAST_ARGUMENT = 'target=""; for argument in "$@"; do target="$argument"; done'
 
+_NUMBERED_BODY = """
+{last_argument}
+directory=$(dirname "$target"); name=$(basename "$target")
+stem="${{name%.*}}"; extension="${{name##*.}}"
+index=0
+while [ "$index" -lt {count} ]; do
+  echo "frame $index" > "$directory/$stem-$index.$extension"
+  index=$((index + 1))
+done
+"""
+
 _LIBREOFFICE_BODY = """
 format=""; outdir=""; input=""
 while [ $# -gt 0 ]; do
@@ -380,6 +391,22 @@ class FakeToolbox:
             Path: The installed executable.
         """
         return self._write(name, _COPY_BODY)
+
+    def numbered_tool(self, name: str, count: int) -> Path:
+        """Install a tool that writes ``stem-0.ext``, ``stem-1.ext`` and so on.
+
+        This is what ImageMagick does for a source with several frames or pages: the
+        file named by the last argument is never written.
+
+        Args:
+            name: Executable name.
+            count: How many numbered files to write.
+
+        Returns:
+            Path: The installed executable.
+        """
+        body = _NUMBERED_BODY.format(last_argument=_LAST_ARGUMENT, count=count)
+        return self._write(name, body)
 
     def failing_tool(
         self,

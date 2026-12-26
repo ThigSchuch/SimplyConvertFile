@@ -12,6 +12,7 @@ Classes:
 
 import contextlib
 import subprocess
+import time
 from pathlib import Path
 from typing import List, Optional
 
@@ -261,6 +262,7 @@ class Converter:
             cancel_callback = self.progress_tracker.create_cancel_callback()
 
             self.logger.debug("Executing conversion command")
+            started_ns = time.time_ns()
             result = self.conversion_manager.execute_conversion(
                 self.steps,
                 self.file.name,
@@ -269,6 +271,7 @@ class Converter:
             )
 
             if result.success:
+                self._gather_multi_file_output(started_ns)
                 self.logger.info("Conversion completed successfully")
                 return True
             elif result.cancelled:
@@ -292,6 +295,22 @@ class Converter:
 
         finally:
             self._cleanup_temp_files()
+
+    def _gather_multi_file_output(self, started_ns: int) -> None:
+        """Put the files of a multi-frame conversion in a folder of their own.
+
+        A multi-page or animated source makes the image tools write numbered
+        files instead of the target file. They are moved into a folder named
+        after the target, and that folder becomes the target.
+
+        Args:
+            started_ns: ``time.time_ns()`` taken before the conversion started.
+        """
+        folder = self.file_manager.collect_numbered_outputs(
+            self.target_file, started_ns
+        )
+        if folder:
+            self.target_file = folder
 
     def valid_target_file(self) -> None:
         """Generate a valid unique target file name.

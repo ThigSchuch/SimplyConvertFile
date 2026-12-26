@@ -545,6 +545,87 @@ class TestConvertInBatchMode:
 
 
 @pytest.mark.integration
+class TestMultiFileOutput:
+    """A multi-frame source ends up in a folder named after the file."""
+
+    def test_numbered_files_are_gathered_into_a_folder(
+        self, make_converter: MakeConverter, fake_toolbox: FakeToolbox, tmp_path: Path
+    ) -> None:
+        """The folder becomes the target and holds every frame."""
+        fake_toolbox.numbered_tool("convert", 3)
+        converter = make_converter("anim.gif", "PNG")
+
+        assert converter.convert() is True
+
+        folder = tmp_path / "in" / "anim"
+        assert converter.target_file == folder
+        assert sorted(path.name for path in folder.iterdir()) == [
+            "anim-0.png",
+            "anim-1.png",
+            "anim-2.png",
+        ]
+        assert sorted(path.name for path in (tmp_path / "in").iterdir()) == [
+            "anim",
+            "anim.gif",
+        ]
+
+    def test_folder_goes_to_the_output_directory(
+        self, make_converter: MakeConverter, fake_toolbox: FakeToolbox, tmp_path: Path
+    ) -> None:
+        """Batch output keeps the frames out of the source folder."""
+        fake_toolbox.numbered_tool("convert", 2)
+        output_dir = tmp_path / "converted"
+        output_dir.mkdir()
+        converter = make_converter("anim.gif", "PNG", output_dir=output_dir)
+
+        assert converter.convert() is True
+
+        assert converter.target_file == output_dir / "anim"
+        assert len(list((output_dir / "anim").iterdir())) == 2
+        assert sorted(path.name for path in (tmp_path / "in").iterdir()) == ["anim.gif"]
+
+    def test_existing_folder_is_not_mixed_with_the_new_frames(
+        self, make_converter: MakeConverter, fake_toolbox: FakeToolbox, tmp_path: Path
+    ) -> None:
+        """Converting twice keeps the first result."""
+        fake_toolbox.numbered_tool("convert", 2)
+        converter = make_converter("anim.gif", "PNG")
+        assert converter.convert() is True
+        second = make_converter("anim.gif", "PNG")
+
+        assert second.convert() is True
+
+        assert second.target_file == tmp_path / "in" / "anim (1)"
+        assert len(list((tmp_path / "in" / "anim").iterdir())) == 2
+        assert len(list((tmp_path / "in" / "anim (1)").iterdir())) == 2
+
+    def test_single_file_result_is_not_put_in_a_folder(
+        self, make_converter: MakeConverter, fake_toolbox: FakeToolbox, tmp_path: Path
+    ) -> None:
+        """A one-frame source still gives the file that was asked for."""
+        fake_toolbox.copy_tool("convert")
+        converter = make_converter("still.gif", "PNG")
+
+        assert converter.convert() is True
+
+        assert converter.target_file == tmp_path / "in" / "still.png"
+        assert converter.target_file.is_file()
+
+    def test_failed_conversion_does_not_gather_anything(
+        self, make_converter: MakeConverter, fake_toolbox: FakeToolbox, tmp_path: Path
+    ) -> None:
+        """Nothing is moved when the tool reports an error."""
+        fake_toolbox.failing_tool("convert", "boom")
+        (tmp_path / "in").mkdir()
+        (tmp_path / "in" / "anim-0.png").write_text("someone else's file")
+        converter = make_converter("anim.gif", "PNG")
+
+        assert converter.convert() is False
+
+        assert (tmp_path / "in" / "anim-0.png").read_text() == "someone else's file"
+        assert not (tmp_path / "in" / "anim").exists()
+
+
 class TestConvertInteractively:
     """The workflow with progress window and dialogs."""
 

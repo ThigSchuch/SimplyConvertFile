@@ -1,5 +1,7 @@
 """Tests for the converter file manager."""
 
+import os
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, Callable, List
@@ -302,6 +304,243 @@ class TestEnsureUniqueFilename:
         manager.ensure_unique_filename(tmp_path / "a.mp3")
 
         assert sorted(path.name for path in tmp_path.iterdir()) == ["a.mp3"]
+
+
+class TestCollectNumberedOutputs:
+    """A multi-frame conversion leaves ``name-N`` files that get a folder."""
+
+    @staticmethod
+    def write_frames(folder: Path, stem: str, extension: str, count: int) -> None:
+        """Write ``count`` numbered files the way ImageMagick names them.
+
+        Args:
+            folder: Where the files go.
+            stem: Name of the target without its extension.
+            extension: Extension with its dot.
+            count: How many files to write.
+        """
+        folder.mkdir(parents=True, exist_ok=True)
+        for index in range(count):
+            (folder / f"{stem}-{index}{extension}").write_text(f"frame {index}")
+
+    def test_numbered_files_move_into_a_folder_named_after_the_target(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """The folder holds every frame and the files keep their names."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, "anim", ".png", 3)
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        folder = manager.collect_numbered_outputs(tmp_path / "anim.png", started_ns)
+
+        assert folder == tmp_path / "anim"
+        assert sorted(path.name for path in folder.iterdir()) == [
+            "anim-0.png",
+            "anim-1.png",
+            "anim-2.png",
+        ]
+        assert (folder / "anim-1.png").read_text() == "frame 1"
+        assert sorted(path.name for path in tmp_path.iterdir()) == ["anim"]
+
+    def test_folder_is_created_next_to_the_target(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """An output directory receives the folder, not the source directory."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path / "out", "anim", ".png", 2)
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG", tmp_path / "out")
+
+        folder = manager.collect_numbered_outputs(
+            tmp_path / "out" / "anim.png", started_ns
+        )
+
+        assert folder == tmp_path / "out" / "anim"
+        assert [path.name for path in tmp_path.iterdir()] == ["out"]
+
+    def test_existing_target_means_there_is_nothing_to_gather(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """A single-frame result is already the file that was asked for."""
+        started_ns = time.time_ns()
+        (tmp_path / "photo.png").write_text("image")
+        self.write_frames(tmp_path, "photo", ".png", 2)
+        manager = FileManager(context, tmp_path / "photo.jpg", "PNG")
+
+        assert (
+            manager.collect_numbered_outputs(tmp_path / "photo.png", started_ns) is None
+        )
+
+        assert sorted(path.name for path in tmp_path.iterdir()) == [
+            "photo-0.png",
+            "photo-1.png",
+            "photo.png",
+        ]
+
+    def test_no_numbered_files_returns_none(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """A conversion that wrote nothing creates no folder."""
+        manager = FileManager(context, tmp_path / "photo.jpg", "PNG")
+
+        assert (
+            manager.collect_numbered_outputs(tmp_path / "photo.png", time.time_ns())
+            is None
+        )
+
+        assert list(tmp_path.iterdir()) == []
+
+    def test_files_with_other_names_stay_where_they_are(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """Only ``<name>-<digits><extension>`` counts."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, "photo", ".png", 1)
+        stay = [
+            "photo-final.png",
+            "photo-1.jpg",
+            "photo-1.png.bak",
+            "other-1.png",
+            "photo-1-2.png",
+            "photo1.png",
+            "PHOTO-1.png",
+            "xphoto-1.png",
+        ]
+        for name in stay:
+            (tmp_path / name).write_text("other")
+        manager = FileManager(context, tmp_path / "photo.jpg", "PNG")
+
+        folder = manager.collect_numbered_outputs(tmp_path / "photo.png", started_ns)
+
+        assert [path.name for path in folder.iterdir()] == ["photo-0.png"]
+        assert sorted(path.name for path in tmp_path.iterdir()) == sorted(
+            [*stay, "photo"]
+        )
+
+    @pytest.mark.parametrize("number", ["0", "7", "10", "007", "123456"])
+    def test_any_number_of_digits_is_gathered(
+        self, number: str, tmp_path: Path, context: AppContext
+    ) -> None:
+        """Documents with many pages use longer numbers."""
+        started_ns = time.time_ns()
+        (tmp_path / f"doc-{number}.png").write_text("page")
+        manager = FileManager(context, tmp_path / "doc.pdf", "PNG")
+
+        folder = manager.collect_numbered_outputs(tmp_path / "doc.png", started_ns)
+
+        assert (folder / f"doc-{number}.png").exists()
+
+    def test_files_from_before_the_conversion_are_ignored(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """Leftovers of an older run are not part of this result."""
+        stale = tmp_path / "anim-0.png"
+        stale.write_text("old")
+        an_hour_ago = time.time() - 3600
+        os.utime(stale, (an_hour_ago, an_hour_ago))
+        started_ns = time.time_ns()
+        (tmp_path / "anim-1.png").write_text("new")
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        folder = manager.collect_numbered_outputs(tmp_path / "anim.png", started_ns)
+
+        assert [path.name for path in folder.iterdir()] == ["anim-1.png"]
+        assert stale.read_text() == "old"
+
+    def test_only_files_are_gathered(self, tmp_path: Path, context: AppContext) -> None:
+        """A directory that happens to match the pattern is not moved."""
+        started_ns = time.time_ns()
+        (tmp_path / "anim-0.png").mkdir()
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        assert (
+            manager.collect_numbered_outputs(tmp_path / "anim.png", started_ns) is None
+        )
+
+        assert (tmp_path / "anim-0.png").is_dir()
+
+    def test_existing_folder_is_not_reused(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """A clash is solved with a counter, as for single files."""
+        (tmp_path / "anim").mkdir()
+        (tmp_path / "anim" / "keep.txt").write_text("mine")
+        (tmp_path / "anim (1)").write_text("a file in the way")
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, "anim", ".png", 2)
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        folder = manager.collect_numbered_outputs(tmp_path / "anim.png", started_ns)
+
+        assert folder == tmp_path / "anim (2)"
+        assert sorted(path.name for path in folder.iterdir()) == [
+            "anim-0.png",
+            "anim-1.png",
+        ]
+        assert (tmp_path / "anim" / "keep.txt").read_text() == "mine"
+
+    def test_name_with_dots_keeps_them_in_the_folder_name(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """Only the target extension is dropped from the folder name."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, "my.report.v2", ".png", 2)
+        manager = FileManager(context, tmp_path / "my.report.v2.pdf", "PNG")
+
+        folder = manager.collect_numbered_outputs(
+            tmp_path / "my.report.v2.png", started_ns
+        )
+
+        assert folder == tmp_path / "my.report.v2"
+
+    def test_awkward_names_are_matched_literally(
+        self, awkward_stem: str, tmp_path: Path, context: AppContext
+    ) -> None:
+        """Spaces, brackets and shell characters are not pattern syntax."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, awkward_stem, ".png", 2)
+        manager = FileManager(context, tmp_path / f"{awkward_stem}.gif", "PNG")
+
+        folder = manager.collect_numbered_outputs(
+            tmp_path / f"{awkward_stem}.png", started_ns
+        )
+
+        assert folder == tmp_path / awkward_stem
+        assert len(list(folder.iterdir())) == 2
+
+    def test_missing_folder_returns_none(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """An output folder that cannot be read is not an error."""
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        assert (
+            manager.collect_numbered_outputs(
+                tmp_path / "gone" / "anim.png", time.time_ns()
+            )
+            is None
+        )
+
+    def test_move_failure_returns_none_and_is_logged(
+        self,
+        tmp_path: Path,
+        context: AppContext,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The conversion still succeeded, so the failure is not raised."""
+        started_ns = time.time_ns()
+        self.write_frames(tmp_path, "anim", ".png", 2)
+        manager = FileManager(context, tmp_path / "anim.gif", "PNG")
+
+        def refuse(self: Path, target: Path) -> Path:
+            raise PermissionError("not allowed")
+
+        monkeypatch.setattr(Path, "replace", refuse)
+
+        assert (
+            manager.collect_numbered_outputs(tmp_path / "anim.png", started_ns) is None
+        )
+
+        assert (tmp_path / "anim-0.png").exists()
 
 
 class TestDeleteTargetFile:
