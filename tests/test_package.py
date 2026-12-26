@@ -1,6 +1,7 @@
 """Tests for the package module: lazy version and light imports."""
 
 import importlib.metadata
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -11,12 +12,17 @@ import pytest
 import simplyconvertfile
 
 SOURCE_DIRECTORY = Path(simplyconvertfile.__file__).resolve().parent.parent
+TESTS_DIRECTORY = Path(__file__).resolve().parent
+FAKE_GI_SETUP = "from testsupport import fake_gi; fake_gi.install()"
 IMPORT_TIMEOUT_SECONDS = 60
 SLOW_MODULES = ("urllib.request", "importlib.metadata")
 
 
 def loaded_slow_modules(statement: str) -> List[str]:
     """Run a statement in a fresh interpreter and list the slow modules it loaded.
+
+    The interpreter gets the fake ``gi`` of the test suite, because PyGObject is
+    not installed on every machine that runs the tests.
 
     Args:
         statement: Python statement to execute before inspecting ``sys.modules``.
@@ -25,7 +31,7 @@ def loaded_slow_modules(statement: str) -> List[str]:
         List[str]: Names from ``SLOW_MODULES`` that ended up imported.
     """
     code = (
-        f"import sys; {statement}; "
+        f"import sys; {FAKE_GI_SETUP}; {statement}; "
         f"print(*[name for name in {SLOW_MODULES!r} if name in sys.modules])"
     )
     result = subprocess.run(
@@ -33,7 +39,12 @@ def loaded_slow_modules(statement: str) -> List[str]:
         capture_output=True,
         text=True,
         timeout=IMPORT_TIMEOUT_SECONDS,
-        env={"PYTHONPATH": str(SOURCE_DIRECTORY), "PATH": ""},
+        env={
+            "PYTHONPATH": os.pathsep.join(
+                [str(SOURCE_DIRECTORY), str(TESTS_DIRECTORY)]
+            ),
+            "PATH": "",
+        },
         check=True,
     )
     return result.stdout.split()
