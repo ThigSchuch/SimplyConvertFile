@@ -9,9 +9,11 @@ import shlex
 import signal
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from types import SimpleNamespace
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 from unittest.mock import MagicMock
 
 from simplyconvertfile.context import AppContext
@@ -88,6 +90,7 @@ class FakeProgressWindow:
 
     ``run`` calls the registered timeout callback until it returns False, like
     ``GLib.timeout_add`` would, and returns the response the callback emitted.
+    Callbacks queued through ``GLib.idle_add`` run before each timeout call.
     """
 
     def __init__(
@@ -158,6 +161,8 @@ class FakeProgressWindow:
             self.ticks = tick + 1
             if controller.on_tick is not None:
                 controller.on_tick(self, tick)
+            if controller.run_idle_callbacks() and self.response is not None:
+                return self.response
             if not self.timeout_callback(None, self):
                 return self.response
             time.sleep(0.002)
@@ -178,6 +183,8 @@ class ProgressWindowController:
         fixed_response: When set, ``run`` returns it immediately, which is what
             a real dialog does once the user clicks a button.
         max_ticks: Safety limit for the simulated loop.
+        idle_callbacks: Callbacks queued through the fake ``GLib.idle_add``.
+        glib: Stand-in for the ``GLib`` module with only ``idle_add``.
     """
 
     def __init__(self) -> None:
@@ -186,6 +193,36 @@ class ProgressWindowController:
         self.on_tick: Optional[Callable[[FakeProgressWindow, int], None]] = None
         self.fixed_response: Optional[int] = None
         self.max_ticks = 3000
+        self.idle_callbacks: Deque[Tuple[Callable[..., bool], Tuple[Any, ...]]] = (
+            deque()
+        )
+        self.glib = SimpleNamespace(idle_add=self.idle_add)
+
+    def idle_add(self, callback: Callable[..., bool], *arguments: Any) -> int:
+        """Queue a callback for the next iteration of the simulated loop.
+
+        Args:
+            callback: Function to call from the loop, as ``GLib.idle_add`` does.
+            *arguments: Arguments for the callback.
+
+        Returns:
+            int: A fake source id.
+        """
+        self.idle_callbacks.append((callback, arguments))
+        return len(self.idle_callbacks)
+
+    def run_idle_callbacks(self) -> bool:
+        """Call every queued idle callback, oldest first.
+
+        Returns:
+            bool: True if at least one callback ran.
+        """
+        ran_any = False
+        while self.idle_callbacks:
+            callback, arguments = self.idle_callbacks.popleft()
+            callback(*arguments)
+            ran_any = True
+        return ran_any
 
     @property
     def window(self) -> FakeProgressWindow:

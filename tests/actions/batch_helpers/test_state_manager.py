@@ -1,7 +1,7 @@
 """Tests for the batch progress state and its progress dialog."""
 
+import time
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, Callable, Dict, List
 from unittest.mock import MagicMock, call
 from xml.etree import ElementTree
@@ -148,21 +148,6 @@ def dialog_manager(manager: BatchStateManager, dialog_class: MagicMock) -> Any:
     """
     manager.create_progress_dialog()
     return manager
-
-
-@pytest.fixture
-def sleep_spy(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """Replace ``time.sleep`` in the namespace of the manager.
-
-    Args:
-        monkeypatch: Pytest fixture used to patch the module attribute.
-
-    Returns:
-        MagicMock: Mock that records requested sleeps without waiting.
-    """
-    spy = MagicMock(name="sleep")
-    monkeypatch.setattr(state_manager_module, "time", SimpleNamespace(sleep=spy))
-    return spy
 
 
 @pytest.fixture
@@ -333,6 +318,16 @@ class TestCreateProgressDialog:
         window = dialog_class.return_value
         window.progressbar.set_fraction.assert_called_once_with(0.0)
         assert manager._progress_window is window
+
+    def test_pulse_step_matches_the_timer_period(
+        self, manager: BatchStateManager, dialog_class: MagicMock
+    ) -> None:
+        """Each 10 ms tick moves the pulse by a hundredth of the bar."""
+        manager.create_progress_dialog()
+
+        window = dialog_class.return_value
+        window.progressbar.set_pulse_step.assert_called_once_with(manager.PULSE_STEP)
+        assert manager.PULSE_STEP == 0.01
 
     def test_cancel_signals_are_connected(
         self, manager: BatchStateManager, dialog_class: MagicMock
@@ -733,7 +728,6 @@ class TestUpdateProgressDisplay:
         self,
         manager: BatchStateManager,
         window: MagicMock,
-        sleep_spy: MagicMock,
         current_index: int,
         context: AppContext,
     ) -> None:
@@ -753,7 +747,6 @@ class TestUpdateProgressDisplay:
         self,
         manager: BatchStateManager,
         window: MagicMock,
-        sleep_spy: MagicMock,
         pending_gtk_events: MagicMock,
     ) -> None:
         """The GTK main loop is run while events are pending."""
@@ -761,27 +754,24 @@ class TestUpdateProgressDisplay:
 
         assert pending_gtk_events.call_count == 3
 
-    def test_every_tick_sleeps_ten_times_longer_than_the_timer_period(
+    def test_a_tick_does_not_block_the_thread_that_runs_the_gtk_loop(
         self,
         manager: BatchStateManager,
         window: MagicMock,
-        sleep_spy: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
     ) -> None:
-        """Each tick blocks the thread that runs the GTK loop for 0.1 s.
+        """The tick returns at once, so the interface stays responsive."""
+        sleep_spy = MagicMock(name="sleep")
+        monkeypatch.setattr(time, "sleep", sleep_spy)
 
-        The timeout fires every 10 ms, so the sleep makes the interface
-        unresponsive between ticks. This test records that behaviour.
-        """
         manager._update_progress_display(window)
 
-        sleep_spy.assert_called_once_with(0.1)
-        assert 0.1 * 1000 == 10 * manager._progress_update_timeout_ms
+        sleep_spy.assert_not_called()
 
     def test_cancelled_batch_raises_after_refreshing(
         self,
         manager: BatchStateManager,
         window: MagicMock,
-        sleep_spy: MagicMock,
         context: AppContext,
     ) -> None:
         """A cancellation seen after the pause is raised as an exception."""
@@ -795,7 +785,6 @@ class TestUpdateProgressDisplay:
             == context.text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE
         )
         window.set_message.assert_called_once()
-        sleep_spy.assert_called_once_with(0.1)
 
     @pytest.mark.parametrize(
         "file_name",
@@ -803,7 +792,7 @@ class TestUpdateProgressDisplay:
         ids=["spaced-ampersand", "ampersand-in-a-word"],
     )
     def test_message_is_valid_markup_for_names_with_an_ampersand(
-        self, tmp_path: Path, sleep_spy: MagicMock, file_name: str, context: AppContext
+        self, tmp_path: Path, file_name: str, context: AppContext
     ) -> None:
         """Later updates set markup too, so they must escape the file name."""
         manager = BatchStateManager(context, [tmp_path / file_name], "MP3")

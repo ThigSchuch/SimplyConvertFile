@@ -27,6 +27,10 @@ from simplyconvertfile.converters.helpers.execution import (
 from simplyconvertfile.ui import Gtk
 
 LARGE_OUTPUT_SIZE = 300_000
+SHORT_COMMAND_SECONDS = "0.2"
+LONG_POLL_INTERVAL_SECONDS = 10.0
+PROMPT_RETURN_SECONDS = 2.0
+WORKER_JOIN_SECONDS = 2.0
 
 
 @pytest.fixture
@@ -538,6 +542,21 @@ class TestRunCancellableCommand:
         assert result.returncode == -1
         assert result.stderr == context.text.Operations.CANCELLED_BY_USER_MESSAGE
         assert result.command == "sleep 10"
+
+    def test_a_finished_command_does_not_wait_for_the_poll_interval(
+        self, context: AppContext
+    ) -> None:
+        """The runner returns when the process exits, not at the next check."""
+        started = time.monotonic()
+
+        result = CommandExecutor(context).run_cancellable_command(
+            ["sleep", SHORT_COMMAND_SECONDS],
+            cancel_check=lambda: False,
+            poll_interval=LONG_POLL_INTERVAL_SECONDS,
+        )
+
+        assert result.success is True
+        assert time.monotonic() - started < PROMPT_RETURN_SECONDS
 
 
 class TestCancellationState:
@@ -1212,6 +1231,52 @@ class TestExecuteWithProgress:
         window.progressbar.set_pulse_step.assert_called_once_with(0.1)
         assert window.progressbar.pulse.called
         window.dialog.emit.assert_called_with("response", Gtk.ResponseType.OK)
+
+    def test_window_closes_when_the_worker_ends_without_waiting_for_a_tick(
+        self, progress_window: ProgressWindowController, context: AppContext
+    ) -> None:
+        """The worker queues the close, so no timer tick has to notice the end."""
+        manager = ProgressManager(context)
+        expected = CommandExecutionResult(success=True, command="done")
+
+        def wait_for_the_worker(window: Any, tick: int) -> None:
+            manager._execution_thread.join(WORKER_JOIN_SECONDS)
+
+        progress_window.on_tick = wait_for_the_worker
+
+        result = manager.execute_with_progress(lambda: expected, "m")
+
+        window = progress_window.window
+        assert result is expected
+        assert window.response == Gtk.ResponseType.OK
+        assert window.ticks == 1
+        window.progressbar.pulse.assert_not_called()
+
+    def test_closing_after_the_work_emits_ok_once_and_removes_the_source(
+        self, progress_window: ProgressWindowController, context: AppContext
+    ) -> None:
+        """The idle callback answers False so GLib does not call it again."""
+        manager = ProgressManager(context)
+        manager._progress_window = progress_window.create(context, "m", None, 100)
+
+        assert manager._close_progress_window_when_done() is False
+
+        manager._progress_window.dialog.emit.assert_called_once_with(
+            "response", Gtk.ResponseType.OK
+        )
+
+    @pytest.mark.parametrize("flag", ["_cancelling", "_cancelled"])
+    def test_closing_after_the_work_leaves_a_cancellation_to_its_own_path(
+        self, progress_window: ProgressWindowController, flag: str, context: AppContext
+    ) -> None:
+        """A cancelled run is closed by the cancel logic, not reported as done."""
+        manager = ProgressManager(context)
+        manager._progress_window = progress_window.create(context, "m", None, 100)
+        setattr(manager, flag, True)
+
+        assert manager._close_progress_window_when_done() is False
+
+        manager._progress_window.dialog.emit.assert_not_called()
 
     def test_timeout_is_forwarded_to_the_window(
         self, progress_window: ProgressWindowController, context: AppContext

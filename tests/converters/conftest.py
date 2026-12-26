@@ -42,7 +42,7 @@ def fake_toolbox(
 
 @pytest.fixture
 def progress_window(monkeypatch: pytest.MonkeyPatch) -> ProgressWindowController:
-    """Replace ``ProgressbarDialogWindow`` where the executor builds it.
+    """Replace ``ProgressbarDialogWindow`` and ``GLib`` where the executor uses them.
 
     Args:
         monkeypatch: Pytest fixture used to patch the module attribute.
@@ -52,4 +52,5 @@ def progress_window(monkeypatch: pytest.MonkeyPatch) -> ProgressWindowController
     """
     controller = ProgressWindowController()
     monkeypatch.setattr(execution_module, "ProgressbarDialogWindow", controller.create)
+    monkeypatch.setattr(execution_module, "GLib", controller.glib)
     return controller

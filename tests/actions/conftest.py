@@ -1,7 +1,6 @@
 """Fixtures shared by the tests of the actions package."""
 
 import time
-from types import SimpleNamespace
 from typing import Callable, Optional
 from unittest.mock import MagicMock
 
@@ -10,9 +9,6 @@ import pytest
 from simplyconvertfile.actions import base as base_module
 from simplyconvertfile.actions.batch_helpers import (
     BatchStateManager,
-)
-from simplyconvertfile.actions.batch_helpers import (
-    state_manager as state_manager_module,
 )
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import Gtk
@@ -143,7 +139,7 @@ def notification_mock(
 @pytest.fixture
 def drive_progress_dialog(
     monkeypatch: pytest.MonkeyPatch,
-) -> Callable[..., MagicMock]:
+) -> Callable[..., None]:
     """Replace the blocking GTK progress dialog loop with a synchronous driver.
 
     The real ``run_progress_dialog`` blocks inside ``Gtk.Dialog.run`` while GLib
@@ -155,20 +151,14 @@ def drive_progress_dialog(
         monkeypatch: Pytest fixture used to patch the state manager.
 
     Returns:
-        Callable[..., MagicMock]: Function that installs the driver. It takes an
+        Callable[..., None]: Function that installs the driver. It takes an
             optional ``on_tick(manager, tick)`` hook, called before every
-            timeout, that returns True to simulate the dialog being closed. It
-            returns the mock that replaced ``time.sleep`` in the state manager.
+            timeout, that returns True to simulate the dialog being closed.
     """
 
     def install(
         on_tick: Optional[Callable[[BatchStateManager, int], bool]] = None,
-    ) -> MagicMock:
-        sleep_spy = MagicMock(name="sleep")
-        monkeypatch.setattr(
-            state_manager_module, "time", SimpleNamespace(sleep=sleep_spy)
-        )
-
+    ) -> None:
         def drive(manager: BatchStateManager) -> None:
             window = manager._progress_window
             for tick in range(1, MAX_PROGRESS_TICKS + 1):
@@ -182,6 +172,5 @@ def drive_progress_dialog(
             window.destroy()
 
         monkeypatch.setattr(BatchStateManager, "run_progress_dialog", drive)
-        return sleep_spy
 
     return install

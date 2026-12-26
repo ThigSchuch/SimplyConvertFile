@@ -12,12 +12,11 @@ import shlex
 import signal
 import subprocess
 import threading
-import time
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Union
 
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
+from simplyconvertfile.ui import GLib, Gtk, ProgressbarDialogWindow
 
 from .commands import Step
 from .constants import SHELL_BUILTINS
@@ -25,6 +24,9 @@ from .sanitizer import CommandSanitizer
 
 # How long to wait for a killed command to be reaped (seconds)
 PROCESS_REAP_TIMEOUT_SECONDS = 2
+
+# How many times per poll interval a running command checks for cancellation
+CANCEL_CHECKS_PER_POLL = 5
 
 
 class CommandExecutionResult:
@@ -470,21 +472,27 @@ class CommandExecutor:
             stdout_thread.start()
             stderr_thread.start()
 
-            while process.poll() is None:
-                for _ in range(5):
-                    if cancel_check and cancel_check():
-                        self.logger.info("Command cancelled during execution")
-                        self._kill_process_tree(process)
-                        # Wait for drain threads to finish after kill
-                        stdout_thread.join(timeout=2)
-                        stderr_thread.join(timeout=2)
-                        return SubprocessResult(
-                            returncode=-1,
-                            stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
-                            command=cmd_str,
-                            failed_message=self.text.Operations.FAILED_MESSAGE,
-                        )
-                    time.sleep(poll_interval / 5)
+            cancel_check_interval = poll_interval / CANCEL_CHECKS_PER_POLL
+
+            while True:
+                try:
+                    process.wait(timeout=cancel_check_interval)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
+
+                if cancel_check and cancel_check():
+                    self.logger.info("Command cancelled during execution")
+                    self._kill_process_tree(process)
+                    # Wait for drain threads to finish after kill
+                    stdout_thread.join(timeout=2)
+                    stderr_thread.join(timeout=2)
+                    return SubprocessResult(
+                        returncode=-1,
+                        stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
+                        command=cmd_str,
+                        failed_message=self.text.Operations.FAILED_MESSAGE,
+                    )
 
             # Wait for drain threads to finish
             stdout_thread.join(timeout=5)
@@ -730,6 +738,7 @@ class ProgressManager:
                     success=False,
                     error_message=str(e),
                 )
+            GLib.idle_add(self._close_progress_window_when_done)
 
         self._execution_thread = threading.Thread(target=run_execution, daemon=True)
         self._execution_thread.start()
@@ -748,6 +757,19 @@ class ProgressManager:
             )
 
         return self._execution_result or CommandExecutionResult(success=False)
+
+    def _close_progress_window_when_done(self) -> bool:
+        """Close the progress dialog as soon as the background work ends.
+
+        The worker thread queues this on the GTK main loop, so the dialog does
+        not wait for the next timer tick. Cancellation keeps its own path.
+
+        Returns:
+            bool: False, so GLib removes the idle source.
+        """
+        if self._progress_window and not self._cancelling and not self._cancelled:
+            self._progress_window.dialog.emit("response", Gtk.ResponseType.OK)
+        return False
 
     def _handle_cancellation_ui(self) -> None:
         """Update UI to show cancellation is in progress.

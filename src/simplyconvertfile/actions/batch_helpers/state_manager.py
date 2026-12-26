@@ -6,7 +6,6 @@ This module provides consolidated state tracking and progress UI management
 for batch file conversion operations.
 """
 
-import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
@@ -68,6 +67,8 @@ class BatchStateManager:
     CANCELLING_TIMEOUT_COUNTER = 0
     MAX_CANCELLING_TIMEOUTS = 50
     PROGRESS_UPDATE_TIMEOUT_MS = 10
+    # Keeps the pulse as fast as it was when ticks were ~110 ms apart
+    PULSE_STEP = 0.01
 
     def __init__(
         self, context: AppContext, valid_files: List[Path], target_format: str
@@ -156,6 +157,7 @@ class BatchStateManager:
 
         if self._progress_window:
             self._progress_window.progressbar.set_fraction(0.0)
+            self._progress_window.progressbar.set_pulse_step(self.PULSE_STEP)
             self._setup_dialog_event_handlers()
             self.logger.debug("Progress dialog created and configured")
 
@@ -345,7 +347,6 @@ class BatchStateManager:
 
         while Gtk.events_pending():
             Gtk.main_iteration()
-        time.sleep(0.1)
 
         if self.state.cancelled:
             raise Exception(self.text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE)

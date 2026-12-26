@@ -20,7 +20,6 @@ import shutil
 import subprocess
 import threading
 import time
-import urllib.request
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -179,6 +178,9 @@ class SettingsManager:
                     return
 
             self.logger.debug("Checking for remote settings updates...")
+
+            # Imported here: most runs skip the check and the import slows startup
+            import urllib.request
 
             # Fetch remote settings
             req = urllib.request.Request(

@@ -41,7 +41,7 @@ def ui(
     info_dialog_class: MagicMock,
     select_dialog_class: MagicMock,
     choose_format: Callable[[Optional[str]], MagicMock],
-    drive_progress_dialog: Callable[..., MagicMock],
+    drive_progress_dialog: Callable[..., None],
 ) -> SimpleNamespace:
     """Bundle the doubles that stand in for the desktop during a batch.
 

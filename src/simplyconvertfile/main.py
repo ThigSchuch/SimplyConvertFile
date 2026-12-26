@@ -49,12 +49,64 @@ import argparse
 import sys
 import traceback
 from pathlib import Path
-from typing import List, Optional
+from typing import Callable, List, Optional, Sequence
 
-from simplyconvertfile import APP_URL, __version__
+from simplyconvertfile import APP_URL
 from simplyconvertfile.actions import Action, BatchAction
 from simplyconvertfile.bootstrap import create_context
 from simplyconvertfile.context import AppContext
+
+
+class LazyVersionAction(argparse.Action):
+    """Print a version string built on demand, then exit.
+
+    The stock ``version`` action needs the text up front, which would read the
+    installed package metadata on every start.
+    """
+
+    def __init__(
+        self,
+        option_strings: Sequence[str],
+        version_factory: Callable[[], str],
+        dest: str = argparse.SUPPRESS,
+        default: str = argparse.SUPPRESS,
+        help: str = "show program's version number and exit",
+    ) -> None:
+        """Store the factory that builds the version string.
+
+        Args:
+            option_strings: Option names that trigger the action.
+            version_factory: Function returning the text to print.
+            dest: Attribute name; unused because nothing is stored.
+            default: Default value; suppressed so the namespace stays clean.
+            help: Help text shown for the option.
+        """
+        super().__init__(
+            option_strings=option_strings,
+            dest=dest,
+            default=default,
+            nargs=0,
+            help=help,
+        )
+        self.version_factory = version_factory
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: object,
+        option_string: Optional[str] = None,
+    ) -> None:
+        """Print the version and end the program.
+
+        Args:
+            parser: Parser that found the option.
+            namespace: Namespace being filled; unused.
+            values: Option values; unused.
+            option_string: Option that was found.
+        """
+        print(self.version_factory())
+        parser.exit()
 
 
 def _get_supported_extensions(context: AppContext) -> List[str]:
@@ -252,11 +304,19 @@ def main() -> None:
         description=text.CLI.APPLICATION_DESCRIPTION,
         epilog=text.CLI.GITHUB_LINK_MESSAGE.format(url=APP_URL),
     )
-    settings_version = context.settings.get("version")
-    version_string = (
-        f"SimplyConvertFile {__version__} (settings version {settings_version})"
+
+    def build_version_string() -> str:
+        from simplyconvertfile import __version__
+
+        settings_version = context.settings.get("version")
+        return f"SimplyConvertFile {__version__} (settings version {settings_version})"
+
+    parser.add_argument(
+        "--version",
+        "-v",
+        action=LazyVersionAction,
+        version_factory=build_version_string,
     )
-    parser.add_argument("--version", "-v", action="version", version=version_string)
     parser.add_argument(
         "files",
         nargs="*",
