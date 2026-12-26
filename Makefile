@@ -7,7 +7,10 @@ DESKTOP_DIR = $(DESTDIR)$(PREFIX)/share/applications
 ICON_DIR_48 = $(DESTDIR)$(PREFIX)/share/icons/hicolor/48x48/apps
 ICON_DIR_SCALABLE = $(DESTDIR)$(PREFIX)/share/icons/hicolor/scalable/apps
 
-.PHONY: install uninstall install-pip clean compile-po help deb
+.PHONY: install uninstall install-pip clean compile-po help deb test coverage
+
+PYTHON_VENV ?= venv/bin/python
+ARGS ?=
 
 help: ## Show this help message
 	@echo "SimplyConvertFile - Installation targets"
@@ -19,6 +22,8 @@ help: ## Show this help message
 	@echo "  make deb            Build .deb package"
 	@echo "  make clean          Clean build artifacts"
 	@echo "  make compile-po     Compile .po translation files to .mo"
+	@echo "  make test           Run the test suite (ARGS=\"-k name\" passes pytest options)"
+	@echo "  make coverage       Run the test suite with a coverage report"
 	@echo ""
 
 install: ## Install system-wide (requires sudo)
@@ -73,3 +78,9 @@ compile-po: ## Compile .po translation files to .mo
 
 deb: ## Build .deb package
 	@./packaging/build-deb.sh
+
+test: ## Run the test suite
+	$(PYTHON_VENV) -m pytest $(ARGS)
+
+coverage: ## Run the test suite with a coverage report
+	$(PYTHON_VENV) -m pytest --cov --cov-report=term-missing $(ARGS)
