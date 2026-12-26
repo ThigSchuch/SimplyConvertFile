@@ -1,19 +1,20 @@
 """Tests for the template processor: template lookup, parsing and temp resources."""
 
-import shlex
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.converters.helpers.temp_file import TempFileManager
-from simplyconvertfile.converters.helpers.template_processor import TemplateProcessor
+from simplyconvertfile.converters.helpers.commands import Step
+from simplyconvertfile.converters.helpers.template_processor import (
+    BuiltCommand,
+    TemplateProcessor,
+)
 from simplyconvertfile.utils import text
 
 SetRules = Callable[..., None]
-Build = Callable[..., "Built"]
+Build = Callable[..., BuiltCommand]
 
 TEMPLATE_ERROR_PREFIX = text.Conversion.TEMPLATE_ERROR_MESSAGE.split("{error}")[0]
 
@@ -23,44 +24,16 @@ LIBREOFFICE_STEPS = [
 ]
 
 
-@dataclass
-class Built:
-    """Named view of the 5-tuple ``build_command_from_template`` returns.
+def argv_of(built: BuiltCommand) -> List[List[str]]:
+    """Return the argument list of every step of a build.
 
-    Attributes:
-        command: Primary command as an argument list.
-        used_template: Whether a template produced the command.
-        chained: Argument list of every step of a chained command.
-        is_shell: Whether the command must run through a shell.
-        last: Temp manager on success, error message on failure, else ``None``.
+    Args:
+        built: Result of a build.
+
+    Returns:
+        List[List[str]]: One list of words per step.
     """
-
-    command: List[str]
-    used_template: bool
-    chained: List[List[str]]
-    is_shell: bool
-    last: Any
-
-    @property
-    def temp_manager(self) -> Optional[TempFileManager]:
-        """Return the temp manager, ``None`` when the last item is not one."""
-        return self.last if isinstance(self.last, TempFileManager) else None
-
-    @property
-    def error(self) -> Optional[str]:
-        """Return the error message, ``None`` when the last item is not text."""
-        return self.last if isinstance(self.last, str) else None
-
-    def argv(self) -> List[str]:
-        """Return the argument list the command would run with.
-
-        Returns:
-            List[str]: The command itself, or the parsed shell string when the
-                command was wrapped for a shell.
-        """
-        if self.is_shell:
-            return shlex.split(self.command[1])
-        return self.command
+    return [step.argv for step in built.steps]
 
 
 @pytest.fixture
@@ -109,14 +82,12 @@ def build(tmp_path: Path) -> Build:
         converter_type: str = "image",
         input_name: Optional[str] = None,
         fallback: Optional[Callable[[], Any]] = None,
-    ) -> Built:
+    ) -> BuiltCommand:
         """Run the processor on ``<tmp>/in/<stem>.jpg`` -> ``<tmp>/out/<stem>.png``."""
         processor = TemplateProcessor(converter_type, target_format)
         input_file = tmp_path / "in" / (input_name or f"{stem}.jpg")
         output_file = tmp_path / "out" / f"{stem}.{target_format.lower()}"
-        return Built(
-            *processor.build_command_from_template(fallback, input_file, output_file)
-        )
+        return processor.build_command_from_template(fallback, input_file, output_file)
 
     return run
 
@@ -139,7 +110,7 @@ def temp_leftovers(temp_sandbox: Path) -> Callable[[], List[Path]]:
     return list_entries
 
 
-def release(built: Built) -> None:
+def release(built: BuiltCommand) -> None:
     """Clean up the temp resources of a build, as the converter does later.
 
     Args:
@@ -173,7 +144,7 @@ class TestTemplateLookup:
             by_target={"PNG": "special '{input}' '{output}'"},
         )
 
-        assert build().command[0] == "special"
+        assert build().steps[0].argv[0] == "special"
 
     def test_default_template_is_used_for_other_targets(
         self, set_rules: SetRules, build: Build
@@ -184,7 +155,7 @@ class TestTemplateLookup:
             by_target={"PNG": "special '{input}' '{output}'"},
         )
 
-        assert build(target_format="WEBP").command[0] == "generic"
+        assert build(target_format="WEBP").steps[0].argv[0] == "generic"
 
     def test_lowercase_target_format_finds_the_template(
         self, set_rules: SetRules, build: Build
@@ -202,15 +173,17 @@ class TestTemplateLookup:
 
         built = build()
 
-        assert built.command == [
-            "convert",
-            str(tmp_path / "in" / "photo.jpg"),
-            str(tmp_path / "out" / "photo.png"),
+        assert argv_of(built) == [
+            [
+                "convert",
+                str(tmp_path / "in" / "photo.jpg"),
+                str(tmp_path / "out" / "photo.png"),
+            ]
         ]
         assert built.used_template is True
-        assert built.chained == []
-        assert built.is_shell is False
-        assert built.last is None
+        assert built.steps[0].uses_shell is False
+        assert built.temp_manager is None
+        assert built.error is None
 
     def test_without_a_template_the_result_is_empty(
         self, set_rules: SetRules, build: Build
@@ -220,16 +193,16 @@ class TestTemplateLookup:
 
         built = build()
 
-        assert (built.command, built.used_template, built.chained) == ([], False, [])
-        assert built.is_shell is False
-        assert built.last is None
+        assert (built.steps, built.used_template) == ([], False)
+        assert built.temp_manager is None
+        assert built.error is None
 
     def test_unknown_converter_type_has_no_template(self, build: Build) -> None:
         """A type without a rules section is not an error."""
         built = build(converter_type="nonexistent")
 
         assert built.used_template is False
-        assert built.command == []
+        assert built.steps == []
 
     def test_empty_template_counts_as_missing(
         self, set_rules: SetRules, build: Build
@@ -253,7 +226,7 @@ class TestFallback:
         built = build(fallback=fallback)
 
         fallback.assert_called_once_with()
-        assert (built.command, built.used_template, built.last) == ([], False, None)
+        assert (built.steps, built.used_template, built.error) == ([], False, None)
 
     def test_template_is_preferred_over_the_fallback(
         self, set_rules: SetRules, build: Build
@@ -303,7 +276,7 @@ class TestTemplateErrors:
 
         built = build()
 
-        assert (built.command, built.used_template, built.chained) == ([], False, [])
+        assert (built.steps, built.used_template) == ([], False)
         assert built.error.startswith(TEMPLATE_ERROR_PREFIX)
 
     def test_unparsable_single_command_is_not_reported_as_a_success(
@@ -314,7 +287,8 @@ class TestTemplateErrors:
 
         built = build()
 
-        assert built.command != [] or built.error is not None
+        assert built.steps != [] or built.error is not None
+        assert built.used_template is False
 
     def test_failure_removes_the_temp_resources_it_created(
         self,
@@ -332,29 +306,28 @@ class TestTemplateErrors:
 
 
 class TestCommandParsing:
-    """How the formatted command is split into arguments."""
+    """How the template becomes steps."""
 
     def test_pipe_requires_a_shell(self, set_rules: SetRules, build: Build) -> None:
-        """A pipeline is handed to a shell as one string."""
+        """A pipeline is one step that runs through a shell."""
         template = "ffmpeg -i '{input}' -f wav - | lame - '{output}'"
         set_rules(default=template)
 
         built = build()
 
-        assert built.is_shell is True
-        assert built.command[0] == "ffmpeg"
-        assert built.command[1].startswith("ffmpeg -i ")
-        assert " | lame - " in built.command[1]
-        assert built.chained == []
+        assert len(built.steps) == 1
+        assert built.steps[0].uses_shell is True
+        assert built.steps[0].executables == ["ffmpeg", "lame"]
+        assert " | lame - " in built.steps[0].command_line
 
     def test_redirect_requires_a_shell(self, set_rules: SetRules, build: Build) -> None:
-        """A redirect is handed to a shell as one string."""
+        """A redirect is one step that runs through a shell."""
         set_rules(default="cat '{input}' > '{output}'")
 
         built = build()
 
-        assert built.is_shell is True
-        assert built.command[0] == "cat"
+        assert built.steps[0].uses_shell is True
+        assert built.steps[0].executables == ["cat"]
 
     def test_chain_is_split_into_steps(
         self, set_rules: SetRules, build: Build, tmp_path: Path
@@ -365,22 +338,21 @@ class TestCommandParsing:
 
         built = build()
 
-        assert built.chained == [
+        assert argv_of(built) == [
             ["tool_a", str(tmp_path / "in" / "photo.jpg"), output],
             ["tool_b", output],
         ]
-        assert built.command == built.chained[0]
-        assert built.is_shell is False
+        assert not any(step.uses_shell for step in built.steps)
 
-    def test_list_template_is_joined_into_a_chain(
+    def test_list_template_is_one_step_per_line(
         self, set_rules: SetRules, build: Build
     ) -> None:
-        """A list of steps behaves like the same steps joined with ``&&``."""
+        """A list of steps runs its lines in order."""
         set_rules(default=["tool_a '{input}'", "tool_b '{output}'"])
 
         built = build()
 
-        assert [step[0] for step in built.chained] == ["tool_a", "tool_b"]
+        assert [step.argv[0] for step in built.steps] == ["tool_a", "tool_b"]
         assert built.used_template is True
 
     def test_all_placeholders_are_replaced(
@@ -393,26 +365,41 @@ class TestCommandParsing:
 
         built = build()
 
-        assert built.command == [
-            "tool",
-            "photo.jpg",
-            "photo",
-            str(tmp_path / "out"),
-            str(tmp_path / "out" / "photo.png"),
+        assert argv_of(built) == [
+            [
+                "tool",
+                "photo.jpg",
+                "photo",
+                str(tmp_path / "out"),
+                str(tmp_path / "out" / "photo.png"),
+            ]
         ]
+
+    def test_format_placeholder_is_the_lowercase_target_format(
+        self, set_rules: SetRules, build: Build
+    ) -> None:
+        """Generic templates such as the office ones need ``{format}``."""
+        set_rules(default="tool --convert-to {format} '{input}'")
+
+        built = build(target_format="WEBP")
+
+        assert built.steps[0].argv[:2] == ["tool", "--convert-to"]
+        assert built.steps[0].argv[2] == "webp"
 
     def test_awkward_file_names_reach_the_command_unchanged(
         self, set_rules: SetRules, build: Build, tmp_path: Path, pipeline_stem: str
     ) -> None:
-        """Quoting keeps every character of the path, whatever the file name."""
+        """Every character of the path survives, whatever the file name."""
         set_rules(default="convert '{input}' '{output}'")
 
         built = build(stem=pipeline_stem)
 
-        assert built.argv() == [
-            "convert",
-            str(tmp_path / "in" / f"{pipeline_stem}.jpg"),
-            str(tmp_path / "out" / f"{pipeline_stem}.png"),
+        assert argv_of(built) == [
+            [
+                "convert",
+                str(tmp_path / "in" / f"{pipeline_stem}.jpg"),
+                str(tmp_path / "out" / f"{pipeline_stem}.png"),
+            ]
         ]
         assert built.error is None
 
@@ -425,12 +412,24 @@ class TestCommandParsing:
         built = build(stem="Tom && Jerry")
 
         assert built.error is None
-        assert built.chained == []
-        assert built.argv() == [
-            "convert",
-            str(tmp_path / "in" / "Tom && Jerry.jpg"),
-            str(tmp_path / "out" / "Tom && Jerry.png"),
+        assert argv_of(built) == [
+            [
+                "convert",
+                str(tmp_path / "in" / "Tom && Jerry.jpg"),
+                str(tmp_path / "out" / "Tom && Jerry.png"),
+            ]
         ]
+
+    def test_pipe_inside_a_file_name_does_not_make_a_shell_step(
+        self, set_rules: SetRules, build: Build
+    ) -> None:
+        """A file called ``Artist | Title`` cannot become a pipeline."""
+        set_rules(default="convert '{input}' '{output}'")
+
+        built = build(stem="Artist | Title")
+
+        assert built.steps[0].uses_shell is False
+        assert built.steps[0].executables == ["convert"]
 
     def test_chained_steps_keep_awkward_file_names_intact(
         self, set_rules: SetRules, build: Build, tmp_path: Path, pipeline_stem: str
@@ -441,10 +440,22 @@ class TestCommandParsing:
 
         built = build(stem=pipeline_stem)
 
-        assert built.chained == [
+        assert argv_of(built) == [
             ["tool_a", str(tmp_path / "in" / f"{pipeline_stem}.jpg"), output],
             ["tool_b", output],
         ]
+
+    def test_python_script_gets_the_name_escaped(
+        self, set_rules: SetRules, build: Build, tmp_path: Path
+    ) -> None:
+        """A name with a quote cannot break out of the Python string."""
+        set_rules(default="python3 -c \"print(open('{input}').read())\" '{output}'")
+
+        built = build(stem="It's")
+
+        script = built.steps[0].argv[2]
+        assert str(tmp_path / "in" / "It\\'s.jpg") in script
+        compile(script, "<script>", "exec")
 
 
 class TestTempResources:
@@ -474,7 +485,7 @@ class TestTempResources:
 
         temp_dir = built.temp_manager.path
         assert temp_dir.is_dir()
-        assert built.command[-1] == str(temp_dir)
+        assert built.steps[0].argv[-1] == str(temp_dir)
         release(built)
 
     def test_temp_dir_is_removed_when_the_manager_exits(
@@ -506,7 +517,7 @@ class TestTempResources:
         temp_file = built.temp_manager.path
         assert temp_file.is_file()
         assert temp_file.suffix == ".work"
-        assert built.command[-1] == str(temp_file)
+        assert built.steps[0].argv[-1] == str(temp_file)
         release(built)
 
     def test_temp_file_uses_the_default_suffix_without_a_setting(
@@ -577,9 +588,9 @@ class TestFileValidationInjection:
         built = build(stem="report", target_format="PDF", converter_type="office")
 
         intermediate = str(built.temp_manager.path / "report.pdf")
-        assert [step[0] for step in built.chained] == ["libreoffice", "test", "mv"]
-        assert built.chained[1] == ["test", "-f", intermediate]
-        assert built.chained[2] == [
+        assert [step.argv[0] for step in built.steps] == ["libreoffice", "test", "mv"]
+        assert built.steps[1].argv == ["test", "-f", intermediate]
+        assert built.steps[2].argv == [
             "mv",
             intermediate,
             str(tmp_path / "out" / "report.pdf"),
@@ -595,7 +606,7 @@ class TestFileValidationInjection:
         built = build(stem=pipeline_stem, target_format="PDF", converter_type="office")
 
         intermediate = str(built.temp_manager.path / f"{pipeline_stem}.pdf")
-        assert built.chained[1] == ["test", "-f", intermediate]
+        assert built.steps[1].argv == ["test", "-f", intermediate]
         release(built)
 
     def test_copy_from_the_temp_file_is_checked_too(
@@ -609,7 +620,7 @@ class TestFileValidationInjection:
         built = build()
 
         temp_file = str(built.temp_manager.path)
-        assert built.chained[1] == ["test", "-f", temp_file]
+        assert built.steps[1].argv == ["test", "-f", temp_file]
         release(built)
 
     def test_no_check_when_the_source_is_not_a_temp_path(
@@ -622,7 +633,7 @@ class TestFileValidationInjection:
 
         built = build()
 
-        assert [step[0] for step in built.chained] == ["tool", "mv"]
+        assert [step.argv[0] for step in built.steps] == ["tool", "mv"]
         release(built)
 
     def test_no_check_without_temp_placeholders(
@@ -633,7 +644,7 @@ class TestFileValidationInjection:
 
         built = build()
 
-        assert [step[0] for step in built.chained] == ["tool", "mv"]
+        assert [step.argv[0] for step in built.steps] == ["tool", "mv"]
 
     def test_other_steps_are_left_alone(
         self, set_rules: SetRules, build: Build
@@ -649,7 +660,7 @@ class TestFileValidationInjection:
 
         built = build()
 
-        assert [step[0] for step in built.chained] == ["tool", "cd", "tool_b"]
+        assert [step.argv[0] for step in built.steps] == ["tool", "cd", "tool_b"]
         release(built)
 
 
@@ -664,7 +675,8 @@ class TestEdgeCases:
 
         built = build()
 
-        assert not (built.used_template and built.command == [])
+        assert built.used_template is False
+        assert built.steps == []
 
     def test_trailing_empty_step_is_ignored(
         self, set_rules: SetRules, build: Build, tmp_path: Path
@@ -674,7 +686,7 @@ class TestEdgeCases:
 
         built = build()
 
-        assert built.chained == [["tool_a", str(tmp_path / "in" / "photo.jpg")]]
+        assert argv_of(built) == [["tool_a", str(tmp_path / "in" / "photo.jpg")]]
 
     def test_format_specific_template_with_a_temp_file_uses_the_default_suffix(
         self,
@@ -693,14 +705,37 @@ class TestEdgeCases:
 
     def test_injection_does_nothing_without_temp_paths(self) -> None:
         """Without temporary files there is nothing to check."""
-        processor = TemplateProcessor("office", "PDF")
-        command = "tool a b && mv /somewhere/a.pdf /out/a.pdf"
+        steps = [Step.parse("tool a b"), Step.parse("mv /somewhere/a.pdf /out/a.pdf")]
 
-        assert processor._inject_file_validation(command, None, None) == command
+        assert TemplateProcessor._inject_file_validation(steps, None, None) == steps
 
-    def test_injection_does_nothing_without_a_chain(self, tmp_path: Path) -> None:
+    def test_injection_does_nothing_for_a_single_step(self, tmp_path: Path) -> None:
         """A single command has no earlier step to wait for."""
-        processor = TemplateProcessor("office", "PDF")
-        command = f"mv {tmp_path}/a.pdf /out/a.pdf"
+        steps = [Step.parse(f"mv {tmp_path}/a.pdf /out/a.pdf")]
 
-        assert processor._inject_file_validation(command, tmp_path, None) == command
+        assert TemplateProcessor._inject_file_validation(steps, tmp_path, None) == steps
+
+    def test_injection_skips_options_to_find_the_source(self, tmp_path: Path) -> None:
+        """``mv -f`` reads the first operand, not the option."""
+        steps = [
+            Step.parse("tool a"),
+            Step.parse(f"mv -f '{tmp_path}/a b.pdf' /out/a.pdf"),
+        ]
+
+        result = TemplateProcessor._inject_file_validation(steps, tmp_path, None)
+
+        assert result[1].argv == ["test", "-f", f"{tmp_path}/a b.pdf"]
+
+    def test_injection_ignores_steps_that_use_a_shell(self, tmp_path: Path) -> None:
+        """A pipeline is not a plain ``cat`` of one file."""
+        steps = [Step.parse("tool a"), Step.parse(f"cat {tmp_path}/a.txt | wc -l")]
+
+        assert TemplateProcessor._inject_file_validation(steps, tmp_path, None) == steps
+
+    def test_injection_ignores_a_directory_that_only_shares_the_prefix(
+        self, tmp_path: Path
+    ) -> None:
+        """``/tmp/work`` does not own ``/tmp/work-other/x``."""
+        steps = [Step.parse("tool a"), Step.parse(f"mv {tmp_path}-other/a /out/a")]
+
+        assert TemplateProcessor._inject_file_validation(steps, tmp_path, None) == steps

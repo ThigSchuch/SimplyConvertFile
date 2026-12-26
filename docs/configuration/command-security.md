@@ -28,7 +28,7 @@ This protection applies to all commands — from default `settings.json`, user o
 
 Every command passes through a single execution chokepoint (`CommandExecutor`). Before any command runs, the sanitizer:
 
-1. Splits the command string on shell operators (`&&`, `||`, `|`, `;`)
+1. Splits each step on shell operators (`&&`, `||`, `|`, `;`). Operators inside quotes, such as a file name containing `&&`, are plain text
 2. Extracts the executable name from each sub-command
 3. Strips path prefixes (e.g., `/usr/bin/rm` → `rm`)
 4. Checks against the blocked commands list

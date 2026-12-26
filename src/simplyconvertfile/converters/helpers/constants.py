@@ -2,7 +2,11 @@ from simplyconvertfile.utils.text import text
 
 Security = text.Security
 
-SHELL_OPERATORS = ["|", "&&", "||", ">", ">>", "<", "<<"]
+SHELL_OPERATORS = ["|", "&&", "||", ";", ">", ">>", "<", "<<"]
+CHAIN_OPERATOR = "&&"
+REDIRECT_OPERATORS = frozenset({">", ">>", "<", "<<"})
+
+SHELL_BUILTINS = frozenset({"cd", "export", "source", "alias"})
 
 # Commands that are blocked from execution due to security risks.
 # These are grouped by category for clarity and maintainability.

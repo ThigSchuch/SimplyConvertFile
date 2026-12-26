@@ -7,7 +7,7 @@ functionality extracted from the base converter.
 """
 
 import threading
-from typing import Callable, List, Optional
+from typing import Callable, Optional, Sequence
 
 from simplyconvertfile.config.settings import settings_manager
 from simplyconvertfile.converters.helpers.execution import (
@@ -23,8 +23,8 @@ from simplyconvertfile.ui import (
 )
 from simplyconvertfile.utils import dependency_manager, text
 
-from .commands import CommandParser
-from .constants import SHELL_OPERATORS
+from .commands import Step
+from .constants import SHELL_BUILTINS
 
 
 class ConversionManager:
@@ -36,7 +36,6 @@ class ConversionManager:
     handling for both single and batch conversion operations.
 
     Attributes:
-        SHELL_BUILTINS: Set of shell builtin commands that require shell execution.
         batch_mode: Whether this manager is operating in batch mode.
         external_cancel_check: Optional external callback for cancellation checks.
         notification: Notification service for user feedback.
@@ -44,15 +43,11 @@ class ConversionManager:
     Examples:
         >>> manager = ConversionManager(batch_mode=False)
         >>> result = manager.execute_conversion(
-        ...     command=["ffmpeg", "-i", "input.mp4", "output.mp3"],
-        ...     chained_commands=[],
-        ...     is_shell_command=False,
+        ...     steps=[Step.from_argv(["ffmpeg", "-i", "input.mp4", "output.mp3"])],
         ...     input_file_name="video.mp4",
         ...     target_format="MP3"
         ... )
     """
-
-    SHELL_BUILTINS = {"cd", "export", "source", "alias"}
 
     def __init__(
         self,
@@ -73,9 +68,7 @@ class ConversionManager:
 
     def execute_conversion(
         self,
-        command: List[str],
-        chained_commands: List[List[str]],
-        is_shell_command: bool,
+        steps: Sequence[Step],
         input_file_name: str,
         target_format: str,
         cancel_callback: Optional[Callable[[], None]] = None,
@@ -86,9 +79,7 @@ class ConversionManager:
         progress monitoring, cancellation handling, and result reporting.
 
         Args:
-            command: Main command to execute as a list of strings.
-            chained_commands: List of additional chained commands if any.
-            is_shell_command: Whether the main command requires shell execution.
+            steps: The commands to run in order.
             input_file_name: Name of the input file for progress messages.
             target_format: Target format extension for progress messages.
             cancel_callback: Optional callback to execute on cancellation.
@@ -131,9 +122,7 @@ class ConversionManager:
             result = self._perform_conversion_execution(
                 executor,
                 progress_manager,
-                command,
-                chained_commands,
-                is_shell_command,
+                steps,
                 input_file_name,
                 target_format,
             )
@@ -185,24 +174,19 @@ class ConversionManager:
         self,
         executor: CommandExecutor,
         progress_manager: ProgressManager,
-        command: List[str],
-        chained_commands: List[List[str]],
-        is_shell_command: bool,
+        steps: Sequence[Step],
         input_file_name: str,
         target_format: str,
     ) -> CommandExecutionResult:
         """Perform the actual conversion execution with progress tracking.
 
-        Internal method that handles the core execution logic, determining
-        whether to execute single or chained commands and managing progress
-        display.
+        Internal method that runs the steps in the background while the
+        progress dialog is shown.
 
         Args:
             executor: CommandExecutor instance for running commands.
             progress_manager: ProgressManager for UI feedback.
-            command: Main command to execute.
-            chained_commands: Additional chained commands.
-            is_shell_command: Whether shell execution is required.
+            steps: The commands to run in order.
             input_file_name: Input filename for progress messages.
             target_format: Target format for progress messages.
 
@@ -214,36 +198,20 @@ class ConversionManager:
         )
 
         def execution_func() -> CommandExecutionResult:
-            if chained_commands:
-                return executor.execute_chained_commands(
-                    chained_commands, self.SHELL_BUILTINS
-                )
-            shell = is_shell_command
-            if shell and len(command) > 1:
-                command_str = command[1]
-            elif isinstance(command, list):
-                command_str = command
-            else:
-                command_str = str(command)
-            return executor.execute_single_command(command_str, shell=shell)
+            return executor.execute_steps(steps)
 
         return progress_manager.execute_with_progress(
             execution_func, message, timeout_ms=100
         )
 
-    def validate_tools(
-        self,
-        command: List[str],
-        chained_commands: List[List[str]],
-    ) -> Optional[str]:
+    def validate_tools(self, steps: Sequence[Step]) -> Optional[str]:
         """Validate that all required tools are available for command execution.
 
-        Checks both main and chained commands for required tools, ensuring
-        all dependencies are installed before attempting conversion.
+        Checks the program of every command in every step, so a tool is
+        reported once however many steps use it. Shell builtins are not tools.
 
         Args:
-            command: Main command list to validate.
-            chained_commands: List of chained command lists to validate.
+            steps: The commands the conversion will run.
 
         Returns:
             Optional[str]: Error message if any required tools are missing,
@@ -252,55 +220,30 @@ class ConversionManager:
         Examples:
             >>> manager = ConversionManager()
             >>> error = manager.validate_tools(
-            ...     ["ffmpeg", "-i", "input.mp4", "output.mp3"],
-            ...     []
+            ...     [Step.from_argv(["ffmpeg", "-i", "input.mp4", "output.mp3"])]
             ... )
             >>> if error:
             ...     print(f"Missing tool: {error}")
         """
-        missing_tools = []
+        missing_tools = {}
 
-        def check_tool(tool_name: str):
-            if tool_name in self.SHELL_BUILTINS:
-                return
-            install_command = dependency_manager.get_install_instructions(tool_name)
-            if install_command:
-                missing_tools.append((tool_name, install_command))
-
-        if command:
-            if len(command) == 1 and CommandParser.is_shell_command(command[0]):
-                tools = CommandParser.extract_tools_from_shell(command[0])
-                for tool in tools:
-                    check_tool(tool)
-            elif len(command) == 2 and any(op in command[1] for op in SHELL_OPERATORS):
-                tools = CommandParser.extract_tools_from_shell(command[1])
-                for tool in tools:
-                    check_tool(tool)
-            else:
-                tool_name = command[0]
-                check_tool(tool_name)
-
-        if chained_commands:
-            for cmd in chained_commands:
-                if not cmd:
+        for step in steps:
+            for tool_name in step.executables:
+                if tool_name in SHELL_BUILTINS or tool_name in missing_tools:
                     continue
-                if len(cmd) == 2 and any(op in cmd[1] for op in SHELL_OPERATORS):
-                    tools = CommandParser.extract_tools_from_shell(cmd[1])
-                    for tool in tools:
-                        check_tool(tool)
-                else:
-                    tool_name = cmd[0]
-                    check_tool(tool_name)
+                install_command = dependency_manager.get_install_instructions(tool_name)
+                if install_command:
+                    missing_tools[tool_name] = install_command
+
+        if len(missing_tools) == 1:
+            ((tool_name, install_command),) = missing_tools.items()
+            return self._format_missing_tool_error(tool_name, install_command)
 
         if missing_tools:
-            if len(missing_tools) == 1:
-                tool_name, install_command = missing_tools[0]
-                return self._format_missing_tool_error(tool_name, install_command)
-            else:
-                error_parts = ["Missing required tools:"]
-                for tool_name, install_command in missing_tools:
-                    error_parts.append(f"• {tool_name}: {install_command}")
-                return "\n".join(error_parts)
+            error_parts = ["Missing required tools:"]
+            for tool_name, install_command in missing_tools.items():
+                error_parts.append(f"• {tool_name}: {install_command}")
+            return "\n".join(error_parts)
 
         return None
 

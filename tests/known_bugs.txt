@@ -72,93 +72,28 @@ tests/config/test_settings.py::TestSpecialRules::test_find_with_null_special_rul
 tests/config/test_shipped_settings.py::TestFormatSettings::test_alias_is_itself_a_supported_format[MK3D]
 tests/config/test_shipped_settings.py::TestFormatSettings::test_default_format_belongs_to_its_group[PRESENTATION-PDF]
 tests/config/test_shipped_settings.py::TestRuleSections::test_by_target_key_is_a_format_of_a_matching_group[video_rules-FLV]
-tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[office_rules.default]
-tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[presentation_rules.default]
-tests/config/test_shipped_settings.py::TestTemplates::test_command_builder_resolves_every_placeholder[spreadsheet_rules.default]
-tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[ar]
-tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[convert]
-tests/config/test_shipped_settings.py::TestTemplates::test_tool_has_install_instructions[lzma]
-
-# tests/converters/helpers/test_commands.py
-tests/converters/helpers/test_commands.py::TestAwkwardNameRoundTrip::test_python_script_context_round_trips_awkward_names[double_quote]
-tests/converters/helpers/test_commands.py::TestExtractToolsFromShell::test_absolute_path_executable_after_an_operator_is_reported
-tests/converters/helpers/test_commands.py::TestExtractToolsFromShell::test_absolute_path_executable_is_reported
-tests/converters/helpers/test_commands.py::TestExtractToolsFromShell::test_chain_separator_inside_a_quoted_file_name_is_not_a_chain
-tests/converters/helpers/test_commands.py::TestExtractToolsFromShell::test_double_quoted_pipe_is_not_a_pipeline
-tests/converters/helpers/test_commands.py::TestExtractToolsFromShell::test_pipe_inside_a_quoted_file_name_is_not_a_pipeline
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_double_quotes_is_ignored
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[ < ]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[ << ]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[ > ]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[ >> ]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[ | ]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[&&]
-tests/converters/helpers/test_commands.py::TestIsShellCommand::test_operator_inside_single_quotes_is_ignored[||]
-tests/converters/helpers/test_commands.py::TestSplitChainedCommands::test_separator_inside_a_quoted_argument_does_not_split
-tests/converters/helpers/test_commands.py::TestSubstituteWithEscaping::test_backslash_in_a_name_survives_a_python_script_context
 
 # tests/converters/helpers/test_conversion_manager.py
 tests/converters/helpers/test_conversion_manager.py::TestDangerousCommandConfirmation::test_failing_dialog_does_not_block_the_worker_forever
-tests/converters/helpers/test_conversion_manager.py::TestValidateTools::test_a_tool_used_by_several_steps_is_reported_once
-tests/converters/helpers/test_conversion_manager.py::TestValidateTools::test_file_name_with_a_pipe_in_a_two_element_step_checks_only_the_tool[Artist | Title]
-tests/converters/helpers/test_conversion_manager.py::TestValidateTools::test_file_name_with_a_pipe_in_a_two_element_step_checks_only_the_tool[Rock|Pop]
-tests/converters/helpers/test_conversion_manager.py::TestValidateTools::test_plain_step_with_a_pipe_in_its_argument_does_not_invent_a_tool
-tests/converters/helpers/test_conversion_manager.py::TestValidateTools::test_quoted_file_name_with_a_pipe_does_not_invent_a_tool
-tests/converters/helpers/test_conversion_manager.py::test_validation_accepts_every_tool_for_awkward_file_names[pipe]
 
 # tests/converters/helpers/test_execution.py
-tests/converters/helpers/test_execution.py::TestExecuteChainedCommands::test_awkward_file_name_in_a_two_element_step_stays_one_argument[pipe]
-tests/converters/helpers/test_execution.py::TestExecuteChainedCommands::test_awkward_file_name_in_a_two_element_step_stays_one_argument[tight_pipe]
-tests/converters/helpers/test_execution.py::TestExecuteChainedCommands::test_cancelling_a_running_step_is_reported_as_a_cancellation
-tests/converters/helpers/test_execution.py::TestExecuteSingleCommand::test_cancelling_also_stops_the_children_of_the_command[shell-chain]
-tests/converters/helpers/test_execution.py::TestExecuteSingleCommand::test_cancelling_also_stops_the_children_of_the_command[shell-string]
-tests/converters/helpers/test_execution.py::TestExecuteSingleCommand::test_cancelling_also_stops_the_children_of_the_command[wrapper-script]
-tests/converters/helpers/test_execution.py::TestExecuteSingleCommand::test_output_that_is_not_valid_utf8_does_not_block_the_tool
-tests/converters/helpers/test_execution.py::TestExecuteSingleCommand::test_shell_pair_executes_the_shell_string
+tests/converters/helpers/test_execution.py::TestExecuteSingleStep::test_cancelling_also_stops_the_children_of_the_command[shell-chain]
+tests/converters/helpers/test_execution.py::TestExecuteSingleStep::test_cancelling_also_stops_the_children_of_the_command[shell-string]
+tests/converters/helpers/test_execution.py::TestExecuteSingleStep::test_cancelling_also_stops_the_children_of_the_command[wrapper-script]
+tests/converters/helpers/test_execution.py::TestExecuteSingleStep::test_output_that_is_not_valid_utf8_does_not_block_the_tool
 
 # tests/converters/helpers/test_file_manager.py
 tests/converters/helpers/test_file_manager.py::TestDeleteTargetFile::test_missing_target_never_deletes_a_same_named_file_next_to_the_source
-
-# tests/converters/helpers/test_sanitizer.py
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_argument_vector_elements_are_not_split[and]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_argument_vector_elements_are_not_split[or]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_argument_vector_elements_are_not_split[pipe]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_argument_vector_elements_are_not_split[semi]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_text_after_a_quoted_separator_is_not_taken_for_a_command[and]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_text_after_a_quoted_separator_is_not_taken_for_a_command[or]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_text_after_a_quoted_separator_is_not_taken_for_a_command[pipe]
-tests/converters/helpers/test_sanitizer.py::TestQuotedSeparators::test_text_after_a_quoted_separator_is_not_taken_for_a_command[semi]
 
 # tests/converters/helpers/test_temp_file.py
 tests/converters/helpers/test_temp_file.py::TestClassDefaults::test_directory_prefix_setting_names_temporary_directories
 
 # tests/converters/helpers/test_template_processor.py
-tests/converters/helpers/test_template_processor.py::TestCommandParsing::test_chain_separator_inside_a_file_name_is_not_a_chain
-tests/converters/helpers/test_template_processor.py::TestCommandParsing::test_chained_steps_keep_awkward_file_names_intact[pipe]
-tests/converters/helpers/test_template_processor.py::TestEdgeCases::test_blank_template_is_not_reported_as_used
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[ampersand]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[apostrophe]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[brackets]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[dollar]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[double_quote]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[parentheses]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[percent]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[pipe]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[space]
-tests/converters/helpers/test_template_processor.py::TestFileValidationInjection::test_check_names_the_exact_intermediate_file[unicode]
 tests/converters/helpers/test_template_processor.py::TestTempResources::test_temp_file_and_dir_together_are_both_cleaned_up
-tests/converters/helpers/test_template_processor.py::TestTemplateErrors::test_unparsable_single_command_is_not_reported_as_a_success
-
-# tests/converters/helpers/test_tool_validator.py
-tests/converters/helpers/test_tool_validator.py::TestCheckChainedCommands::test_shell_builtins_are_not_treated_as_tools
-tests/converters/helpers/test_tool_validator.py::TestCheckShellCommand::test_pipe_inside_a_quoted_file_name_does_not_require_another_tool
 
 # tests/converters/test_base.py
 tests/converters/test_base.py::TestCancellation::test_cancel_method_kills_the_tool_process
 tests/converters/test_base.py::TestCancellation::test_cancel_method_stops_a_running_tool
-tests/converters/test_base.py::TestConvertInBatchMode::test_awkward_file_names_convert_through_libreoffice[parentheses]
-tests/converters/test_base.py::TestConvertInBatchMode::test_awkward_file_names_convert_through_libreoffice[space]
-tests/converters/test_base.py::TestConvertInBatchMode::test_awkward_file_names_convert_through_libreoffice[unicode]
 tests/converters/test_base.py::TestErrorReporting::test_interactive_dialog_names_every_missing_tool
 tests/converters/test_base.py::TestErrorReporting::test_second_failure_reports_its_own_error
 
@@ -167,8 +102,6 @@ tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[photo.
 tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[photo.jpg-XYZ]
 tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[photo.jpg-]
 tests/core/test_factory.py::TestUnsupportedConversions::test_returns_none[unknown.foo-PNG]
-
-# tests/integration/test_real_tools.py
 
 # tests/test_main.py
 tests/test_main.py::TestMain::test_failed_conversion_gives_a_failing_exit_status[many]
@@ -202,15 +135,6 @@ tests/ui/test_dialogs.py::TestSelectDropdownDialogWindow::test_any_iterable_of_c
 # tests/ui/test_notifications.py
 tests/ui/test_notifications.py::TestSendNotification::test_other_os_errors_do_not_break_the_caller[argument-list]
 tests/ui/test_notifications.py::TestSendNotification::test_other_os_errors_do_not_break_the_caller[permission-denied]
-
-# tests/utils/test_dependencies.py
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_every_tool_run_by_the_shipped_templates_has_an_install_command[ar]
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_every_tool_run_by_the_shipped_templates_has_an_install_command[convert]
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_every_tool_run_by_the_shipped_templates_has_an_install_command[lzma]
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_tools_named_differently_from_their_package_resolve_to_it[ar-from-binutils]
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_tools_named_differently_from_their_package_resolve_to_it[convert-from-imagemagick]
-tests/utils/test_dependencies.py::TestGetInstallCommand::test_tools_named_differently_from_their_package_resolve_to_it[lzma-from-xz-utils]
-tests/utils/test_dependencies.py::TestGetInstallInstructions::test_missing_convert_gets_the_imagemagick_install_command
 
 # tests/utils/test_usage_tracker.py
 tests/utils/test_usage_tracker.py::TestInitialisation::test_history_that_is_not_an_object_starts_empty[boolean]

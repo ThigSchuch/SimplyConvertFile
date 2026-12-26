@@ -5,7 +5,7 @@ import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Iterator, List, Optional
 from unittest.mock import MagicMock
 
 import pytest
@@ -15,6 +15,7 @@ from converters.support import (
     run_with_deadline,
 )
 
+from simplyconvertfile.converters.helpers.commands import Step
 from simplyconvertfile.converters.helpers.execution import (
     CommandExecutionResult,
     CommandExecutor,
@@ -79,30 +80,16 @@ def failed_result(cancelled: bool = False, command: str = "step") -> SubprocessR
     return SubprocessResult(returncode=-1, stderr=message, command=command)
 
 
-def steps_from_calls(calls: List[Tuple[Any, bool]]) -> List[List[str]]:
-    """Turn recorded ``run_cancellable_command`` calls into argument lists.
+def plain(*argv: str) -> Step:
+    """Build a step that runs the given program and arguments directly.
 
     Args:
-        calls: Pairs of ``(command, shell)`` as the executor passed them.
+        *argv: The executable followed by its arguments.
 
     Returns:
-        List[List[str]]: One argument list per step; shell strings are split with
-            ``shlex`` and at the ``&&`` separators.
+        Step: The step.
     """
-    steps: List[List[str]] = []
-    for command, _ in calls:
-        if not isinstance(command, str):
-            steps.append(list(command))
-            continue
-        current: List[str] = []
-        for token in shlex.split(command):
-            if token == "&&":
-                steps.append(current)
-                current = []
-            else:
-                current.append(token)
-        steps.append(current)
-    return steps
+    return Step.from_argv(argv)
 
 
 class TestCommandExecutionResult:
@@ -197,15 +184,12 @@ class TestExecutorSetup:
         assert executor.batch_mode is True
 
 
-class TestExecuteSingleCommand:
-    """Execution of one command with the safety gate and cancellation."""
+class TestExecuteSingleStep:
+    """Execution of one step with the safety gate and cancellation."""
 
-    @pytest.mark.parametrize("command", [[], ""], ids=["empty-list", "empty-string"])
-    def test_empty_command_is_rejected(
-        self, command: Any, popen_spy: MagicMock
-    ) -> None:
+    def test_no_steps_are_rejected(self, popen_spy: MagicMock) -> None:
         """Nothing is started and the result explains why."""
-        result = CommandExecutor().execute_single_command(command)
+        result = CommandExecutor().execute_steps([])
 
         assert result.success is False
         assert result.error_message == text.Operations.EMPTY_COMMAND_MESSAGE
@@ -219,7 +203,7 @@ class TestExecuteSingleCommand:
         """A cancel request seen at the start returns a cancelled result."""
         executor = CommandExecutor(cancel_check=lambda: True)
 
-        result = executor.execute_single_command(["echo", "never"])
+        result = executor.execute_steps([plain("echo", "never")])
 
         assert result.success is False
         assert result.cancelled is True
@@ -227,8 +211,8 @@ class TestExecuteSingleCommand:
         popen_spy.assert_not_called()
 
     def test_successful_command_reports_the_command_line(self) -> None:
-        """A zero exit status gives success, no message and the joined command."""
-        result = CommandExecutor().execute_single_command(["echo", "hello"])
+        """A zero exit status gives success, no message and the command."""
+        result = CommandExecutor().execute_steps([plain("echo", "hello")])
 
         assert result.success is True
         assert result.error_message is None
@@ -237,27 +221,27 @@ class TestExecuteSingleCommand:
 
     def test_failure_returns_the_captured_stderr(self) -> None:
         """A non-zero exit status gives failure with the tool's error text."""
-        command = ["sh", "-c", "echo err >&2; exit 3"]
+        step = plain("sh", "-c", "echo err >&2; exit 3")
 
-        result = CommandExecutor().execute_single_command(command)
+        result = CommandExecutor().execute_steps([step])
 
         assert result.success is False
         assert result.error_message == "err\n"
-        assert result.command == "sh -c echo err >&2; exit 3"
+        assert result.command == "sh -c 'echo err >&2; exit 3'"
         assert result.cancelled is False
 
     def test_failure_without_stderr_falls_back_to_stdout(self) -> None:
         """Tools that report errors on stdout still produce a useful message."""
-        command = ["sh", "-c", "echo only-out; exit 4"]
+        step = plain("sh", "-c", "echo only-out; exit 4")
 
-        result = CommandExecutor().execute_single_command(command)
+        result = CommandExecutor().execute_steps([step])
 
         assert result.success is False
         assert result.error_message == "only-out\n"
 
     def test_failure_without_any_output_uses_the_generic_message(self) -> None:
         """A silent failure still yields a non-empty message."""
-        result = CommandExecutor().execute_single_command(["false"])
+        result = CommandExecutor().execute_steps([plain("false")])
 
         assert result.success is False
         assert result.error_message == text.Operations.FAILED_MESSAGE
@@ -266,7 +250,7 @@ class TestExecuteSingleCommand:
         """A tool that is not installed becomes a failed result, not an exception."""
         name = "scf-definitely-missing-tool"
 
-        result = CommandExecutor().execute_single_command([name])
+        result = CommandExecutor().execute_steps([plain(name)])
 
         assert result.success is False
         assert name in result.error_message
@@ -281,39 +265,45 @@ class TestExecuteSingleCommand:
         script.write_text("#!/bin/sh\n")
         script.chmod(0o644)
 
-        result = CommandExecutor().execute_single_command([str(script)])
+        result = CommandExecutor().execute_steps([plain(str(script))])
 
         assert result.success is False
         assert "Permission denied" in result.error_message
 
-    def test_shell_string_runs_through_the_shell(self, tmp_path: Path) -> None:
-        """A string with shell=True gets redirections and operators."""
+    def test_redirect_step_runs_through_the_shell(self, tmp_path: Path) -> None:
+        """A step with a redirect gets a shell."""
         marker = tmp_path / "marker.txt"
-        command = f"echo done > {shlex.quote(str(marker))}"
+        step = Step.parse(f"echo done > {shlex.quote(str(marker))}")
 
-        result = CommandExecutor().execute_single_command(command, shell=True)
+        result = CommandExecutor().execute_steps([step])
 
         assert result.success is True
-        assert result.command == command
+        assert result.command == step.command_line
         assert marker.read_text() == "done\n"
 
-    def test_shell_pair_reports_the_shell_string_as_the_command(self) -> None:
-        """For a ``[tool, command string]`` pair the string is what gets reported."""
-        pair = ["echo", "echo hi && echo there"]
+    def test_pipeline_step_runs_through_the_shell(self, tmp_path: Path) -> None:
+        """Pipes connect the commands of one step."""
+        output = tmp_path / "upper.txt"
+        step = Step.parse(f"echo abc | tr a-z A-Z > {shlex.quote(str(output))}")
 
-        result = CommandExecutor().execute_single_command(pair, shell=True)
+        result = CommandExecutor().execute_steps([step])
 
         assert result.success is True
-        assert result.command == "echo hi && echo there"
+        assert output.read_text() == "ABC\n"
 
-    def test_shell_pair_executes_the_shell_string(self, tmp_path: Path) -> None:
-        """The command string of a pair is what runs, not just the tool name."""
-        marker = tmp_path / "marker.txt"
-        pair = ["sh", f"echo done > {shlex.quote(str(marker))}"]
+    def test_file_names_with_shell_characters_stay_one_argument(
+        self, tmp_path: Path, pipeline_stem: str
+    ) -> None:
+        """Quoting keeps awkward names whole inside a shell step."""
+        output = tmp_path / f"{pipeline_stem}.txt"
+        step = Step(
+            Step.parse("echo hi >").tokens + Step.from_argv([str(output)]).tokens
+        )
 
-        CommandExecutor().execute_single_command(pair, shell=True)
+        result = CommandExecutor().execute_steps([step])
 
-        assert marker.exists()
+        assert result.success is True
+        assert output.read_text() == "hi\n"
 
     def test_cancelling_a_running_command_kills_it_quickly(
         self, cancel_after: Callable[[float], Callable[[], bool]]
@@ -322,7 +312,7 @@ class TestExecuteSingleCommand:
         executor = CommandExecutor(cancel_check=cancel_after(0.1))
         started = time.monotonic()
 
-        result = executor.execute_single_command(["sleep", "10"])
+        result = executor.execute_steps([plain("sleep", "10")])
 
         assert time.monotonic() - started < 2.0
         assert result.success is False
@@ -348,12 +338,12 @@ class TestExecuteSingleCommand:
 
         if launcher == "wrapper-script":
             fake_bin("wrapper", background)
-            executor.execute_single_command(["wrapper"])
+            executor.execute_steps([plain("wrapper")])
         elif launcher == "shell-string":
-            executor.execute_single_command(background, shell=True)
+            executor.execute_steps([plain("sh", "-c", background)])
         else:
-            executor.execute_chained_commands(
-                [["cd", str(tmp_path)], ["sh", "-c", background]], {"cd"}
+            executor.execute_steps(
+                [plain("cd", str(tmp_path)), plain("sh", "-c", background)]
             )
 
         assert not marker.exists()
@@ -364,7 +354,7 @@ class TestExecuteSingleCommand:
         executor = CommandExecutor()
 
         outcome = run_with_deadline(
-            lambda: executor.execute_single_command(["python3", "-c", code])
+            lambda: executor.execute_steps([plain("python3", "-c", code)])
         )
 
         assert outcome.finished
@@ -417,11 +407,10 @@ class TestRunCancellableCommand:
         ("command", "shell", "expected"),
         [
             (["echo", "hi"], False, "echo hi"),
-            (["echo", "hi"], True, "hi"),
-            (["echo", "a", "b"], True, "echo a b"),
+            (["echo", "a b", "it's"], False, "echo 'a b' 'it'\"'\"'s'"),
             ("echo hi", True, "echo hi"),
         ],
-        ids=["list", "pair-with-shell", "longer-list-with-shell", "string"],
+        ids=["list", "list-with-quoting", "string"],
     )
     def test_command_string_reported_for_each_form(
         self, command: Any, shell: bool, expected: str
@@ -549,47 +538,29 @@ class TestCancellationState:
         check.assert_not_called()
 
 
-class TestExecuteChainedCommands:
+class TestExecuteSeveralSteps:
     """Sequential execution of several steps."""
 
-    def test_empty_chain_is_rejected(self) -> None:
-        """There is nothing to run."""
-        result = CommandExecutor().execute_chained_commands([])
-
-        assert result.success is False
-        assert result.error_message == "No commands to execute"
-
-    def test_cancelled_chain_does_not_start(self, popen_spy: MagicMock) -> None:
-        """A cancel request seen at the start returns a cancelled result."""
-        executor = CommandExecutor(cancel_check=lambda: True)
-
-        result = executor.execute_chained_commands([["echo", "x"]])
-
-        assert result.cancelled is True
-        assert result.success is False
-        assert result.error_message == "Operation cancelled"
-        popen_spy.assert_not_called()
-
-    def test_regular_chain_runs_every_step_in_order(self, tmp_path: Path) -> None:
-        """Without builtins or operators each step is a separate process."""
+    def test_every_step_runs_in_order(self, tmp_path: Path) -> None:
+        """Each step is a separate process."""
         first = tmp_path / "first"
         second = tmp_path / "second"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["touch", str(first)], ["cp", str(first), str(second)]]
+        result = CommandExecutor().execute_steps(
+            [plain("touch", str(first)), plain("cp", str(first), str(second))]
         )
 
         assert result.success is True
         assert result.error_message is None
-        assert result.command is None
+        assert result.command == shlex.join(["cp", str(first), str(second)])
         assert second.exists()
 
     def test_progress_callback_is_called_before_each_step(self) -> None:
         """The callback receives the zero-based index, the total and a label."""
         callback = MagicMock()
 
-        CommandExecutor().execute_chained_commands(
-            [["true"], ["true"]], progress_callback=callback
+        CommandExecutor().execute_steps(
+            [plain("true"), plain("true")], progress_callback=callback
         )
 
         assert callback.call_args_list == [
@@ -601,8 +572,8 @@ class TestExecuteChainedCommands:
         """Later steps are not started and the message names the failing step."""
         marker = tmp_path / "must-not-exist"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["true"], ["false"], ["touch", str(marker)]]
+        result = CommandExecutor().execute_steps(
+            [plain("true"), plain("false"), plain("touch", str(marker))]
         )
 
         assert result.success is False
@@ -619,31 +590,34 @@ class TestExecuteChainedCommands:
 
     def test_failing_step_message_includes_the_tool_error(self) -> None:
         """The error text of the step is part of the message."""
-        step = ["sh", "-c", "echo broken >&2; exit 5"]
+        failing = plain("sh", "-c", "echo broken >&2; exit 5")
 
-        result = CommandExecutor().execute_chained_commands([step])
+        result = CommandExecutor().execute_steps([plain("true"), failing])
 
-        assert "Step 1/1 failed." in result.error_message
+        assert "Step 2/2 failed." in result.error_message
         assert "Error: broken" in result.error_message
-        assert "Command: sh -c echo broken >&2; exit 5" in result.error_message
+        assert "Command: sh -c 'echo broken >&2; exit 5'" in result.error_message
 
     @pytest.mark.parametrize(
         ("previous_step", "previous_output"),
         [
-            (["sh", "-c", "echo conversion exploded >&2"], "conversion exploded\n"),
-            (["echo", "hello"], "hello\n"),
-            (["true"], text.Operations.FAILED_MESSAGE),
+            (
+                plain("sh", "-c", "echo conversion exploded >&2"),
+                "conversion exploded\n",
+            ),
+            (plain("echo", "hello"), "hello\n"),
+            (plain("true"), text.Operations.FAILED_MESSAGE),
         ],
         ids=["stderr", "stdout", "no-output"],
     )
     def test_failed_validation_step_reports_the_previous_step_output(
-        self, tmp_path: Path, previous_step: List[str], previous_output: str
+        self, tmp_path: Path, previous_step: Step, previous_output: str
     ) -> None:
         """A failing ``test -f`` after another step blames the previous step."""
         missing = tmp_path / "output.pdf"
 
-        result = CommandExecutor().execute_chained_commands(
-            [previous_step, ["test", "-f", str(missing)]]
+        result = CommandExecutor().execute_steps(
+            [previous_step, plain("test", "-f", str(missing))]
         )
 
         assert result.success is False
@@ -659,18 +633,18 @@ class TestExecuteChainedCommands:
         """Without a previous step there is nobody to blame."""
         missing = tmp_path / "output.pdf"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["test", "-f", str(missing)]]
+        result = CommandExecutor().execute_steps(
+            [plain("test", "-f", str(missing)), plain("true")]
         )
 
-        assert result.error_message.startswith("Step 1/1 failed.")
+        assert result.error_message.startswith("Step 1/2 failed.")
 
     def test_failing_directory_check_is_an_ordinary_failure(
         self, tmp_path: Path
     ) -> None:
         """Only ``test -f`` gets the file validation message."""
-        result = CommandExecutor().execute_chained_commands(
-            [["true"], ["test", "-d", str(tmp_path / "missing")]]
+        result = CommandExecutor().execute_steps(
+            [plain("true"), plain("test", "-d", str(tmp_path / "missing"))]
         )
 
         assert result.error_message.startswith("Step 2/2 failed.")
@@ -681,58 +655,114 @@ class TestExecuteChainedCommands:
         """An existing file satisfies ``test -f``."""
         made = tmp_path / "made"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["touch", str(made)], ["test", "-f", str(made)]]
+        result = CommandExecutor().execute_steps(
+            [plain("touch", str(made)), plain("test", "-f", str(made))]
         )
 
         assert result.success is True
 
-    def test_cd_builtin_runs_the_whole_chain_as_one_shell_command(
+    def test_cd_changes_the_directory_of_the_following_steps(
         self, tmp_path: Path
     ) -> None:
-        """The directory change must apply to the steps that follow it."""
+        """The directory change applies to the steps that follow it."""
         workdir = tmp_path / "work"
         workdir.mkdir()
 
-        result = CommandExecutor().execute_chained_commands(
-            [["cd", str(workdir)], ["touch", "created.txt"]], {"cd"}
+        result = CommandExecutor().execute_steps(
+            [plain("cd", str(workdir)), plain("touch", "created.txt")]
         )
 
         assert result.success is True
         assert (workdir / "created.txt").exists()
-        assert result.command == f"cd {shlex.quote(str(workdir))} && touch created.txt"
+        assert result.command == "touch created.txt"
 
-    def test_operator_in_the_second_element_runs_through_the_shell(
+    def test_cd_does_not_start_a_process(
+        self, tmp_path: Path, popen_spy: MagicMock
+    ) -> None:
+        """A directory change is made by the executor itself."""
+        result = CommandExecutor().execute_steps([plain("cd", str(tmp_path))])
+
+        assert result.success is True
+        popen_spy.assert_not_called()
+
+    def test_cd_steps_stack_relative_directories(self, tmp_path: Path) -> None:
+        """A relative ``cd`` starts where the last one ended."""
+        (tmp_path / "outer" / "inner").mkdir(parents=True)
+
+        result = CommandExecutor().execute_steps(
+            [
+                plain("cd", str(tmp_path)),
+                plain("cd", "outer"),
+                plain("cd", "inner"),
+                plain("touch", "made.txt"),
+            ]
+        )
+
+        assert result.success is True
+        assert (tmp_path / "outer" / "inner" / "made.txt").exists()
+
+    def test_cd_with_a_name_that_needs_quoting(self, tmp_path: Path) -> None:
+        """Awkward folder names are not interpreted."""
+        workdir = tmp_path / "it's a (dir) & $HOME"
+        workdir.mkdir()
+
+        result = CommandExecutor().execute_steps(
+            [plain("cd", str(workdir)), plain("touch", "made.txt")]
+        )
+
+        assert result.success is True
+        assert (workdir / "made.txt").exists()
+
+    def test_cd_into_a_missing_directory_fails_the_chain(self, tmp_path: Path) -> None:
+        """The steps after a failed ``cd`` never run."""
+        missing = tmp_path / "missing-dir"
+        marker = tmp_path / "must-not-exist"
+
+        result = CommandExecutor().execute_steps(
+            [plain("cd", str(missing)), plain("touch", str(marker))]
+        )
+
+        assert result.success is False
+        assert str(missing) in result.error_message
+        assert "No such file or directory" in result.error_message
+        assert not marker.exists()
+
+    def test_shell_steps_run_in_the_changed_directory(self, tmp_path: Path) -> None:
+        """A pipeline after ``cd`` sees the new directory."""
+        result = CommandExecutor().execute_steps(
+            [plain("cd", str(tmp_path)), Step.parse("echo piped | cat > out.txt")]
+        )
+
+        assert result.success is True
+        assert (tmp_path / "out.txt").read_text() == "piped\n"
+
+    def test_a_builtin_runs_the_whole_chain_as_one_shell_script(
         self, tmp_path: Path
     ) -> None:
-        """A ``[tool, command string]`` step with an operator is a shell command."""
-        output = tmp_path / "upper.txt"
-        step = ["echo", f"echo abc | tr a-z A-Z > {shlex.quote(str(output))}"]
+        """``export`` only lives inside one shell, so the chain shares it."""
+        marker = tmp_path / "marker.txt"
 
-        result = CommandExecutor().execute_chained_commands([step])
-
-        assert result.success is True
-        assert output.read_text() == "ABC\n"
-
-    def test_shell_chain_mixes_plain_and_shell_steps(self, tmp_path: Path) -> None:
-        """Plain steps are quoted and pair steps are used as written."""
-        output = tmp_path / "out.txt"
-        steps = [
-            ["cd", str(tmp_path)],
-            ["echo", f"echo piped | cat > {shlex.quote(str(output))}"],
-        ]
-
-        result = CommandExecutor().execute_chained_commands(steps, {"cd"})
+        result = CommandExecutor().execute_steps(
+            [
+                plain("export", "SCF_MARK=value"),
+                plain("sh", "-c", 'echo "$SCF_MARK" > "$0"', str(marker)),
+            ]
+        )
 
         assert result.success is True
-        assert output.read_text() == "piped\n"
+        assert marker.read_text() == "value\n"
+        assert result.command.startswith("export SCF_MARK=value && sh -c ")
 
-    def test_shell_chain_stops_at_the_first_failure(self, tmp_path: Path) -> None:
+    def test_script_chain_stops_at_the_first_failure(self, tmp_path: Path) -> None:
         """Steps after the failing one never run."""
         marker = tmp_path / "must-not-exist"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["cd", str(tmp_path)], ["false"], ["touch", str(marker)]], {"cd"}
+        result = CommandExecutor().execute_steps(
+            [
+                plain("export", "A=1"),
+                plain("false"),
+                plain("touch", str(marker)),
+            ]
         )
 
         assert result.success is False
@@ -740,18 +770,7 @@ class TestExecuteChainedCommands:
         assert result.cancelled is False
         assert not marker.exists()
 
-    def test_shell_chain_failure_reports_the_shell_error(self, tmp_path: Path) -> None:
-        """The shell's own message reaches the result."""
-        missing = tmp_path / "missing-dir"
-
-        result = CommandExecutor().execute_chained_commands(
-            [["cd", str(missing)], ["true"]], {"cd"}
-        )
-
-        assert result.success is False
-        assert str(missing) in result.error_message
-
-    def test_shell_chain_reports_a_cancellation(
+    def test_script_chain_reports_a_cancellation(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """The cancelled flag of the executor is copied to the result."""
@@ -765,7 +784,7 @@ class TestExecuteChainedCommands:
             CommandExecutor, "run_cancellable_command", staticmethod(fake_run)
         )
 
-        result = executor.execute_chained_commands([["cd", "/"], ["true"]], {"cd"})
+        result = executor.execute_steps([plain("export", "A=1"), plain("true")])
 
         assert result.success is False
         assert result.cancelled is True
@@ -786,7 +805,7 @@ class TestExecuteChainedCommands:
             CommandExecutor, "run_cancellable_command", staticmethod(fake_run)
         )
 
-        result = executor.execute_chained_commands([["true"], ["true"], ["true"]])
+        result = executor.execute_steps([plain("true"), plain("true"), plain("true")])
 
         assert started == [["true"]]
         assert result.cancelled is True
@@ -798,7 +817,7 @@ class TestExecuteChainedCommands:
         """Cancelling in the middle of a step must not look like a step failure."""
         executor = CommandExecutor(cancel_check=cancel_after(0.1))
 
-        result = executor.execute_chained_commands([["sleep", "10"], ["true"]])
+        result = executor.execute_steps([plain("sleep", "10"), plain("true")])
 
         assert result.success is False
         assert result.cancelled is True
@@ -806,12 +825,12 @@ class TestExecuteChainedCommands:
     @pytest.mark.parametrize(
         "stem", list(AWKWARD_STEMS.values()), ids=list(AWKWARD_STEMS)
     )
-    def test_awkward_file_name_in_a_two_element_step_stays_one_argument(
+    def test_awkward_file_name_stays_one_argument(
         self, stem: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         """Ordinary file names must not change how a step is executed."""
         path = str(tmp_path / f"{stem}.txt")
-        calls: List[Tuple[Any, bool]] = []
+        calls: List[Any] = []
 
         def record(
             command: Any, shell: bool = False, **options: Any
@@ -823,32 +842,48 @@ class TestExecuteChainedCommands:
             CommandExecutor, "run_cancellable_command", staticmethod(record)
         )
 
-        result = CommandExecutor().execute_chained_commands([["touch", path], ["true"]])
+        result = CommandExecutor().execute_steps([plain("touch", path), plain("true")])
 
         assert result.success is True
-        assert steps_from_calls(calls) == [["touch", path], ["true"]]
+        assert calls == [(["touch", path], False), (["true"], False)]
+
+    def test_each_step_runs_in_its_own_directory_state(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Steps before a ``cd`` run where the converter was started."""
+        recorded: List[Any] = []
+
+        def record(command: Any, **options: Any) -> SubprocessResult:
+            recorded.append(options.get("cwd"))
+            return SubprocessResult(returncode=0, command="recorded")
+
+        monkeypatch.setattr(
+            CommandExecutor, "run_cancellable_command", staticmethod(record)
+        )
+
+        CommandExecutor().execute_steps(
+            [plain("true"), plain("cd", str(tmp_path)), plain("true")]
+        )
+
+        assert recorded == [None, tmp_path]
 
 
 class TestCommandSafety:
     """The dangerous command gate in front of every execution."""
 
     @pytest.mark.parametrize(
-        "command",
+        "step",
         [
-            "ffmpeg -i in.mp4 out.mp3",
-            ["convert", "in.png", "out.jpg"],
-            ["convert", "convert in.png out.jpg"],
-            "cd /tmp && 7z a out.7z .",
+            Step.parse("ffmpeg -i in.mp4 out.mp3"),
+            Step.from_argv(["convert", "in.png", "out.jpg"]),
+            Step.parse("tar -cf - . | lzma -c > out.tar.lzma"),
+            Step.parse("cd /tmp"),
         ],
-        ids=["string", "list", "pair", "chain-string"],
+        ids=["parsed", "argv", "pipeline", "cd"],
     )
-    def test_safe_commands_pass(self, command: Any) -> None:
+    def test_safe_steps_pass(self, step: Step) -> None:
         """Ordinary conversion commands are not blocked."""
-        assert CommandExecutor()._check_command_safety(command) is None
-
-    def test_non_list_sequences_are_checked_as_text(self) -> None:
-        """Other types are converted to text before the check."""
-        assert CommandExecutor()._check_command_safety(("echo", "x")) is None
+        assert CommandExecutor()._check_step_safety(step) is None
 
     @pytest.mark.parametrize(
         "executable",
@@ -870,7 +905,7 @@ class TestCommandSafety:
         self, executable: str, popen_spy: MagicMock
     ) -> None:
         """Blocked commands fail immediately with the security message."""
-        result = CommandExecutor().execute_single_command([executable, "--version"])
+        result = CommandExecutor().execute_steps([plain(executable, "--version")])
 
         assert result.success is False
         assert result.cancelled is False
@@ -880,7 +915,7 @@ class TestCommandSafety:
 
     def test_block_message_has_reason_and_command(self, popen_spy: MagicMock) -> None:
         """The message names the category and shows the full command."""
-        result = CommandExecutor().execute_single_command(["chmod", "--version"])
+        result = CommandExecutor().execute_steps([plain("chmod", "--version")])
 
         assert (
             result.error_message
@@ -890,15 +925,21 @@ class TestCommandSafety:
             )
         )
 
-    def test_blocked_shell_string_is_not_started(self, popen_spy: MagicMock) -> None:
-        """The gate also covers shell strings with several commands."""
-        command = "echo safe && chmod --version"
+    def test_blocked_shell_step_is_not_started(self, popen_spy: MagicMock) -> None:
+        """The gate also covers the later stages of a pipeline."""
+        step = Step.parse("echo safe | chmod --version")
 
-        result = CommandExecutor().execute_single_command(command, shell=True)
+        result = CommandExecutor().execute_steps([step])
 
         assert result.success is False
         assert "chmod" in result.error_message
         popen_spy.assert_not_called()
+
+    def test_dangerous_word_in_an_argument_is_not_blocked(self) -> None:
+        """Only the executable is judged, so a file called ``rm`` is fine."""
+        step = plain("echo", "rm", "&&", "sudo")
+
+        assert CommandExecutor().execute_steps([step]).success is True
 
     def test_confirmed_command_is_executed(self) -> None:
         """With the setting on and a yes from the user the command runs."""
@@ -907,7 +948,7 @@ class TestCommandSafety:
             allow_dangerous_commands=True, dangerous_command_confirm_fn=confirm
         )
 
-        result = executor.execute_single_command(["chmod", "--version"])
+        result = executor.execute_steps([plain("chmod", "--version")])
 
         assert result.success is True
         confirm.assert_called_once_with(
@@ -923,7 +964,7 @@ class TestCommandSafety:
             allow_dangerous_commands=True, dangerous_command_confirm_fn=confirm
         )
 
-        result = executor.execute_single_command(["chmod", "--version"])
+        result = executor.execute_steps([plain("chmod", "--version")])
 
         assert result.success is False
         assert result.cancelled is True
@@ -935,7 +976,7 @@ class TestCommandSafety:
         """Allowing dangerous commands without a callback skips the question."""
         executor = CommandExecutor(allow_dangerous_commands=True)
 
-        result = executor.execute_single_command(["chmod", "--version"])
+        result = executor.execute_steps([plain("chmod", "--version")])
 
         assert result.success is True
 
@@ -946,49 +987,54 @@ class TestCommandSafety:
         confirm = MagicMock(return_value=True)
         executor = CommandExecutor(dangerous_command_confirm_fn=confirm)
 
-        result = executor.execute_single_command(["chmod", "--version"])
+        result = executor.execute_steps([plain("chmod", "--version")])
 
         assert result.success is False
         confirm.assert_not_called()
 
-    def test_regular_chain_checks_every_step_before_running_any(
-        self, tmp_path: Path
-    ) -> None:
+    def test_every_step_is_checked_before_running_any(self, tmp_path: Path) -> None:
         """A blocked later step must not leave earlier steps executed."""
         marker = tmp_path / "must-not-exist"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["touch", str(marker)], ["chmod", "--version"]]
+        result = CommandExecutor().execute_steps(
+            [plain("touch", str(marker)), plain("chmod", "--version")]
         )
 
         assert result.success is False
         assert "Blocked command 'chmod' detected" in result.error_message
         assert not marker.exists()
 
-    def test_shell_chain_checks_the_whole_command_before_running(
+    def test_script_chain_checks_every_step_before_running(
         self, tmp_path: Path
     ) -> None:
-        """The shell variant is checked as one string before it starts."""
+        """The one-shell variant is checked before the shell starts."""
         marker = tmp_path / "must-not-exist"
 
-        result = CommandExecutor().execute_chained_commands(
-            [["cd", str(tmp_path)], ["touch", str(marker)], ["chmod", "--version"]],
-            {"cd"},
+        result = CommandExecutor().execute_steps(
+            [
+                plain("export", "A=1"),
+                plain("touch", str(marker)),
+                plain("chmod", "--version"),
+            ]
         )
 
         assert result.success is False
         assert "Blocked command 'chmod' detected" in result.error_message
         assert not marker.exists()
 
-    def test_regular_chain_asks_once_per_dangerous_step(self) -> None:
+    def test_it_asks_once_per_dangerous_step(self) -> None:
         """Every dangerous step gets its own confirmation."""
         confirm = MagicMock(return_value=True)
         executor = CommandExecutor(
             allow_dangerous_commands=True, dangerous_command_confirm_fn=confirm
         )
 
-        result = executor.execute_chained_commands(
-            [["chmod", "--version"], ["true"], ["chown", "--version"]]
+        result = executor.execute_steps(
+            [
+                plain("chmod", "--version"),
+                plain("true"),
+                plain("chown", "--version"),
+            ]
         )
 
         assert result.success is True
@@ -997,26 +1043,22 @@ class TestCommandSafety:
             "chown --version",
         ]
 
-    def test_shell_chain_asks_once_for_the_whole_command(self, tmp_path: Path) -> None:
-        """The shell variant shows the complete command in one question."""
+    def test_script_chain_asks_once_per_dangerous_step(self) -> None:
+        """The one-shell variant shows only the dangerous step in the question."""
         confirm = MagicMock(return_value=True)
         executor = CommandExecutor(
             allow_dangerous_commands=True, dangerous_command_confirm_fn=confirm
         )
 
-        result = executor.execute_chained_commands(
-            [["cd", str(tmp_path)], ["chmod", "--version"]], {"cd"}
+        result = executor.execute_steps(
+            [plain("export", "A=1"), plain("chmod", "--version")]
         )
 
         assert result.success is True
         confirm.assert_called_once()
-        assert confirm.call_args.args[1] == (
-            f"cd {shlex.quote(str(tmp_path))} && chmod --version"
-        )
+        assert confirm.call_args.args[1] == "chmod --version"
 
-    def test_rejected_step_in_a_regular_chain_stops_everything(
-        self, tmp_path: Path
-    ) -> None:
+    def test_rejected_step_stops_everything(self, tmp_path: Path) -> None:
         """Declining one step cancels the chain before any step starts."""
         marker = tmp_path / "must-not-exist"
         executor = CommandExecutor(
@@ -1024,8 +1066,8 @@ class TestCommandSafety:
             dangerous_command_confirm_fn=MagicMock(return_value=False),
         )
 
-        result = executor.execute_chained_commands(
-            [["touch", str(marker)], ["chmod", "--version"]]
+        result = executor.execute_steps(
+            [plain("touch", str(marker)), plain("chmod", "--version")]
         )
 
         assert result.cancelled is True

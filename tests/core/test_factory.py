@@ -87,7 +87,7 @@ class TestSupportedConversions:
             )
             if converter is None:
                 problems.append(f"{target_format}: no converter")
-            elif not converter.command:
+            elif not converter.steps:
                 problems.append(f"{target_format}: empty command")
 
         assert problems == []

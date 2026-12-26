@@ -5,11 +5,12 @@ Tool validation utilities for converters.
 Provides utilities for checking tool availability and managing dependencies.
 """
 
-from typing import Callable, List, Optional
+from typing import Callable, List, Optional, Sequence
 
 from simplyconvertfile.utils import dependency_manager
 
-from .commands import CommandParser
+from .commands import Step, split_steps, tokenize
+from .constants import SHELL_BUILTINS
 
 
 class ToolValidator:
@@ -99,17 +100,40 @@ class ToolValidator:
         """
         return all(self.check_tool(tool) for tool in tool_names)
 
-    def check_shell_command(self, command: str) -> bool:
-        """Check all tools referenced in a shell command string.
+    def check_steps(self, steps: Sequence[Step]) -> bool:
+        """Check the tools that the steps of a conversion run.
 
-        Parses shell commands to extract tool names and validates that
-        all referenced tools are available on the system.
+        Shell builtins such as ``cd`` are not tools and are skipped.
 
         Args:
-            command: Shell command string containing tool calls.
+            steps: The steps to check.
+
+        Returns:
+            bool: True if every tool is available, False otherwise.
+
+        """
+        tools = [
+            executable
+            for step in steps
+            for executable in step.executables
+            if executable not in SHELL_BUILTINS
+        ]
+        return self.check_tools(tools)
+
+    def check_shell_command(self, command: str) -> bool:
+        """Check all tools referenced in a command line.
+
+        Pipes, redirects and ``&&`` chains are understood, and operators inside
+        quotes are plain text.
+
+        Args:
+            command: Command line containing one or more tool calls.
 
         Returns:
             bool: True if all tools in the command are available, False otherwise.
+
+        Raises:
+            ValueError: If the command line has an unclosed quote.
 
         Examples:
             >>> validator = ToolValidator()
@@ -117,33 +141,4 @@ class ToolValidator:
             >>> valid = validator.check_shell_command(cmd)
             >>> print(f"Command tools available: {valid}")
         """
-        tools = CommandParser.extract_tools_from_shell(command)
-        return self.check_tools(tools)
-
-    def check_chained_commands(self, command: str) -> bool:
-        """Check all tools in chained commands separated by && operators.
-
-        Parses command strings with && chains to extract tool names from
-        each step and validates their availability.
-
-        Args:
-            command: Command string containing &&-separated command chains.
-
-        Returns:
-            bool: True if all tools in all command steps are available, False otherwise.
-
-        Examples:
-            >>> validator = ToolValidator()
-            >>> chained = "ffmpeg -i input.mp4 temp.mp3 && lame temp.mp3 output.mp3"
-            >>> valid = validator.check_chained_commands(chained)
-            >>> print(f"Chained command tools available: {valid}")
-        """
-        steps = CommandParser.split_chained_commands(command)
-        tools = []
-
-        for step in steps:
-            step_tool = step.strip().split()[0] if step.strip() else None
-            if step_tool:
-                tools.append(step_tool)
-
-        return self.check_tools(tools)
+        return self.check_steps(split_steps(tokenize(command)))

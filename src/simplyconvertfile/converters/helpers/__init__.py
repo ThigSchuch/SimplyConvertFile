@@ -5,7 +5,7 @@ Converter helper utilities.
 This package contains utility classes and functions used by converter implementations.
 """
 
-from .commands import CommandParser
+from .commands import CommandTemplate, Step, Token, split_steps, tokenize
 from .conversion_manager import ConversionManager
 from .error_manager import ErrorManager
 from .errors import ErrorHandler
@@ -14,12 +14,16 @@ from .file_manager import FileManager
 from .progress_tracker import ProgressTracker
 from .sanitizer import CommandSanitizer
 from .temp_file import TempFileManager
-from .template_processor import TemplateProcessor
+from .template_processor import BuiltCommand, TemplateProcessor
 from .validation import ToolValidator
 
 __all__ = [
-    "CommandParser",
+    "CommandTemplate",
     "CommandSanitizer",
+    "Step",
+    "Token",
+    "split_steps",
+    "tokenize",
     "ConversionManager",
     "ErrorManager",
     "ErrorHandler",
@@ -29,6 +33,7 @@ __all__ = [
     "FileManager",
     "ProgressTracker",
     "TempFileManager",
+    "BuiltCommand",
     "TemplateProcessor",
     "ToolValidator",
 ]

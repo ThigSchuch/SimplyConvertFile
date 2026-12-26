@@ -2,7 +2,6 @@
 
 import json
 import re
-import shlex
 from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List, NamedTuple, Set, Tuple
@@ -12,8 +11,9 @@ import pytest
 from simplyconvertfile.config import ConverterType, SettingsManager, format_config
 from simplyconvertfile.config import settings as settings_module
 from simplyconvertfile.config import settings_manager
-from simplyconvertfile.converters.helpers.commands import CommandParser
+from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.sanitizer import CommandSanitizer
+from simplyconvertfile.converters.helpers.template_processor import TemplateProcessor
 from simplyconvertfile.utils.dependencies import PACKAGE_NAMES
 
 CONFIG_DIRECTORY = Path(settings_module.__file__).parent
@@ -130,44 +130,21 @@ def steps_of(template: Template) -> List[str]:
     return [step for step in steps if isinstance(step, str)]
 
 
-def format_step(step: str, awkward: bool = False) -> str:
-    """Format one step the way the command builder does.
+def render_step(step: str, awkward: bool = False) -> List[Step]:
+    """Fill in one template line the way the command builder does.
 
     Args:
-        step: Command step with placeholders.
+        step: Command line of a template, with placeholders.
         awkward: Use paths with spaces, quotes and shell-looking characters.
 
     Returns:
-        str: The formatted command string.
+        List[Step]: The steps the line produces, one per ``&&`` chain element.
     """
     input_file, output_file = AWKWARD_PATHS if awkward else PLAIN_PATHS
-    return CommandParser.format_template(
-        step,
-        input_file=input_file,
-        output_file=output_file,
-        temp_file=TEMP_FILE,
-        temp_dir=TEMP_DIRECTORY,
+    values = TemplateProcessor("image", "PNG")._placeholder_values(
+        input_file, output_file, TEMP_DIRECTORY, TEMP_FILE
     )
-
-
-def tools_in(formatted_step: str) -> List[str]:
-    """Return the executables a formatted step starts, pipeline stages included.
-
-    Args:
-        formatted_step: Command string without placeholders.
-
-    Returns:
-        List[str]: First word of the step and of every stage after a pipe.
-    """
-    tools = []
-    expect_tool = True
-    for token in shlex.split(formatted_step):
-        if expect_tool:
-            tools.append(token)
-            expect_tool = False
-        if token == "|":
-            expect_tool = True
-    return tools
+    return CommandTemplate.parse(step).render(values)
 
 
 def collect_tools() -> Set[str]:
@@ -180,7 +157,8 @@ def collect_tools() -> Set[str]:
     for case in TEMPLATES:
         for step in steps_of(case.template):
             try:
-                tools.update(tools_in(format_step(step)))
+                for rendered in render_step(step):
+                    tools.update(rendered.executables)
             except ValueError:
                 continue
     return tools
@@ -596,9 +574,10 @@ class TestTemplates:
     ) -> None:
         """After formatting no known placeholder may remain in the command."""
         for step in steps_of(template):
-            remaining = set(PLACEHOLDER_PATTERN.findall(format_step(step)))
+            for rendered in render_step(step):
+                remaining = set(PLACEHOLDER_PATTERN.findall(" ".join(rendered.argv)))
 
-            assert not remaining & ALLOWED_PLACEHOLDERS, step
+                assert not remaining & ALLOWED_PLACEHOLDERS, step
 
     @pytest.mark.parametrize(("label", "template"), TEMPLATE_CASES)
     def test_formatted_steps_parse_and_keep_awkward_paths_in_one_piece(
@@ -613,7 +592,11 @@ class TestTemplates:
             "temp_file": str(TEMP_FILE),
         }
         for step in steps_of(template):
-            tokens = shlex.split(format_step(step, awkward=True))
+            tokens = [
+                word
+                for rendered in render_step(step, awkward=True)
+                for word in rendered.argv
+            ]
             for placeholder, path in paths.items():
                 if re.search(rf"(?:^|\s)'\{{{placeholder}\}}'(?:\s|$)", step):
                     assert path in tokens, (placeholder, step)
@@ -624,12 +607,13 @@ class TestTemplates:
         self, label: str, template: Template, awkward: bool
     ) -> None:
         """Shipped conversions must pass the security gate, alone and chained."""
-        sanitizer = CommandSanitizer()
-        steps = [format_step(step, awkward=awkward) for step in steps_of(template)]
+        steps = [
+            rendered
+            for step in steps_of(template)
+            for rendered in render_step(step, awkward=awkward)
+        ]
 
-        for step in steps:
-            assert sanitizer.check_command(step) is None, step
-        assert sanitizer.check_command(" && ".join(steps)) is None
+        assert CommandSanitizer().check_steps(steps) is None
 
     @pytest.mark.parametrize("tool", sorted(collect_tools() - SYSTEM_TOOLS))
     def test_tool_has_install_instructions(self, tool: str) -> None:

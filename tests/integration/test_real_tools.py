@@ -283,10 +283,9 @@ def uses_libreoffice(converter: Converter) -> bool:
         converter: Converter whose command is inspected.
 
     Returns:
-        bool: True when a step starts with ``libreoffice``.
+        bool: True when a step runs ``libreoffice``.
     """
-    steps = [converter.command, *converter.chained_commands]
-    return any(step and step[0] == "libreoffice" for step in steps)
+    return any("libreoffice" in step.executables for step in converter.steps)
 
 
 def imagemagick_cannot_write(converter: Converter, target: str) -> bool:
@@ -302,7 +301,7 @@ def imagemagick_cannot_write(converter: Converter, target: str) -> bool:
     Returns:
         bool: True when the command runs ``convert`` and the format is read-only.
     """
-    if converter.command[:1] != ["convert"]:
+    if not converter.steps or converter.steps[0].argv[:1] != ["convert"]:
         return False
     listing = subprocess.run(
         ["convert", "-list", "format"], capture_output=True, text=True, check=False
@@ -369,9 +368,7 @@ def convert_sample(
         output_dir=output_dir,
         timeout_ms=CONVERSION_TIMEOUT_MS,
     )
-    missing = converter.conversion_manager.validate_tools(
-        converter.command, converter.chained_commands
-    )
+    missing = converter.conversion_manager.validate_tools(converter.steps)
     if missing:
         pytest.skip(missing.splitlines()[0])
     if uses_libreoffice(converter) and not libreoffice_ok:

@@ -1,278 +1,355 @@
 #!/usr/bin/python3
 """
-Command utilities for converters.
+Command templates and steps for converters.
 
-This module provides utilities for parsing, building, and validating shell commands
-used in file conversion operations. It handles command template formatting, shell
-operator detection, and multi-step command construction.
+A template is parsed once into tokens. Placeholders are substituted into the
+tokens, never into a command string, so file names with spaces, quotes or
+shell characters always stay one argument and never need escaping.
 """
 
 import re
 import shlex
-from pathlib import Path
-from typing import List, Optional, Tuple
+from dataclasses import dataclass
+from typing import FrozenSet, List, Mapping, Sequence, Tuple, Union
 
-from simplyconvertfile.utils.logging import logger
+from .constants import CHAIN_OPERATOR, REDIRECT_OPERATORS, SHELL_OPERATORS
 
-from .constants import SHELL_OPERATORS
+_PYTHON_EXECUTABLE = re.compile(r"python[\d.]*")
+_PYTHON_SCRIPT_FLAG = "-c"
+_PYTHON_ESCAPES = {
+    "\\": "\\\\",
+    "'": "\\'",
+    '"': '\\"',
+    "\n": "\\n",
+    "\r": "\\r",
+}
+_ESCAPABLE_IN_DOUBLE_QUOTES = frozenset('"\\$`\n')
+_OPERATORS_LONGEST_FIRST = sorted(SHELL_OPERATORS, key=len, reverse=True)
 
 
-class CommandParser:
-    """Parses and builds commands from templates with shell operator support.
-
-    Provides utilities for handling complex shell commands including chained operations,
-    template formatting with file paths, and tool extraction for dependency checking.
+@dataclass(frozen=True)
+class Token:
+    """One word of a command line.
 
     Attributes:
-        SHELL_OPERATORS: List of shell operators that require shell execution.
-
-    Examples:
-        >>> parser = CommandParser()
-        >>> is_shell = parser.is_shell_command("ffmpeg -i input.mp4 output.mp3")
-        >>> print(is_shell)
-        False
+        text: The word, with quoting already removed.
+        is_operator: True for an unquoted shell operator such as ``|`` or ``>``.
     """
 
-    _PATH_KEYS = frozenset(
-        {
-            "input",
-            "input_name",
-            "input_stem",
-            "output",
-            "output_dir",
-            "temp_file",
-            "temp_dir",
-        }
-    )
+    text: str
+    is_operator: bool = False
 
-    @staticmethod
-    def is_shell_command(command: str) -> bool:
-        """Check if a command requires shell execution due to shell operators.
 
-        Analyzes the command string for shell operators that cannot be handled
-        by direct subprocess execution without shell=True. Ignores operators
-        that appear inside quoted strings or as part of parameter values.
+def _match_operator(command: str, position: int) -> str:
+    """Return the shell operator that starts at ``position``, or an empty string."""
+    for operator in _OPERATORS_LONGEST_FIRST:
+        if command.startswith(operator, position):
+            return operator
+    return ""
 
-        Args:
-            command: Command string to analyze for shell operators.
 
-        Returns:
-            bool: True if the command contains shell operators requiring shell
-                  execution, False if it can be executed directly.
+def tokenize(command: str) -> List[Token]:
+    """Split a command line into tokens with shell quoting rules.
 
-        Examples:
-            >>> CommandParser.is_shell_command("ffmpeg -i input.mp4 output.mp3")
-            False
-            >>> CommandParser.is_shell_command("convert image.jpg && rm temp.jpg")
-            True
-            >>> CommandParser.is_shell_command("pandoc input.md --metadata=<title>")
-            False
-        """
-        try:
-            if any(op in command for op in ["&&", "||"]):
-                return True
+    Single quotes keep everything literal, double quotes only honour a
+    backslash before ``"``, ``\\``, ``$`` and a backtick, and an unquoted
+    backslash escapes the next character. Operators are only recognised
+    outside quotes. Nothing is ever expanded (no variables, globs or ``~``).
 
-            if " | " in command:
-                return True
+    Args:
+        command: Command line to split.
 
-            for op in [">", ">>", "<", "<<"]:
-                if f" {op} " in command:
-                    return True
-                if command.rstrip().endswith(f" {op}"):
-                    return True
-                if command.lstrip().startswith(f"{op} "):
-                    return True
+    Returns:
+        List[Token]: The words and operators, in order.
 
-            return False
-        except Exception:
-            return any(op in command for op in SHELL_OPERATORS)
+    Raises:
+        ValueError: If a quote is not closed or the line ends with a backslash.
+    """
+    tokens: List[Token] = []
+    word: List[str] = []
+    in_word = False
+    position = 0
 
-    @staticmethod
-    def extract_tools_from_shell(command: str) -> List[str]:
-        """Extract all tool names from a shell command string.
+    def finish_word() -> None:
+        nonlocal in_word
+        if in_word:
+            tokens.append(Token("".join(word)))
+            word.clear()
+            in_word = False
 
-        Parses shell commands to identify executable tools, handling chained
-        commands and shell operators. Used for dependency checking before
-        command execution.
+    while position < len(command):
+        char = command[position]
 
-        Args:
-            command: Shell command string containing one or more tool calls.
+        if char.isspace():
+            finish_word()
+            position += 1
+        elif char == "'":
+            closing = command.find("'", position + 1)
+            if closing == -1:
+                raise ValueError("No closing quotation")
+            word.append(command[position + 1 : closing])
+            in_word = True
+            position = closing + 1
+        elif char == '"':
+            in_word = True
+            position += 1
+            while True:
+                if position >= len(command):
+                    raise ValueError("No closing quotation")
+                char = command[position]
+                if char == '"':
+                    position += 1
+                    break
+                next_char = command[position + 1 : position + 2]
+                if char == "\\" and next_char in _ESCAPABLE_IN_DOUBLE_QUOTES:
+                    word.append(next_char)
+                    position += 2
+                else:
+                    word.append(char)
+                    position += 1
+        elif char == "\\":
+            if position + 1 >= len(command):
+                raise ValueError("No escaped character")
+            word.append(command[position + 1])
+            in_word = True
+            position += 2
+        else:
+            operator = _match_operator(command, position)
+            if operator:
+                finish_word()
+                tokens.append(Token(operator, is_operator=True))
+                position += len(operator)
+            else:
+                word.append(char)
+                in_word = True
+                position += 1
 
-        Returns:
-            List[str]: List of tool names found in the command, excluding
-                      shell operators and arguments.
+    finish_word()
+    return tokens
 
-        Examples:
-            >>> cmd = "ffmpeg -i input.mp4 output.mp3 && rm temp.mp4"
-            >>> tools = CommandParser.extract_tools_from_shell(cmd)
-            >>> print(tools)
-            ['ffmpeg', 'rm']
-        """
-        tools = re.findall(r"(?:^|\||&&|\|\|)\s*([a-zA-Z0-9_-]+)", command)
-        return [tool for tool in tools if tool]
 
-    @staticmethod
-    def split_chained_commands(command: str) -> List[str]:
-        """Split a command string by the && operator into individual commands.
+def _is_python(executable: str) -> bool:
+    """Return True if ``executable`` names a Python interpreter."""
+    return _PYTHON_EXECUTABLE.fullmatch(executable.rsplit("/", 1)[-1]) is not None
 
-        Breaks down multi-step conversion commands into separate executable
-        parts for sequential processing.
 
-        Args:
-            command: Command string potentially containing && chains.
+def _substitute(
+    word: str,
+    pattern: "re.Pattern[str]",
+    values: Mapping[str, str],
+    is_python_script: bool,
+) -> str:
+    """Replace the placeholders in one word, escaping them for Python if asked."""
 
-        Returns:
-            List[str]: List of individual command strings, stripped of whitespace.
+    def replace(match: "re.Match[str]") -> str:
+        value = values[match.group(1)]
+        if is_python_script:
+            return "".join(_PYTHON_ESCAPES.get(char, char) for char in value)
+        return value
 
-        Examples:
-            >>> cmd = "ffmpeg -i input.mp4 temp.mp3 && lame temp.mp3 output.mp3"
-            >>> commands = CommandParser.split_chained_commands(cmd)
-            >>> print(len(commands))
-            2
-        """
-        return [cmd.strip() for cmd in command.split(" && ")]
+    return pattern.sub(replace, word)
 
-    @staticmethod
-    def parse_command(command_str: str) -> Tuple[List[str], bool]:
-        """Parse a command string into executable format and shell requirement.
 
-        Converts command strings into the appropriate format for subprocess execution,
-        determining whether shell execution is needed based on command complexity.
+@dataclass(frozen=True)
+class Step:
+    """One command of a conversion, as an argument vector.
 
-        Args:
-            command_str: Raw command string to parse.
+    A step that contains pipes or redirects keeps those operators as tokens and
+    runs through a shell, with every other token quoted. Any other step runs
+    directly from its argument list.
 
-        Returns:
-            Tuple[List[str], bool]: A tuple containing:
-                - List[str]: Parsed command as a list for subprocess execution
-                - bool: True if shell execution is required, False otherwise
+    Attributes:
+        tokens: The words and operators of the step.
+    """
 
-        Examples:
-            >>> cmd, needs_shell = CommandParser.parse_command("ls -la")
-            >>> print(cmd, needs_shell)
-            ['ls', '-la'] False
+    tokens: Tuple[Token, ...]
 
-            >>> cmd, needs_shell = CommandParser.parse_command("echo 'hello' > file.txt")
-            >>> print(needs_shell)
-            True
-        """
-        if not CommandParser.is_shell_command(command_str):
-            return shlex.split(command_str), False
-        first_tool = command_str.split()[0] if command_str.strip() else "sh"
-        return [first_tool, command_str], True
-
-    @staticmethod
-    def format_template(
-        template: str,
-        input_file: Optional[Path] = None,
-        output_file: Optional[Path] = None,
-        temp_file: Optional[Path] = None,
-        temp_dir: Optional[Path] = None,
-        **kwargs,
-    ) -> str:
-        """Format a command template with file paths and additional arguments.
-
-        Replaces placeholders in command templates with actual file paths and
-        derived values like filenames, directories, and custom parameters.
+    @classmethod
+    def from_argv(cls, argv: Sequence[str]) -> "Step":
+        """Build a step from plain arguments, none of which is an operator.
 
         Args:
-            template: Command template string with placeholders like {input},
-                     {output}, {temp_file}, etc.
-            input_file: Path to the input file for conversion.
-            output_file: Path to the output file for conversion.
-            temp_file: Path to a temporary file if needed.
-            temp_dir: Path to a temporary directory if needed.
-            **kwargs: Additional format arguments as key-value pairs.
+            argv: The executable followed by its arguments.
 
         Returns:
-            str: Formatted command string with all placeholders replaced.
-
-        Examples:
-            >>> template = "convert {input} {output}"
-            >>> cmd = CommandParser.format_template(
-            ...     template,
-            ...     input_file=Path("/tmp/input.jpg"),
-            ...     output_file=Path("/tmp/output.png")
-            ... )
-            >>> print(cmd)
-            'convert /tmp/input.jpg /tmp/output.png'
+            Step: The step.
         """
-        logger.debug("Formatting command template: {}", template)
-        format_args = {}
+        return cls(tuple(Token(str(argument)) for argument in argv))
 
-        if input_file:
-            format_args["input"] = str(input_file)
-            format_args["input_name"] = input_file.name
-            format_args["input_stem"] = input_file.stem
-            logger.debug(
-                "Input file: {}, name: {}, stem: {}",
-                input_file,
-                input_file.name,
-                input_file.stem,
+    @classmethod
+    def parse(cls, command: str) -> "Step":
+        """Build a step from one command line.
+
+        Args:
+            command: Command line without ``&&`` chains.
+
+        Returns:
+            Step: The step.
+
+        Raises:
+            ValueError: If the line has an unclosed quote.
+        """
+        return cls(tuple(tokenize(command)))
+
+    @property
+    def argv(self) -> List[str]:
+        """Return every word of the step."""
+        return [token.text for token in self.tokens]
+
+    @property
+    def uses_shell(self) -> bool:
+        """Return True when the step has operators and needs a shell."""
+        return any(token.is_operator for token in self.tokens)
+
+    @property
+    def commands(self) -> List[List[str]]:
+        """Return the argument list of each command the step runs.
+
+        The step is split at ``|``, ``||``, ``&&`` and ``;``. A redirect
+        operator and the file after it are not part of any command.
+
+        Returns:
+            List[List[str]]: One argument list per command, without empty ones.
+        """
+        commands: List[List[str]] = [[]]
+        skip_next = False
+
+        for token in self.tokens:
+            if skip_next:
+                skip_next = False
+            elif not token.is_operator:
+                commands[-1].append(token.text)
+            elif token.text in REDIRECT_OPERATORS:
+                skip_next = True
+            else:
+                commands.append([])
+
+        return [command for command in commands if command]
+
+    @property
+    def executables(self) -> List[str]:
+        """Return the program each command of the step runs."""
+        return [command[0] for command in self.commands]
+
+    @property
+    def command_line(self) -> str:
+        """Return the step as one shell line, quoting every word."""
+        return " ".join(
+            token.text if token.is_operator else shlex.quote(token.text)
+            for token in self.tokens
+        )
+
+    @property
+    def is_change_directory(self) -> bool:
+        """Return True for a plain ``cd <directory>`` step."""
+        return not self.uses_shell and len(self.tokens) == 2 and self.argv[0] == "cd"
+
+
+def split_steps(tokens: Sequence[Token]) -> List[Step]:
+    """Split tokens into steps at every ``&&``.
+
+    Args:
+        tokens: The tokens of one or more chained commands.
+
+    Returns:
+        List[Step]: The steps, without empty ones.
+    """
+    steps: List[List[Token]] = [[]]
+
+    for token in tokens:
+        if token.is_operator and token.text == CHAIN_OPERATOR:
+            steps.append([])
+        else:
+            steps[-1].append(token)
+
+    return [Step(tuple(step_tokens)) for step_tokens in steps if step_tokens]
+
+
+class CommandTemplate:
+    """A command template parsed once, ready to be filled with file paths.
+
+    Attributes:
+        placeholders: Names of the ``{placeholders}`` the template uses.
+    """
+
+    def __init__(self, steps: List[Step]) -> None:
+        """Store the parsed steps.
+
+        Args:
+            steps: The steps of the template, with placeholders still in place.
+        """
+        self._steps = steps
+        self.placeholders: FrozenSet[str] = frozenset(
+            name
+            for step in steps
+            for token in step.tokens
+            if not token.is_operator
+            for name in re.findall(r"\{(\w+)\}", token.text)
+        )
+
+    @classmethod
+    def parse(cls, template: Union[str, Sequence[str]]) -> "CommandTemplate":
+        """Parse a template, a string or a list of command lines.
+
+        Args:
+            template: One command line, or a list of lines run in order.
+
+        Returns:
+            CommandTemplate: The parsed template.
+
+        Raises:
+            ValueError: If a line has an unclosed quote.
+        """
+        lines = [template] if isinstance(template, str) else list(template)
+        steps: List[Step] = []
+
+        for line in lines:
+            steps.extend(split_steps(tokenize(line)))
+
+        return cls(steps)
+
+    def uses(self, placeholder: str) -> bool:
+        """Return True if the template contains ``{placeholder}``."""
+        return placeholder in self.placeholders
+
+    def render(self, values: Mapping[str, str]) -> List[Step]:
+        """Fill the placeholders and return the steps.
+
+        Placeholders without a value are left as they are. Inside the script of
+        a ``python -c`` command the values are escaped as Python string
+        contents, so they are safe between single or double quotes.
+
+        Args:
+            values: Value of each placeholder name.
+
+        Returns:
+            List[Step]: The steps with every known placeholder replaced.
+        """
+        return [self._render_step(step, values) for step in self._steps]
+
+    @staticmethod
+    def _render_step(step: Step, values: Mapping[str, str]) -> Step:
+        """Fill the placeholders of one step."""
+        if not values:
+            return step
+
+        pattern = re.compile(r"\{(" + "|".join(map(re.escape, values)) + r")\}")
+        rendered: List[Token] = []
+        command_start = 0
+
+        for index, token in enumerate(step.tokens):
+            if token.is_operator:
+                rendered.append(token)
+                command_start = index + 1
+                continue
+
+            is_python_script = (
+                index > command_start
+                and step.tokens[index - 1].text == _PYTHON_SCRIPT_FLAG
+                and _is_python(step.tokens[command_start].text)
+            )
+            rendered.append(
+                Token(_substitute(token.text, pattern, values, is_python_script))
             )
 
-        if output_file:
-            format_args["output"] = str(output_file)
-            format_args["output_dir"] = str(output_file.parent)
-            logger.debug("Output file: {}, dir: {}", output_file, output_file.parent)
-
-        if temp_file:
-            format_args["temp_file"] = str(temp_file)
-            logger.debug("Temp file: {}", temp_file)
-
-        if temp_dir:
-            format_args["temp_dir"] = str(temp_dir)
-            logger.debug("Temp dir: {}", temp_dir)
-
-        for key, value in kwargs.items():
-            format_args[key] = str(value) if isinstance(value, Path) else value
-
-        formatted = CommandParser._substitute_with_escaping(template, format_args)
-        logger.debug("Formatted command: {}", formatted)
-        return formatted
-
-    @staticmethod
-    def _substitute_with_escaping(template: str, format_args: dict) -> str:
-        """Replace {key} placeholders with context-aware shell escaping.
-
-        For each placeholder occurrence, detects the quoting context by
-        counting unescaped double quotes before it in the template:
-        - Even count (normal shell context): escapes ' as '"'"'
-        - Odd count (inside double-quoted string, e.g. python3 -c "..."):
-          escapes ' as \\'
-
-        This handles mixed-context templates where the same placeholder
-        appears in both shell single-quote and Python/double-quote contexts
-        (e.g. chained libreoffice + python3 commands).
-
-        Args:
-            template: Command template with {key} placeholders.
-            format_args: Dict mapping placeholder names to raw values.
-
-        Returns:
-            str: Template with placeholders replaced and paths escaped.
-        """
-        if not format_args:
-            return template
-
-        keys_pattern = "|".join(re.escape(k) for k in format_args)
-        pattern = r"\{(" + keys_pattern + r")\}"
-        matches = list(re.finditer(pattern, template))
-        if not matches:
-            return template
-
-        result = template
-        for match in reversed(matches):
-            key = match.group(1)
-            value = str(format_args[key])
-
-            if key in CommandParser._PATH_KEYS and "'" in value:
-                prefix = template[: match.start()]
-                if prefix.count('"') % 2 == 1:
-                    value = value.replace("'", "\\'")
-                else:
-                    value = value.replace("'", "'\"'\"'")
-
-            result = result[: match.start()] + value + result[match.end() :]
-
-        return result
+        return Step(tuple(rendered))

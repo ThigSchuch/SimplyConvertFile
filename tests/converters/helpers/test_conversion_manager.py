@@ -8,14 +8,43 @@ from typing import Any, Callable, List
 from unittest.mock import MagicMock
 
 import pytest
-from converters.support import AWKWARD_STEMS, ProgressWindowController, run_with_deadline
+from converters.support import (
+    AWKWARD_STEMS,
+    ProgressWindowController,
+    run_with_deadline,
+)
 
 from simplyconvertfile.converters.helpers import conversion_manager as manager_module
+from simplyconvertfile.converters.helpers.commands import Step, split_steps, tokenize
 from simplyconvertfile.converters.helpers.conversion_manager import ConversionManager
 from simplyconvertfile.converters.helpers.execution import CommandExecutionResult
 from simplyconvertfile.utils import dependency_manager, text
 
 InstallTools = Callable[..., Path]
+
+
+def step(*argv: str) -> Step:
+    """Build a step that runs the given program and arguments directly.
+
+    Args:
+        *argv: The executable followed by its arguments.
+
+    Returns:
+        Step: The step.
+    """
+    return Step.from_argv(argv)
+
+
+def chain(command: str) -> List[Step]:
+    """Split a command line with ``&&`` into steps.
+
+    Args:
+        command: Command line to read.
+
+    Returns:
+        List[Step]: One step per chained command.
+    """
+    return split_steps(tokenize(command))
 
 
 def manual_install_hint(tool: str) -> str:
@@ -46,9 +75,7 @@ def missing_tool_error(tool: str, install_command: str = "") -> str:
 
 
 @pytest.fixture
-def limited_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> InstallTools:
+def limited_path(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> InstallTools:
     """Restrict ``PATH`` to a private folder holding only the tools a test installs.
 
     Everything not installed through the returned function counts as missing, and
@@ -189,31 +216,25 @@ class TestSetup:
         """Notifications go through the module wide service."""
         assert ConversionManager().notification is manager_module.notification
 
-    def test_shell_builtins_are_the_documented_set(self) -> None:
-        """These names need a shell and are never looked up on ``PATH``."""
-        assert ConversionManager.SHELL_BUILTINS == {"cd", "export", "source", "alias"}
-
 
 class TestValidateTools:
     """Checking that every tool a command needs is installed."""
 
     def test_nothing_to_validate_is_accepted(self, limited_path: InstallTools) -> None:
-        """No command and no chain means nothing can be missing."""
-        assert ConversionManager().validate_tools([], []) is None
+        """No step means nothing can be missing."""
+        assert ConversionManager().validate_tools([]) is None
 
     def test_installed_tool_is_accepted(self, limited_path: InstallTools) -> None:
         """A tool found on PATH passes."""
         limited_path("mytool")
 
-        assert ConversionManager().validate_tools(["mytool", "a", "b"], []) is None
+        assert ConversionManager().validate_tools([step("mytool", "a", "b")]) is None
 
-    def test_single_element_command_checks_its_first_element(
-        self, limited_path: InstallTools
-    ) -> None:
-        """A bare tool name is validated like any other command."""
+    def test_bare_tool_name_is_validated(self, limited_path: InstallTools) -> None:
+        """A step without arguments is validated like any other."""
         limited_path()
 
-        error = ConversionManager().validate_tools(["mytool"], [])
+        error = ConversionManager().validate_tools([step("mytool")])
 
         assert error == missing_tool_error("mytool")
 
@@ -223,7 +244,7 @@ class TestValidateTools:
         """Known tools come with the command of the detected package manager."""
         limited_path()
 
-        error = ConversionManager().validate_tools(["ffmpeg", "-i", "in", "out"], [])
+        error = ConversionManager().validate_tools([step("ffmpeg", "-i", "in", "out")])
 
         assert error == missing_tool_error("ffmpeg", "sudo apt install ffmpeg")
 
@@ -233,68 +254,45 @@ class TestValidateTools:
         """Unknown tools get the manual installation text."""
         limited_path()
 
-        error = ConversionManager().validate_tools(["mytool", "x"], [])
+        error = ConversionManager().validate_tools([step("mytool", "x")])
 
         assert error == missing_tool_error("mytool", manual_install_hint("mytool"))
 
     @pytest.mark.parametrize(
-        "command",
+        "steps",
         [
-            ["mytool a && othertool b"],
-            ["mytool", "mytool a | othertool b"],
+            [Step.parse("mytool a | othertool b")],
+            [Step.parse("mytool a > out.txt | othertool b")],
+            chain("mytool a && othertool b"),
         ],
-        ids=["single-element-shell-string", "tool-and-shell-string"],
+        ids=["pipe", "redirect-and-pipe", "chain"],
     )
-    def test_every_tool_of_a_shell_command_is_checked(
-        self, command: List[str], limited_path: InstallTools
+    def test_every_tool_of_a_shell_step_is_checked(
+        self, steps: List[Step], limited_path: InstallTools
     ) -> None:
         """Tools after pipes and chains are validated too."""
         limited_path("mytool")
 
-        error = ConversionManager().validate_tools(command, [])
+        error = ConversionManager().validate_tools(steps)
 
         assert error == missing_tool_error("othertool")
 
-    @pytest.mark.parametrize(
-        "command",
-        [
-            ["mytool a && othertool b"],
-            ["mytool", "mytool a | othertool b"],
-        ],
-        ids=["single-element-shell-string", "tool-and-shell-string"],
-    )
-    def test_shell_command_with_all_tools_installed_is_accepted(
-        self, command: List[str], limited_path: InstallTools
+    def test_shell_step_with_all_tools_installed_is_accepted(
+        self, limited_path: InstallTools
     ) -> None:
         """Nothing is reported when every tool exists."""
         limited_path("mytool", "othertool")
 
-        assert ConversionManager().validate_tools(command, []) is None
+        steps = [Step.parse("mytool a | othertool b")]
 
-    def test_every_chained_step_is_checked(self, limited_path: InstallTools) -> None:
-        """The first element of each step must be installed."""
+        assert ConversionManager().validate_tools(steps) is None
+
+    def test_every_step_is_checked(self, limited_path: InstallTools) -> None:
+        """The program of each step must be installed."""
         limited_path("mytool")
 
         error = ConversionManager().validate_tools(
-            [], [["mytool", "x"], ["othertool", "y"]]
-        )
-
-        assert error == missing_tool_error("othertool")
-
-    def test_empty_chained_steps_are_skipped(self, limited_path: InstallTools) -> None:
-        """A blank step does not raise and does not count as a tool."""
-        limited_path("mytool")
-
-        assert ConversionManager().validate_tools([], [[], ["mytool", "x"], []]) is None
-
-    def test_shell_pair_step_in_a_chain_checks_every_tool(
-        self, limited_path: InstallTools
-    ) -> None:
-        """A ``[tool, shell string]`` step is parsed like a shell command."""
-        limited_path("mytool")
-
-        error = ConversionManager().validate_tools(
-            [], [["mytool", "mytool a | othertool b"]]
+            [step("mytool", "x"), step("othertool", "y")]
         )
 
         assert error == missing_tool_error("othertool")
@@ -308,15 +306,15 @@ class TestValidateTools:
 
         manager = ConversionManager()
 
-        assert manager.validate_tools([builtin, "x"], []) is None
-        assert manager.validate_tools([], [[builtin, "x"], ["mytool"]]) is None
+        assert manager.validate_tools([step(builtin, "x")]) is None
+        assert manager.validate_tools([step(builtin, "x"), step("mytool")]) is None
 
     def test_several_missing_tools_are_listed(self, limited_path: InstallTools) -> None:
         """More than one missing tool produces a bullet list."""
         limited_path()
 
         error = ConversionManager().validate_tools(
-            ["alpha", "x"], [["beta", "y"], ["ffmpeg", "z"]]
+            [step("alpha", "x"), step("beta", "y"), step("ffmpeg", "z")]
         )
 
         assert error == (
@@ -326,23 +324,15 @@ class TestValidateTools:
             "• ffmpeg: sudo apt install ffmpeg"
         )
 
-    def test_main_command_and_chain_are_both_validated(
-        self, limited_path: InstallTools
-    ) -> None:
-        """A missing tool is found in either place."""
-        limited_path("alpha")
-
-        error = ConversionManager().validate_tools(["alpha"], [["beta"]])
-
-        assert error == missing_tool_error("beta")
-
     def test_a_tool_used_by_several_steps_is_reported_once(
         self, limited_path: InstallTools
     ) -> None:
         """The same missing tool in two steps is one problem, not two."""
         limited_path()
 
-        error = ConversionManager().validate_tools([], [["alpha", "x"], ["alpha", "y"]])
+        error = ConversionManager().validate_tools(
+            [step("alpha", "x"), step("alpha", "y")]
+        )
 
         assert error == missing_tool_error("alpha")
 
@@ -351,28 +341,42 @@ class TestValidateTools:
     ) -> None:
         """Text inside quotes is a file name, not another command."""
         limited_path("ffmpeg")
-        command = ["ffmpeg", "ffmpeg -i 'Artist | Title.mp3' 'out.mkv'"]
+        steps = [Step.parse("ffmpeg -i 'Artist | Title.mp3' 'out.mkv'")]
 
-        assert ConversionManager().validate_tools(command, []) is None
+        assert ConversionManager().validate_tools(steps) is None
 
     def test_plain_step_with_a_pipe_in_its_argument_does_not_invent_a_tool(
         self, limited_path: InstallTools
     ) -> None:
-        """A two element step is a tool and a path, whatever the path contains."""
+        """A step is a tool and its arguments, whatever the arguments contain."""
         limited_path("cd")
 
-        assert ConversionManager().validate_tools([], [["mytool", "/x/Artist | Title"]]) == (
-            missing_tool_error("mytool")
+        error = ConversionManager().validate_tools(
+            [step("mytool", "/x/Artist | Title")]
         )
 
+        assert error == missing_tool_error("mytool")
+
     @pytest.mark.parametrize("stem", ["Artist | Title", "Rock|Pop"])
-    def test_file_name_with_a_pipe_in_a_two_element_step_checks_only_the_tool(
+    def test_file_name_with_a_pipe_checks_only_the_tool(
         self, stem: str, limited_path: InstallTools
     ) -> None:
         """Only the executable matters when a step has a single argument."""
         limited_path("touch")
 
-        assert ConversionManager().validate_tools([], [["touch", f"/x/{stem}.txt"]]) is None
+        assert (
+            ConversionManager().validate_tools([step("touch", f"/x/{stem}.txt")])
+            is None
+        )
+
+    def test_redirect_target_is_not_a_tool(self, limited_path: InstallTools) -> None:
+        """``> othertool`` writes a file with that name."""
+        limited_path("cat")
+
+        assert (
+            ConversionManager().validate_tools([Step.parse("cat a > othertool")])
+            is None
+        )
 
     def test_format_missing_tool_error_fills_the_template(self) -> None:
         """The helper formats the translated message with both values."""
@@ -392,7 +396,7 @@ class TestExecuteConversion:
         """A command that exits with zero succeeds."""
         manager = ConversionManager(batch_mode=True)
 
-        result = manager.execute_conversion(["echo", "hi"], [], False, "a.png", "JPEG")
+        result = manager.execute_conversion([step("echo", "hi")], "a.png", "JPEG")
 
         assert result.success is True
         assert result.cancelled is False
@@ -400,54 +404,46 @@ class TestExecuteConversion:
     def test_failing_command_returns_the_tool_error(self) -> None:
         """The error text of the tool is carried in the result."""
         manager = ConversionManager(batch_mode=True)
-        command = ["sh", "-c", "echo bad >&2; exit 2"]
+        steps = [step("sh", "-c", "echo bad >&2; exit 2")]
 
-        result = manager.execute_conversion(command, [], False, "a.png", "JPEG")
+        result = manager.execute_conversion(steps, "a.png", "JPEG")
 
         assert result.success is False
         assert result.error_message == "bad\n"
         assert result.cancelled is False
 
-    def test_chained_commands_take_priority_over_the_main_command(self) -> None:
-        """When a chain is given the main command is not executed on its own."""
-        manager = ConversionManager(batch_mode=True)
+    def test_every_step_runs_in_order(self, tmp_path: Path) -> None:
+        """A chain runs from the first step to the last."""
+        log = tmp_path / "log.txt"
+        steps = [
+            Step.parse(f"sh -c 'echo one >> \"$0\"' '{log}'"),
+            Step.parse(f"sh -c 'echo two >> \"$0\"' '{log}'"),
+        ]
 
-        result = manager.execute_conversion(["false"], [["true"]], False, "a", "B")
+        result = ConversionManager(batch_mode=True).execute_conversion(steps, "a", "B")
 
         assert result.success is True
+        assert log.read_text() == "one\ntwo\n"
 
     def test_chain_with_cd_runs_in_the_requested_directory(
         self, tmp_path: Path
     ) -> None:
-        """The manager passes its shell builtins to the executor."""
+        """A ``cd`` step changes the directory of the steps after it."""
         manager = ConversionManager(batch_mode=True)
-        chain = [["cd", str(tmp_path)], ["touch", "made.txt"]]
+        steps = [step("cd", str(tmp_path)), step("touch", "made.txt")]
 
-        result = manager.execute_conversion(chain[0], chain, False, "a", "B")
+        result = manager.execute_conversion(steps, "a", "B")
 
         assert result.success is True
         assert (tmp_path / "made.txt").exists()
 
-    def test_shell_pair_runs_the_command_string(self, tmp_path: Path) -> None:
-        """For a shell command the second element is what gets executed."""
-        marker = tmp_path / "marker.txt"
-        pair = ["sh", f"echo done > '{marker}'"]
-        manager = ConversionManager(batch_mode=True)
-
-        result = manager.execute_conversion(pair, [], True, "a", "B")
-
-        assert result.success is True
-        assert marker.read_text() == "done\n"
-
-    def test_single_element_shell_command_runs_through_the_shell(
-        self, tmp_path: Path
-    ) -> None:
-        """A shell command given as one string works too."""
+    def test_shell_step_runs_through_the_shell(self, tmp_path: Path) -> None:
+        """A step with a redirect is run by a shell."""
         marker = tmp_path / "marker.txt"
         manager = ConversionManager(batch_mode=True)
 
         result = manager.execute_conversion(
-            [f"echo done > '{marker}'"], [], True, "a", "B"
+            [Step.parse(f"echo done > '{marker}'")], "a", "B"
         )
 
         assert result.success is True
@@ -464,7 +460,7 @@ class TestExecuteConversion:
         )
 
         result = ConversionManager(batch_mode=True).execute_conversion(
-            ["echo"], [], False, "a", "B"
+            [step("echo")], "a", "B"
         )
 
         assert result.success is False
@@ -478,9 +474,7 @@ class TestExecuteConversion:
         marker = tmp_path / "must-not-exist"
         manager = ConversionManager(batch_mode=True, external_cancel_check=lambda: True)
 
-        result = manager.execute_conversion(
-            ["touch", str(marker)], [], False, "a", "B"
-        )
+        result = manager.execute_conversion([step("touch", str(marker))], "a", "B")
 
         assert result.success is False
         assert result.cancelled is True
@@ -492,7 +486,7 @@ class TestExecuteConversion:
         """Both helpers receive the batch flag; the executor gets a cancel check."""
         manager = ConversionManager(batch_mode=True)
 
-        manager.execute_conversion(["echo"], [], False, "a", "B")
+        manager.execute_conversion([step("echo")], "a", "B")
 
         executor_kwargs = stubbed_runtime.executor_class.call_args.kwargs
         progress_kwargs = stubbed_runtime.progress_class.call_args.kwargs
@@ -507,10 +501,8 @@ class TestExecuteConversion:
     ) -> None:
         """The executor's check follows the external callback live."""
         external = {"cancelled": False}
-        manager = ConversionManager(
-            external_cancel_check=lambda: external["cancelled"]
-        )
-        manager.execute_conversion(["echo"], [], False, "a", "B")
+        manager = ConversionManager(external_cancel_check=lambda: external["cancelled"])
+        manager.execute_conversion([step("echo")], "a", "B")
         cancel_check = stubbed_runtime.executor_class.call_args.kwargs["cancel_check"]
 
         assert cancel_check() is False
@@ -523,7 +515,7 @@ class TestExecuteConversion:
         """Cancelling from the dialog cancels the executor and notifies the caller."""
         user_callback = MagicMock()
         manager = ConversionManager()
-        manager.execute_conversion(["echo"], [], False, "a", "B", user_callback)
+        manager.execute_conversion([step("echo")], "a", "B", user_callback)
         kwargs = stubbed_runtime.executor_class.call_args.kwargs
         cancel_callback = stubbed_runtime.progress_class.call_args.kwargs[
             "cancel_callback"
@@ -539,7 +531,7 @@ class TestExecuteConversion:
         self, stubbed_runtime: SimpleNamespace
     ) -> None:
         """The callback passed to ``execute_conversion`` is optional."""
-        ConversionManager().execute_conversion(["echo"], [], False, "a", "B")
+        ConversionManager().execute_conversion([step("echo")], "a", "B")
         cancel_callback = stubbed_runtime.progress_class.call_args.kwargs[
             "cancel_callback"
         ]
@@ -553,11 +545,11 @@ class TestExecuteConversion:
     ) -> None:
         """The executor is told whether the user allows dangerous commands."""
         manager = ConversionManager()
-        manager.execute_conversion(["echo"], [], False, "a", "B")
+        manager.execute_conversion([step("echo")], "a", "B")
         default_kwargs = stubbed_runtime.executor_class.call_args.kwargs
 
         override_settings(allow_dangerous_commands=True)
-        manager.execute_conversion(["echo"], [], False, "a", "B")
+        manager.execute_conversion([step("echo")], "a", "B")
         allowed_kwargs = stubbed_runtime.executor_class.call_args.kwargs
 
         assert default_kwargs["allow_dangerous_commands"] is False
@@ -567,69 +559,34 @@ class TestExecuteConversion:
         self, stubbed_runtime: SimpleNamespace
     ) -> None:
         """The dialog text shows what is being converted."""
-        ConversionManager().execute_conversion(["echo"], [], False, "a.png", "JPEG")
+        ConversionManager().execute_conversion([step("echo")], "a.png", "JPEG")
 
-        call = stubbed_runtime.progress_class.return_value.execute_with_progress.call_args
+        call = (
+            stubbed_runtime.progress_class.return_value.execute_with_progress.call_args
+        )
         assert call.args[1] == "Converting\na.png to JPEG"
         assert call.kwargs["timeout_ms"] == 100
 
-    @pytest.mark.parametrize(
-        ("command", "chained", "shell", "expected_method", "expected_call"),
-        [
-            (["echo", "hi"], [], False, "execute_single_command", (["echo", "hi"], False)),
-            (["sh", "echo hi"], [], True, "execute_single_command", ("echo hi", True)),
-            (["echo hi"], [], True, "execute_single_command", (["echo hi"], True)),
-            (
-                ["a"],
-                [["a"], ["b"]],
-                False,
-                "execute_chained_commands",
-                ([["a"], ["b"]], ConversionManager.SHELL_BUILTINS),
-            ),
-        ],
-        ids=["plain", "shell-pair", "shell-single-element", "chain"],
-    )
-    def test_execution_function_dispatches_to_the_right_executor_method(
-        self,
-        stubbed_runtime: SimpleNamespace,
-        command: List[str],
-        chained: List[List[str]],
-        shell: bool,
-        expected_method: str,
-        expected_call: Any,
+    def test_execution_function_runs_the_steps_on_the_executor(
+        self, stubbed_runtime: SimpleNamespace
     ) -> None:
-        """The function handed to the progress manager picks the executor call."""
-        ConversionManager().execute_conversion(command, chained, shell, "a", "B")
+        """The function handed to the progress manager runs every step."""
+        steps = [step("a"), step("b")]
+        ConversionManager().execute_conversion(steps, "a", "B")
         execution = stubbed_runtime.progress_class.return_value.execute_with_progress
         execution_function = execution.call_args.args[0]
         executor = stubbed_runtime.executor_class.return_value
 
         execution_function()
 
-        method = getattr(executor, expected_method)
-        if expected_method == "execute_single_command":
-            method.assert_called_once_with(expected_call[0], shell=expected_call[1])
-        else:
-            method.assert_called_once_with(*expected_call)
-
-    def test_command_given_as_text_is_executed_as_text(
-        self, stubbed_runtime: SimpleNamespace
-    ) -> None:
-        """A plain string command is passed on untouched, without a shell."""
-        ConversionManager().execute_conversion("echo hi", [], False, "a", "B")
-        execution = stubbed_runtime.progress_class.return_value.execute_with_progress
-        executor = stubbed_runtime.executor_class.return_value
-
-        execution.call_args.args[0]()
-
-        executor.execute_single_command.assert_called_once_with("echo hi", shell=False)
+        executor.execute_steps.assert_called_once_with(steps)
 
     def test_interactive_mode_shows_a_progress_window(
         self, progress_window: ProgressWindowController
     ) -> None:
         """Outside batch mode the conversion runs behind the progress dialog."""
         result = ConversionManager().execute_conversion(
-            ["echo", "hi"], [], False, "a.png", "JPEG"
+            [step("echo", "hi")], "a.png", "JPEG"
         )
 
         assert result.success is True
@@ -640,9 +597,7 @@ class TestExecuteConversion:
         """Without the setting a dangerous command fails with the security message."""
         manager = ConversionManager(batch_mode=True)
 
-        result = manager.execute_conversion(
-            ["chmod", "--version"], [], False, "a", "B"
-        )
+        result = manager.execute_conversion([step("chmod", "--version")], "a", "B")
 
         assert result.success is False
         assert "Blocked command 'chmod' detected" in result.error_message
@@ -657,9 +612,7 @@ class TestExecuteConversion:
         override_settings(allow_dangerous_commands=True)
         manager = ConversionManager(batch_mode=True)
 
-        result = manager.execute_conversion(
-            ["chmod", "--version"], [], False, "a", "B"
-        )
+        result = manager.execute_conversion([step("chmod", "--version")], "a", "B")
 
         assert result.success is True
         dangerous_dialog.return_value.run.assert_called_once_with()
@@ -675,9 +628,7 @@ class TestExecuteConversion:
         dangerous_dialog.return_value.run.return_value = False
         manager = ConversionManager(batch_mode=True)
 
-        result = manager.execute_conversion(
-            ["chmod", "--version"], [], False, "a", "B"
-        )
+        result = manager.execute_conversion([step("chmod", "--version")], "a", "B")
 
         assert result.success is False
         assert result.cancelled is True
@@ -827,7 +778,9 @@ class TestShowMissingToolDialog:
         self, error_dialog: MagicMock, send_notification_mock: MagicMock
     ) -> None:
         """The dialog carries the install command and offers to copy it."""
-        ConversionManager().show_missing_tool_dialog("ffmpeg", "sudo apt install ffmpeg")
+        ConversionManager().show_missing_tool_dialog(
+            "ffmpeg", "sudo apt install ffmpeg"
+        )
 
         send_notification_mock.assert_called_once_with(
             text.Notifications.MISSING_TOOL_TITLE,
@@ -865,7 +818,9 @@ class TestShowMissingToolDialog:
         self, error_dialog: MagicMock
     ) -> None:
         """The details are only the translated template."""
-        ConversionManager().show_missing_tool_dialog("ffmpeg", "sudo apt install ffmpeg")
+        ConversionManager().show_missing_tool_dialog(
+            "ffmpeg", "sudo apt install ffmpeg"
+        )
 
         details = error_dialog.call_args.kwargs["error_details"]
         assert "Command that would be executed" not in details
@@ -881,8 +836,6 @@ def test_validation_accepts_every_tool_for_awkward_file_names(
     limited_path("convert")
     converter = Converter(tmp_path / f"{stem}.png", "JPEG", batch_mode=True)
 
-    error = converter.conversion_manager.validate_tools(
-        converter.command, converter.chained_commands
-    )
+    error = converter.conversion_manager.validate_tools(converter.steps)
 
     assert error is None

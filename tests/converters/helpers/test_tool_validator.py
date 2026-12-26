@@ -7,7 +7,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.converters.helpers.commands import CommandParser
+from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.validation import ToolValidator
 from simplyconvertfile.utils import dependencies as dependencies_module
 from simplyconvertfile.utils import dependency_manager
@@ -320,8 +320,8 @@ class TestCheckShellCommand:
         callback.assert_not_called()
 
 
-class TestCheckChainedCommands:
-    """Tool checks for ``&&`` chains."""
+class TestChainedCommandLines:
+    """Tool checks for command lines with ``&&`` chains."""
 
     def test_every_step_tool_is_checked(
         self, installed_tools: Callable[..., MagicMock]
@@ -329,9 +329,7 @@ class TestCheckChainedCommands:
         """The first word of each step must be available."""
         installed_tools("ffmpeg", "lame")
 
-        assert (
-            ToolValidator().check_chained_commands("ffmpeg -i a b && lame b c") is True
-        )
+        assert ToolValidator().check_shell_command("ffmpeg -i a b && lame b c") is True
 
     def test_missing_tool_in_the_second_step(
         self, installed_tools: Callable[..., MagicMock]
@@ -341,7 +339,7 @@ class TestCheckChainedCommands:
         callback = MagicMock()
         validator = ToolValidator(show_missing_dialog_fn=callback)
 
-        assert validator.check_chained_commands("ffmpeg -i a b && pandoc b c") is False
+        assert validator.check_shell_command("ffmpeg -i a b && pandoc b c") is False
 
         callback.assert_called_once_with("sudo apt install pandoc")
 
@@ -351,14 +349,14 @@ class TestCheckChainedCommands:
         """A chain of one step is valid."""
         installed_tools("ffmpeg")
 
-        assert ToolValidator().check_chained_commands("ffmpeg -i a b") is True
+        assert ToolValidator().check_shell_command("ffmpeg -i a b") is True
 
     @pytest.mark.parametrize(
         "command", ["", "   ", " && "], ids=["empty", "blank", "only-separator"]
     )
     def test_empty_steps_are_skipped(self, command: str) -> None:
         """Nothing to run means nothing is required."""
-        assert ToolValidator().check_chained_commands(command) is True
+        assert ToolValidator().check_shell_command(command) is True
 
     def test_empty_step_between_two_commands_is_ignored(
         self, installed_tools: Callable[..., MagicMock]
@@ -366,7 +364,7 @@ class TestCheckChainedCommands:
         """Only real steps contribute a tool."""
         installed_tools("a", "b")
 
-        assert ToolValidator().check_chained_commands("a &&  && b") is True
+        assert ToolValidator().check_shell_command("a &&  && b") is True
 
     def test_indented_steps_are_stripped_before_the_tool_is_read(
         self, installed_tools: Callable[..., MagicMock]
@@ -374,19 +372,74 @@ class TestCheckChainedCommands:
         """Leading whitespace does not hide the tool name."""
         installed_tools("ffmpeg")
 
-        assert ToolValidator().check_chained_commands("   ffmpeg -i a b") is True
+        assert ToolValidator().check_shell_command("   ffmpeg -i a b") is True
 
     def test_shell_builtins_are_not_treated_as_tools(
         self, installed_tools: Callable[..., MagicMock]
     ) -> None:
         """The shipped archive rule uses ``cd``, which is not an executable."""
         installed_tools("7z", "zip")
-        command = CommandParser.format_template(
+        steps = CommandTemplate.parse(
             "7z x '{input}' -o'{temp_dir}/' -bb0 && cd '{temp_dir}' "
-            "&& zip -r -9 '{output}' .",
-            input_file=Path("/data/in/a.rar"),
-            output_file=Path("/data/out/a.zip"),
-            temp_dir=Path("/tmp/work"),
+            "&& zip -r -9 '{output}' ."
+        ).render(
+            {
+                "input": "/data/in/a.rar",
+                "output": "/data/out/a.zip",
+                "temp_dir": "/tmp/work",
+            }
         )
 
-        assert ToolValidator().check_chained_commands(command) is True
+        assert ToolValidator().check_steps(steps) is True
+
+
+class TestCheckSteps:
+    """Tool checks for the steps of a conversion."""
+
+    def test_every_tool_of_every_step_is_checked(
+        self, installed_tools: Callable[..., MagicMock]
+    ) -> None:
+        """Both sides of a pipe and every step count."""
+        installed_tools("tar", "ls")
+        steps = [Step.parse("tar -cf - . | lzma -c > out"), Step.parse("ls")]
+        callback = MagicMock()
+
+        assert (
+            ToolValidator(show_missing_dialog_fn=callback).check_steps(steps) is False
+        )
+
+        callback.assert_called_once_with("sudo apt install xz-utils")
+
+    def test_available_tools_pass(
+        self, installed_tools: Callable[..., MagicMock]
+    ) -> None:
+        """A conversion whose tools exist is valid."""
+        installed_tools("ffmpeg", "mv")
+
+        steps = [
+            Step.from_argv(["ffmpeg", "-i", "a", "b"]),
+            Step.from_argv(["mv", "b", "c"]),
+        ]
+
+        assert ToolValidator().check_steps(steps) is True
+
+    def test_no_steps_need_no_tools(self) -> None:
+        """Nothing to run."""
+        assert ToolValidator().check_steps([]) is True
+
+    def test_a_name_that_looks_like_a_tool_is_not_checked(
+        self, installed_tools: Callable[..., MagicMock]
+    ) -> None:
+        """Only the first word of each command is a tool."""
+        installed_tools("echo")
+        steps = [Step.from_argv(["echo", "a | pandoc", "&& rm"])]
+
+        assert ToolValidator().check_steps(steps) is True
+
+    def test_a_redirect_target_is_not_a_tool(
+        self, installed_tools: Callable[..., MagicMock]
+    ) -> None:
+        """``> pandoc`` writes a file called pandoc."""
+        installed_tools("cat")
+
+        assert ToolValidator().check_steps([Step.parse("cat a > pandoc")]) is True

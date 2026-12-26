@@ -20,6 +20,7 @@ from simplyconvertfile.converters.helpers import (
     ErrorManager,
     FileManager,
     ProgressTracker,
+    Step,
     TemplateProcessor,
 )
 from simplyconvertfile.ui import notification
@@ -37,26 +38,19 @@ class Converter:
     command building from user settings.
 
     Attributes:
-        command: List of command arguments to execute for conversion.
+        steps: The commands to run for the conversion, in order.
         file: Input file path to be converted.
         format: Target format for conversion (uppercase).
         target_file: Output file path after conversion.
         batch_mode: Whether converter is running in batch mode.
         output_dir: Directory for output files in batch mode.
         timeout_ms: Timeout in milliseconds for conversion process.
-        is_shell_command: Whether command requires shell execution.
-        chained_commands: List of chained command arrays for multi-step conversions.
         file_manager: Handles file operations and temporary file management.
         error_manager: Manages error collection and user feedback.
         progress_tracker: Handles conversion progress and cancellation.
         conversion_manager: Orchestrates the conversion execution process.
         template_processor: Processes command templates from settings.
-
-    Class Attributes:
-        SHELL_BUILTINS: Set of shell builtin commands requiring shell execution.
     """
-
-    SHELL_BUILTINS = {"cd", "export", "source", "alias"}
 
     notification = notification
 
@@ -88,7 +82,7 @@ class Converter:
         Note:
             The build_command() method is called automatically during initialization.
         """
-        self.command: List[str] = []
+        self.steps: List[Step] = []
         self.file: Path = file
         self.format: str = format.upper()
         self.batch_mode: bool = batch_mode
@@ -111,14 +105,6 @@ class Converter:
             external_cancel_check=self.progress_tracker._external_cancel_check,
         )
 
-        self.is_shell_command: bool = False
-
-        self.chained_commands: List[List[str]] = []
-
-        self._chained_step: int = 0
-        self._chained_started: bool = False
-        self._chained_needs_shell: bool = False
-
         self.target_file = self.file_manager.ensure_unique_filename(self.target_file)
 
         self.build_command()
@@ -134,7 +120,7 @@ class Converter:
             None
         """
         template_used = self.build_command_from_template()
-        if not template_used and not self.command:
+        if not template_used and not self.steps:
             logger.warning(
                 "No command template found for {} conversion to {}",
                 self.get_converter_type(),
@@ -183,23 +169,24 @@ class Converter:
             bool: True if a template was used, False if no template was found.
 
         Note:
-            Updates self.command, self.chained_commands, and related attributes
-            based on the template results.
+            Updates self.steps based on the template results.
         """
-        (
-            self.command,
-            template_used,
-            self.chained_commands,
-            self.is_shell_command,
-            temp_manager,
-        ) = self.template_processor.build_command_from_template(
+        built = self.template_processor.build_command_from_template(
             None, self.file, self.target_file
         )
+        self.steps = built.steps
 
-        if temp_manager and not isinstance(temp_manager, str):
-            self.file_manager.set_temp_manager(temp_manager)
+        if built.temp_manager:
+            self.file_manager.set_temp_manager(built.temp_manager)
 
-        return template_used
+        return built.used_template
+
+    @property
+    def command_line(self) -> Optional[str]:
+        """Return the whole command as one line, ``None`` if there is none."""
+        if not self.steps:
+            return None
+        return " && ".join(step.command_line for step in self.steps)
 
     def convert(self) -> bool:
         """Execute the conversion process with progress tracking.
@@ -221,25 +208,10 @@ class Converter:
         try:
             self.progress_tracker.reset()
 
-            validation_error = self.conversion_manager.validate_tools(
-                self.command, self.chained_commands
-            )
+            validation_error = self.conversion_manager.validate_tools(self.steps)
             if validation_error:
                 logger.error("Tool validation failed: {}", validation_error)
-                if self.chained_commands:
-                    full_command_parts = []
-                    for cmd in self.chained_commands:
-                        if isinstance(cmd, list):
-                            full_command_parts.append(" ".join(str(arg) for arg in cmd))
-                        else:
-                            full_command_parts.append(str(cmd))
-                    command_str = " && ".join(full_command_parts)
-                else:
-                    command_str = (
-                        " ".join(str(arg) for arg in self.command)
-                        if self.command
-                        else None
-                    )
+                command_str = self.command_line
 
                 logger.debug("Command that failed validation: {}", command_str)
 
@@ -284,9 +256,7 @@ class Converter:
 
             logger.debug("Executing conversion command")
             result = self.conversion_manager.execute_conversion(
-                self.command,
-                self.chained_commands,
-                self.is_shell_command,
+                self.steps,
                 self.file.name,
                 self.format,
                 cancel_callback,
@@ -308,13 +278,8 @@ class Converter:
                 existing_error = self.error_manager.get_last_error()
                 if existing_error and existing_error != error_message:
                     error_message = existing_error
-                command_str = (
-                    " ".join(str(arg) for arg in self.command) if self.command else None
-                )
-                if self.batch_mode:
-                    self.error_manager.set_error(error_message, command_str)
-                else:
-                    self.error_manager.set_error(error_message, command_str)
+                self.error_manager.set_error(error_message, self.command_line)
+                if not self.batch_mode:
                     self._error_dialog(error_message)
                 self._delete_target_file()
                 return False
@@ -366,7 +331,7 @@ class Converter:
             self.file,
             source_format or "UNKNOWN",
             self.format,
-            self.command,
+            None,
             self.get_last_command(),
         )
 

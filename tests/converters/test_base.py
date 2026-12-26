@@ -199,9 +199,10 @@ class TestConstruction:
         """The command is ready right after construction."""
         converter = make_converter()
 
-        assert converter.command[0] == "convert"
-        assert converter.command[1] == str(converter.file)
-        assert converter.command[-1] == str(converter.target_file)
+        argv = converter.steps[0].argv
+        assert argv[0] == "convert"
+        assert argv[1] == str(converter.file)
+        assert argv[-1] == str(converter.target_file)
 
     def test_command_writes_to_the_unique_target_name(
         self, make_converter: MakeConverter, tmp_path: Path, make_files: Callable
@@ -211,7 +212,7 @@ class TestConstruction:
 
         converter = make_converter()
 
-        assert converter.command[-1] == str(tmp_path / "in" / "photo (1).png")
+        assert converter.steps[0].argv[-1] == str(tmp_path / "in" / "photo (1).png")
 
     def test_missing_template_leaves_the_command_empty(
         self,
@@ -223,8 +224,27 @@ class TestConstruction:
 
         converter = make_converter()
 
-        assert converter.command == []
-        assert converter.chained_commands == []
+        assert converter.steps == []
+        assert converter.command_line is None
+
+    def test_command_line_joins_the_steps(
+        self,
+        make_converter: MakeConverter,
+        override_settings: Callable[..., Dict[str, Any]],
+    ) -> None:
+        """The whole command can be shown as one line."""
+        override_settings(
+            image_rules={
+                "default": ["tool_a '{input}'", "tool_b '{output}' | tool_c"],
+                "by_target": {},
+            }
+        )
+
+        converter = make_converter()
+
+        assert converter.command_line == (
+            f"tool_a {converter.file} && tool_b {converter.target_file} | tool_c"
+        )
 
     def test_repr_names_the_source_and_the_target(
         self, make_converter: MakeConverter
@@ -279,7 +299,7 @@ class TestConverterType:
         converter = make_converter("photo.jpg", "PNG")
 
         assert converter.get_converter_type() == "special"
-        assert converter.command[0] == "tool"
+        assert converter.steps[0].argv[0] == "tool"
 
 
 class TestAccessors:
@@ -717,7 +737,7 @@ class TestConverterTypeFallback:
         converter = ImageConverter(tmp_path / "data.foo", "BAR", batch_mode=True)
 
         assert converter.get_converter_type() == "image"
-        assert converter.command[0] == "convert"
+        assert converter.steps[0].argv[0] == "convert"
 
     def test_plain_converter_has_no_template_for_unknown_formats(
         self, tmp_path: Path
@@ -725,7 +745,7 @@ class TestConverterTypeFallback:
         """Nothing is guessed when no information is available."""
         converter = Converter(tmp_path / "data.foo", "BAR", batch_mode=True)
 
-        assert converter.command == []
+        assert converter.steps == []
 
     def test_converter_without_a_command_fails_cleanly(self, tmp_path: Path) -> None:
         """Converting with nothing to run reports an error instead of raising."""

@@ -2,28 +2,47 @@
 """
 Template processing utilities for converters.
 
-This module provides template parsing, formatting, and command building
-functionality extracted from the base converter.
+This module turns the command templates of the settings into the steps a
+conversion runs, creating the temporary files the template asks for.
 """
 
 import contextlib
+import os
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Dict, List, Optional, Union
 
 from simplyconvertfile.config.settings import get_converter_template, settings_manager
-from simplyconvertfile.converters.helpers.commands import CommandParser
+from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
 from simplyconvertfile.utils import text
 from simplyconvertfile.utils.logging import logger
 
+FILE_MOVING_TOOLS = frozenset({"mv", "cp", "cat"})
+
+
+@dataclass
+class BuiltCommand:
+    """Outcome of building a conversion command from a template.
+
+    Attributes:
+        steps: The commands to run in order, empty when nothing was built.
+        used_template: Whether a template produced the steps.
+        temp_manager: Manager of the temporary file or directory, if one was made.
+        error: Message explaining why the template or the fallback failed.
+    """
+
+    steps: List[Step] = field(default_factory=list)
+    used_template: bool = False
+    temp_manager: Optional[TempFileManager] = None
+    error: Optional[str] = None
+
 
 class TemplateProcessor:
-    """Handles template-based command building and parsing.
+    """Handles template-based command building.
 
-    This class encapsulates all template-related logic previously in the
-    Converter class, providing a clean separation of concerns. It manages
-    command template retrieval, formatting with file paths, and fallback
-    to custom command building methods.
+    It retrieves the command template for a conversion, parses it once, fills
+    in the file paths and falls back to a custom method when there is none.
 
     Attributes:
         converter_type: The type of converter (e.g., "image", "video").
@@ -31,10 +50,12 @@ class TemplateProcessor:
 
     Examples:
         >>> processor = TemplateProcessor("video", "MP4")
-        >>> cmd, used_template, chained, shell, temp_mgr = processor.build_command_from_template(
+        >>> built = processor.build_command_from_template(
         ...     input_file=Path("/tmp/input.avi"),
         ...     output_file=Path("/tmp/output.mp4")
         ... )
+        >>> built.steps[0].argv
+        ['ffmpeg', '-i', '/tmp/input.avi', '/tmp/output.mp4']
     """
 
     def __init__(self, converter_type: str, target_format: str) -> None:
@@ -49,15 +70,14 @@ class TemplateProcessor:
 
     def build_command_from_template(
         self,
-        fallback_method=None,
+        fallback_method: Optional[Callable[[], object]] = None,
         input_file: Optional[Path] = None,
         output_file: Optional[Path] = None,
-    ) -> tuple:
-        """Build command using template system with fallback to custom method.
+    ) -> BuiltCommand:
+        """Build the steps of a conversion from its template.
 
-        Retrieves and processes command templates from configuration, with automatic
-        fallback to custom command building methods if templates are unavailable
-        or fail to process.
+        Retrieves the template from the configuration, with automatic fallback
+        to a custom method if there is none or it cannot be processed.
 
         Args:
             fallback_method: Optional method to call if no template is found or
@@ -66,20 +86,8 @@ class TemplateProcessor:
             output_file: Path to the output file for template placeholder replacement.
 
         Returns:
-            tuple: A 5-tuple containing:
-                - list: The parsed command as a list of strings
-                - bool: Whether a template was successfully used
-                - list: List of chained commands (if any)
-                - bool: Whether shell execution is required
-                - Optional[TempFileManager]: Temporary file manager (if created)
-
-        Examples:
-            >>> processor = TemplateProcessor("image", "PNG")
-            >>> result = processor.build_command_from_template(
-            ...     input_file=Path("/tmp/input.jpg"),
-            ...     output_file=Path("/tmp/output.png")
-            ... )
-            >>> cmd_list, used_template, chained, shell, temp_mgr = result
+            BuiltCommand: The steps, whether a template was used, the temporary
+                file manager and the error message, if any.
         """
         logger.debug(
             "Building command from template for converter: {}, format: {}",
@@ -92,65 +100,61 @@ class TemplateProcessor:
         if template:
             logger.debug("Found template: {}", template)
             try:
-                result = self._process_template(template, input_file, output_file, rule)
+                built = self._process_template(template, input_file, output_file, rule)
                 logger.debug("Template processed successfully")
-                return result
-            except (KeyError, ValueError) as e:
-                logger.error("Template processing failed: {}", str(e))
-                error_msg = text.Conversion.TEMPLATE_ERROR_MESSAGE.format(error=str(e))
+                return built
+            except (KeyError, ValueError) as error:
+                logger.error("Template processing failed: {}", str(error))
+                error_message = text.Conversion.TEMPLATE_ERROR_MESSAGE.format(
+                    error=str(error)
+                )
                 if fallback_method:
-                    return self._use_fallback(fallback_method, error_msg)
-                return [], False, [], False, error_msg
+                    return self._use_fallback(fallback_method, error_message)
+                return BuiltCommand(error=error_message)
 
         logger.debug("No template found, using fallback method")
         if fallback_method:
             return self._use_fallback(fallback_method)
-        return [], False, [], False, None
+        return BuiltCommand()
 
     def _process_template(
         self,
-        template: str,
+        template: Union[str, List[str]],
         input_file: Optional[Path],
         output_file: Optional[Path],
         rule: Optional[dict],
-    ) -> tuple:
-        """Process a command template and return parsed command data.
+    ) -> BuiltCommand:
+        """Parse a template and fill it in.
 
-        Handles template formatting with file paths, temporary file creation,
-        and command parsing for both simple and chained commands.
+        Creates the temporary file or directory only when the template uses it.
 
         Args:
-            template: The command template string with placeholders.
+            template: The command template, one line or a list of lines.
             input_file: Path to the input file.
             output_file: Path to the output file.
             rule: Optional rule dictionary with template configuration.
 
         Returns:
-            tuple: Parsed command data (command_list, True, chained_commands,
-                  is_shell_command, temp_manager).
+            BuiltCommand: The steps and the temporary file manager.
 
         Raises:
-            Exception: If template processing or temporary file creation fails.
+            ValueError: If the template cannot be parsed.
         """
         logger.debug("Processing template: {}", template)
-        temp_manager = None
+        parsed_template = CommandTemplate.parse(template)
 
-        temp_manager = None
-        temp_dir_path = None
-        temp_file_path = None
+        temp_manager: Optional[TempFileManager] = None
+        temp_dir_path: Optional[Path] = None
+        temp_file_path: Optional[Path] = None
+
         try:
-            if isinstance(template, list):
-                logger.debug("Template is a list, joining with ' && '")
-                template = " && ".join(template)
-                logger.debug("Joined template: {}", template)
-
-            if "{temp_dir}" in template:
+            if parsed_template.uses("temp_dir"):
                 logger.debug("Template requires temp directory")
                 temp_manager = TempFileManager(is_dir=True)
                 temp_dir_path = temp_manager.__enter__()
                 logger.debug("Created temp dir: {}", temp_dir_path)
 
-            if "{temp_file}" in template:
+            if parsed_template.uses("temp_file"):
                 logger.debug("Template requires temp file")
                 suffix: str = settings_manager.get("temporary", {}).get(
                     "file_suffix", ".tmp"
@@ -161,140 +165,132 @@ class TemplateProcessor:
                 temp_file_path = temp_manager.__enter__()
                 logger.debug("Created temp file: {}", temp_file_path)
 
-            command_str = CommandParser.format_template(
-                template,
-                input_file=input_file,
-                output_file=output_file,
-                temp_dir=temp_dir_path,
-                temp_file=temp_file_path,
-            )
-            logger.debug("Formatted command string: {}", command_str)
-
-            if (temp_dir_path or temp_file_path) and "&&" in command_str:
-                command_str = self._inject_file_validation(
-                    command_str, temp_dir_path, temp_file_path
+            steps = parsed_template.render(
+                self._placeholder_values(
+                    input_file, output_file, temp_dir_path, temp_file_path
                 )
-                logger.debug("Injected file validation: {}", command_str)
-
-            command_list, chained_commands, is_shell_command = (
-                self._parse_command_string(command_str)
             )
-            logger.debug(
-                "Parsed command - list: {}, chained: {}, shell: {}",
-                command_list,
-                len(chained_commands),
-                is_shell_command,
-            )
-            return command_list, True, chained_commands, is_shell_command, temp_manager
+            if temp_dir_path or temp_file_path:
+                steps = self._inject_file_validation(
+                    steps, temp_dir_path, temp_file_path
+                )
+            logger.debug("Built steps: {}", [step.command_line for step in steps])
 
-        except Exception as e:
-            logger.error("Template processing failed: {}", str(e))
+            return BuiltCommand(
+                steps=steps, used_template=bool(steps), temp_manager=temp_manager
+            )
+
+        except Exception as error:
+            logger.error("Template processing failed: {}", str(error))
             if temp_manager:
                 with contextlib.suppress(Exception):
                     temp_manager.__exit__(None, None, None)
-            raise e
+            raise error
 
-    def _parse_command_string(self, command_str: str) -> tuple:
-        """Parse command string and return command components.
-
-        Analyzes command strings to determine if they contain chained commands,
-        shell operators, or simple executable commands.
+    def _placeholder_values(
+        self,
+        input_file: Optional[Path],
+        output_file: Optional[Path],
+        temp_dir: Optional[Path],
+        temp_file: Optional[Path],
+    ) -> Dict[str, str]:
+        """Return the value of every placeholder a template can use.
 
         Args:
-            command_str: The command string to parse.
+            input_file: Path to the input file, if any.
+            output_file: Path to the output file, if any.
+            temp_dir: Path to the temporary directory, if one was created.
+            temp_file: Path to the temporary file, if one was created.
 
         Returns:
-            tuple: A 3-tuple containing:
-                - list: The primary command as a list
-                - list: List of chained commands (empty if not chained)
-                - bool: Whether shell execution is required
+            Dict[str, str]: Placeholder names with their values.
         """
-        if not command_str or not command_str.strip():
-            logger.warning("Empty command string provided")
-            return [], [], False
+        values = {"format": self.target_format.lower()}
 
-        if "&&" in command_str:
-            commands = CommandParser.split_chained_commands(command_str)
-            chained_commands = []
-            for cmd in commands:
-                parsed_cmd, _ = CommandParser.parse_command(cmd)
-                if parsed_cmd:
-                    chained_commands.append(parsed_cmd)
-            command_list = chained_commands[0] if chained_commands else []
-            return command_list, chained_commands, False
+        if input_file:
+            values["input"] = str(input_file)
+            values["input_name"] = input_file.name
+            values["input_stem"] = input_file.stem
 
-        elif CommandParser.is_shell_command(command_str):
-            first_tool = command_str.split()[0] if command_str.strip() else "sh"
-            return [first_tool, command_str], [], True
+        if output_file:
+            values["output"] = str(output_file)
+            values["output_dir"] = str(output_file.parent)
 
-        else:
-            try:
-                command_list, _ = CommandParser.parse_command(command_str)
-                return command_list, [], False
-            except Exception as e:
-                logger.error(
-                    "Error parsing command string '{}': {}", command_str, str(e)
-                )
-                return [], [], False
+        if temp_file:
+            values["temp_file"] = str(temp_file)
 
+        if temp_dir:
+            values["temp_dir"] = str(temp_dir)
+
+        return values
+
+    @staticmethod
     def _inject_file_validation(
-        self,
-        command_str: str,
+        steps: List[Step],
         temp_dir_path: Optional[Path],
         temp_file_path: Optional[Path],
-    ) -> str:
-        """Automatically inject file existence checks in chained commands.
+    ) -> List[Step]:
+        """Check the intermediate file before a step moves it.
 
-        When commands use temporary files/directories and chain operations with &&,
-        this method automatically inserts 'test -f' checks before file-moving
-        operations (like mv, cp, cat). This prevents the second step from running
-        when the first step fails but returns exit code 0 (like LibreOffice).
+        A tool such as LibreOffice can exit with 0 without writing its output.
+        Before a later ``mv``, ``cp`` or ``cat`` step reads a file inside the
+        temporary directory (or the temporary file itself), a ``test -f`` step
+        is inserted so the chain stops with a clear error.
 
         Args:
-            command_str: The command string with && chains.
-            temp_dir_path: Path to temporary directory (if used).
-            temp_file_path: Path to temporary file (if used).
+            steps: The steps of the conversion.
+            temp_dir_path: Path to the temporary directory, if used.
+            temp_file_path: Path to the temporary file, if used.
 
         Returns:
-            str: Command string with automatic file validation injected.
-
-        Examples:
-            >>> # Before:
-            >>> # "libreoffice --convert-to pdf --outdir /tmp/xyz file.docx && mv /tmp/xyz/file.pdf out.pdf"
-            >>> # After:
-            >>> # "libreoffice --convert-to pdf --outdir /tmp/xyz file.docx && test -f '/tmp/xyz/file.pdf' && mv /tmp/xyz/file.pdf out.pdf"
+            List[Step]: The steps with the checks inserted.
         """
-        import re
+        validated_steps = steps[:1]
 
-        if not (temp_dir_path or temp_file_path) or " && " not in command_str:
-            return command_str
-
-        steps = command_str.split(" && ")
-        if not steps:
-            return command_str
-
-        validated_steps = [steps[0]]
-
-        for i, step in enumerate(steps[1:], start=1):
-            step_stripped = step.strip()
-
-            if any(step_stripped.startswith(cmd) for cmd in ["mv ", "cp ", "cat "]):
-                match = re.match(
-                    r"(mv|cp|cat)\s+['\"]?([^'\"]+?)['\"]?\s+", step_stripped
-                )
-                if match:
-                    source_file = match.group(2).strip()
-
-                    if temp_dir_path and str(temp_dir_path) in source_file:
-                        validated_steps.append(f"test -f '{source_file}'")
-                    elif temp_file_path and str(temp_file_path) in source_file:
-                        validated_steps.append(f"test -f '{source_file}'")
-
+        for step in steps[1:]:
+            source_file = TemplateProcessor._intermediate_source(
+                step, temp_dir_path, temp_file_path
+            )
+            if source_file:
+                validated_steps.append(Step.from_argv(["test", "-f", source_file]))
             validated_steps.append(step)
 
-        return " && ".join(validated_steps)
+        return validated_steps
 
-    def _use_fallback(self, fallback_method, error_msg: Optional[str] = None) -> tuple:
+    @staticmethod
+    def _intermediate_source(
+        step: Step, temp_dir_path: Optional[Path], temp_file_path: Optional[Path]
+    ) -> Optional[str]:
+        """Return the temporary file a ``mv``, ``cp`` or ``cat`` step reads.
+
+        Args:
+            step: The step to inspect.
+            temp_dir_path: Path to the temporary directory, if used.
+            temp_file_path: Path to the temporary file, if used.
+
+        Returns:
+            Optional[str]: The first operand when it is inside the temporary
+                directory or starts with the temporary file path, else None.
+        """
+        if step.uses_shell or step.argv[0] not in FILE_MOVING_TOOLS:
+            return None
+
+        operands = [
+            argument for argument in step.argv[1:] if not argument.startswith("-")
+        ]
+        if not operands:
+            return None
+
+        source_file = operands[0]
+        if temp_dir_path and source_file.startswith(f"{temp_dir_path}{os.sep}"):
+            return source_file
+        if temp_file_path and source_file.startswith(str(temp_file_path)):
+            return source_file
+        return None
+
+    def _use_fallback(
+        self, fallback_method: Callable[[], object], error_message: Optional[str] = None
+    ) -> BuiltCommand:
         """Use fallback method when template processing fails.
 
         Executes a fallback command building method when template-based
@@ -302,15 +298,13 @@ class TemplateProcessor:
 
         Args:
             fallback_method: The fallback method to execute.
-            error_msg: Optional error message from template processing failure.
+            error_message: Optional error message from template processing failure.
 
         Returns:
-            tuple: Fallback result data (empty command, False, empty chains,
-                  False, error_msg).
+            BuiltCommand: An empty result carrying the error message.
         """
         try:
             fallback_method()
-            return [], False, [], False, error_msg
-        except Exception as e:
-            error_msg = f"Fallback method failed: {str(e)}"
-            return [], False, [], False, error_msg
+            return BuiltCommand(error=error_message)
+        except Exception as error:
+            return BuiltCommand(error=f"Fallback method failed: {str(error)}")

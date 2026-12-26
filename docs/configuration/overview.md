@@ -78,6 +78,7 @@ Use these placeholders in custom conversion commands:
 | `{temp_dir}` | Temporary directory path (for document conversions) |
 | `{input_name}` | Input filename with extension |
 | `{input_stem}` | Input filename without extension |
+| `{format}` | Target format in lowercase (e.g. `pdf`) |
 
 ## General Options
 

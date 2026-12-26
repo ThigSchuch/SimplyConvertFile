@@ -1,39 +1,46 @@
-"""Tests for command parsing and template formatting."""
+"""Tests for command tokenizing, steps and command templates."""
 
 import ast
 import shlex
 from pathlib import Path
-from typing import List
+from typing import Dict, List
 
 import pytest
 
-from simplyconvertfile.converters.helpers.commands import CommandParser
+from simplyconvertfile.converters.helpers.commands import (
+    CommandTemplate,
+    Step,
+    Token,
+    split_steps,
+    tokenize,
+)
 
-SOURCE_FILE = Path("/data/in/photo.jpg")
-TARGET_FILE = Path("/data/out/photo.png")
+OPERATORS = ["&&", "||", "|", ";", ">>", ">", "<<", "<"]
 
 
-class FlakyCommand(str):
-    """String whose first containment test fails, to reach the fallback branch."""
+def words(command: str) -> List[str]:
+    """Return the text of every token of a command line.
 
-    failed = False
+    Args:
+        command: Command line to tokenize.
 
-    def __contains__(self, item: object) -> bool:
-        """Raise once, then behave like a normal string.
+    Returns:
+        List[str]: Token texts, operators included.
+    """
+    return [token.text for token in tokenize(command)]
 
-        Args:
-            item: Text searched for.
 
-        Returns:
-            bool: Whether the text is part of the command.
+def render(template: str, **values: str) -> List[Step]:
+    """Parse a template and fill in the given placeholder values.
 
-        Raises:
-            RuntimeError: On the very first call.
-        """
-        if not self.failed:
-            self.failed = True
-            raise RuntimeError("first lookup fails")
-        return super().__contains__(item)
+    Args:
+        template: Command template.
+        **values: Value of each placeholder.
+
+    Returns:
+        List[Step]: The rendered steps.
+    """
+    return CommandTemplate.parse(template).render(values)
 
 
 def python_string_literals(script: str) -> List[str]:
@@ -52,747 +59,569 @@ def python_string_literals(script: str) -> List[str]:
     ]
 
 
-class TestIsShellCommand:
-    """Truth table of ``CommandParser.is_shell_command``."""
-
-    @pytest.mark.parametrize(
-        "command",
-        [
-            pytest.param("convert in.jpg out.png && mv out.png a.png", id="and"),
-            pytest.param("convert in.jpg out.png || echo failed", id="or"),
-            pytest.param("true&&true", id="and-without-spaces"),
-            pytest.param("true||true", id="or-without-spaces"),
-            pytest.param("tar -cf - . | lzma -c", id="pipe"),
-            pytest.param("cat in.txt > out.txt", id="redirect-out"),
-            pytest.param("cat in.txt >> out.txt", id="redirect-append"),
-            pytest.param("sort < in.txt", id="redirect-in"),
-            pytest.param("cat << EOF", id="here-document"),
-            pytest.param("> out.txt echo hi", id="redirect-out-at-start"),
-            pytest.param("   > out.txt", id="redirect-out-at-start-indented"),
-            pytest.param(">> out.txt echo hi", id="redirect-append-at-start"),
-            pytest.param("< in.txt sort", id="redirect-in-at-start"),
-            pytest.param("<< EOF cat", id="here-document-at-start"),
-            pytest.param("echo hi >", id="redirect-out-at-end"),
-            pytest.param("echo hi >  ", id="redirect-out-at-end-with-trailing-spaces"),
-            pytest.param("echo hi >>", id="redirect-append-at-end"),
-            pytest.param("sort <", id="redirect-in-at-end"),
-            pytest.param("cat <<", id="here-document-at-end"),
-            pytest.param("&&", id="only-and"),
-            pytest.param("a &&", id="and-at-end"),
-            pytest.param("&& b", id="and-at-start"),
-        ],
-    )
-    def test_detects_shell_operators(self, command: str) -> None:
-        """Operators outside any quoting require a shell."""
-        assert CommandParser.is_shell_command(command) is True
-
-    @pytest.mark.parametrize(
-        "command",
-        [
-            pytest.param("", id="empty"),
-            pytest.param("   ", id="blank"),
-            pytest.param("ffmpeg -i input.mp4 output.mp3", id="plain"),
-            pytest.param("pandoc input.md --metadata=<title>", id="angle-brackets"),
-            pytest.param("echo hi>out.txt", id="redirect-without-spaces"),
-            pytest.param("sort<in.txt", id="input-redirect-without-spaces"),
-            pytest.param("echo hi >out.txt", id="redirect-with-space-before-only"),
-            pytest.param("echo hi> out.txt", id="redirect-with-space-after-only"),
-            pytest.param("a|b", id="pipe-without-spaces"),
-            pytest.param("a |b", id="pipe-with-space-before-only"),
-            pytest.param("a| b", id="pipe-with-space-after-only"),
-            pytest.param("convert -quality 90 a.jpg b.png", id="options"),
-        ],
-    )
-    def test_plain_commands_do_not_require_a_shell(self, command: str) -> None:
-        """Everything without a recognised operator runs directly."""
-        assert CommandParser.is_shell_command(command) is False
-
-    @pytest.mark.parametrize(
-        "operator", ["&&", "||", " | ", " > ", " >> ", " < ", " << "]
-    )
-    def test_operator_inside_single_quotes_is_ignored(self, operator: str) -> None:
-        """An operator that belongs to a quoted argument needs no shell."""
-        command = f"convert 'a{operator}b.png' out.png"
-
-        assert CommandParser.is_shell_command(command) is False
-
-    def test_operator_inside_double_quotes_is_ignored(self) -> None:
-        """Double quotes protect operators as well."""
-        command = 'convert "a | b.png" out.png'
-
-        assert CommandParser.is_shell_command(command) is False
-
-    def test_real_operator_next_to_a_quoted_one_is_still_detected(self) -> None:
-        """Quoting one operator does not hide another."""
-        command = "convert 'a > b.png' out.png && mv out.png final.png"
-
-        assert CommandParser.is_shell_command(command) is True
-
-    def test_fallback_looks_for_the_plain_operator_list(self) -> None:
-        """If the main analysis fails the broader operator list decides."""
-        assert CommandParser.is_shell_command(FlakyCommand("echo hi>out")) is True
-
-    def test_fallback_without_any_operator_returns_false(self) -> None:
-        """The fallback is not triggered by ordinary text."""
-        assert CommandParser.is_shell_command(FlakyCommand("echo hi")) is False
-
-
-class TestExtractToolsFromShell:
-    """Tool name extraction for dependency checks."""
-
-    def test_single_command(self) -> None:
-        """Only the executable is returned, not its arguments."""
-        command = "ffmpeg -i input.mp4 output.mp3"
-
-        assert CommandParser.extract_tools_from_shell(command) == ["ffmpeg"]
+class TestTokenize:
+    """Splitting a command line into words and operators."""
 
     @pytest.mark.parametrize(
         ("command", "expected"),
         [
-            ("ffmpeg -i a b && rm temp.mp4", ["ffmpeg", "rm"]),
-            ("tar -cf - . | lzma -c > out.tar.lzma", ["tar", "lzma"]),
-            ("convert a b || echo failed", ["convert", "echo"]),
-            ("cd /tmp/x && tar -cf - . | lzop -c", ["cd", "tar", "lzop"]),
-            ("a && b || c | d", ["a", "b", "c", "d"]),
-            ("rpm2cpio in.rpm | cpio -idmv -D /tmp/x", ["rpm2cpio", "cpio"]),
+            pytest.param("ls -la", ["ls", "-la"], id="plain"),
+            pytest.param("  ls   -la  ", ["ls", "-la"], id="extra-spaces"),
+            pytest.param(
+                "ls\t-la\n/tmp", ["ls", "-la", "/tmp"], id="tabs-and-newlines"
+            ),
+            pytest.param("", [], id="empty"),
+            pytest.param("   ", [], id="blank"),
+            pytest.param("echo 'a b'", ["echo", "a b"], id="single-quotes"),
+            pytest.param('echo "a b"', ["echo", "a b"], id="double-quotes"),
+            pytest.param("echo ''", ["echo", ""], id="empty-quoted-word"),
+            pytest.param("echo a\\ b", ["echo", "a b"], id="escaped-space"),
+            pytest.param("-o'/tmp/x y/'", ["-o/tmp/x y/"], id="quote-inside-word"),
+            pytest.param("'a'\"b\"c", ["abc"], id="adjacent-quotes"),
+            pytest.param("echo 'it'\"'\"'s'", ["echo", "it's"], id="apostrophe-idiom"),
         ],
-        ids=["and", "pipe", "or", "mixed-three-steps", "all-operators", "rpm"],
     )
-    def test_chained_commands(self, command: str, expected: List[str]) -> None:
-        """Every step contributes its executable."""
-        assert CommandParser.extract_tools_from_shell(command) == expected
-
-    @pytest.mark.parametrize(
-        "command", ["  ffmpeg -i a b", "\tffmpeg -i a b", "   ffmpeg"]
-    )
-    def test_leading_whitespace_is_ignored(self, command: str) -> None:
-        """Indentation before the first tool does not matter."""
-        assert CommandParser.extract_tools_from_shell(command) == ["ffmpeg"]
-
-    @pytest.mark.parametrize(
-        "tool_name",
-        ["ebook-convert", "pdf_tool", "7z", "x264", "my-tool_2", "A1", "genisoimage"],
-    )
-    def test_names_with_dashes_underscores_and_digits(self, tool_name: str) -> None:
-        """Typical tool names are returned whole."""
-        command = f"{tool_name} --version && {tool_name} -h"
-
-        assert CommandParser.extract_tools_from_shell(command) == [tool_name, tool_name]
-
-    def test_whitespace_around_operators_is_flexible(self) -> None:
-        """Spaces, tabs and none at all are accepted after an operator."""
-        command = "a &&b &&\tc |d"
-
-        assert CommandParser.extract_tools_from_shell(command) == ["a", "b", "c", "d"]
-
-    @pytest.mark.parametrize("command", ["", "   ", "&&", "| |", "&& ||"])
-    def test_commands_without_tools(self, command: str) -> None:
-        """Nothing that looks like a tool name gives an empty list."""
-        assert CommandParser.extract_tools_from_shell(command) == []
-
-    def test_shipped_shell_rule_reports_both_tools(self) -> None:
-        """The compressed tar rule needs ``tar`` and ``lzma``."""
-        command = CommandParser.format_template(
-            "tar -cf - . | lzma -c > '{output}'",
-            output_file=Path("/data/out/a.tar.lzma"),
-        )
-
-        assert CommandParser.extract_tools_from_shell(command) == ["tar", "lzma"]
-
-    def test_pipe_inside_a_quoted_file_name_is_not_a_pipeline(self) -> None:
-        """Only the real executable is reported for a name such as ``A | B``."""
-        command = "ffmpeg -i 'Artist | Title.mp3' out.mp3"
-
-        assert CommandParser.extract_tools_from_shell(command) == ["ffmpeg"]
-
-    def test_double_quoted_pipe_is_not_a_pipeline(self) -> None:
-        """Double quotes protect the pipe as well."""
-        command = 'ffmpeg -i "Artist | Title.mp3" out.mp3'
-
-        assert CommandParser.extract_tools_from_shell(command) == ["ffmpeg"]
-
-    def test_chain_separator_inside_a_quoted_file_name_is_not_a_chain(self) -> None:
-        """A quoted ``&&`` does not start another command."""
-        command = "convert 'Tom && Jerry.jpg' out.png"
-
-        assert CommandParser.extract_tools_from_shell(command) == ["convert"]
-
-    def test_absolute_path_executable_is_reported(self) -> None:
-        """A command given by absolute path still names its tool."""
-        tools = CommandParser.extract_tools_from_shell("/usr/bin/ffmpeg -i a b")
-
-        assert [Path(tool).name for tool in tools] == ["ffmpeg"]
-
-    def test_absolute_path_executable_after_an_operator_is_reported(self) -> None:
-        """Absolute paths are recognised in later steps as well."""
-        tools = CommandParser.extract_tools_from_shell("cd /tmp && /usr/bin/zip -r a .")
-
-        assert [Path(tool).name for tool in tools] == ["cd", "zip"]
-
-
-class TestSplitChainedCommands:
-    """Splitting multi-step command strings."""
+    def test_quoting(self, command: str, expected: List[str]) -> None:
+        """Quotes group words and are removed from the result."""
+        assert words(command) == expected
 
     @pytest.mark.parametrize(
         ("command", "expected"),
         [
-            ("a && b", ["a", "b"]),
-            ("a && b && c", ["a", "b", "c"]),
-            ("  a  &&   b  ", ["a", "b"]),
-            ("ffmpeg -i x y && lame y z", ["ffmpeg -i x y", "lame y z"]),
-            ("a&&b", ["a&&b"]),
-            ("a &&b", ["a &&b"]),
-            ("a&& b", ["a&& b"]),
-        ],
-        ids=[
-            "two",
-            "three",
-            "stripped",
-            "with-arguments",
-            "no-spaces",
-            "space-before-only",
-            "space-after-only",
+            pytest.param('echo "a\\"b"', ["echo", 'a"b'], id="escaped-quote"),
+            pytest.param('echo "a\\\\b"', ["echo", "a\\b"], id="escaped-backslash"),
+            pytest.param('echo "a\\$b"', ["echo", "a$b"], id="escaped-dollar"),
+            pytest.param('echo "a\\nb"', ["echo", "a\\nb"], id="other-backslash-kept"),
+            pytest.param("echo 'a\\nb'", ["echo", "a\\nb"], id="single-quote-literal"),
         ],
     )
-    def test_splits_on_and_surrounded_by_spaces(
-        self, command: str, expected: List[str]
-    ) -> None:
-        """Only `` && `` separates steps and every step is stripped."""
-        assert CommandParser.split_chained_commands(command) == expected
+    def test_backslashes_inside_quotes(self, command: str, expected: List[str]) -> None:
+        """Only a few characters can be escaped inside double quotes."""
+        assert words(command) == expected
 
-    @pytest.mark.parametrize(
-        ("command", "expected"),
-        [
-            ("ffmpeg -i a b", ["ffmpeg -i a b"]),
-            ("  ffmpeg -i a b  ", ["ffmpeg -i a b"]),
-            ("", [""]),
-            ("   ", [""]),
-        ],
-        ids=["plain", "padded", "empty", "blank"],
-    )
-    def test_command_without_separator_is_returned_whole(
-        self, command: str, expected: List[str]
-    ) -> None:
-        """A single command comes back as a one-item list."""
-        assert CommandParser.split_chained_commands(command) == expected
+    @pytest.mark.parametrize("operator", OPERATORS)
+    def test_unquoted_operator_is_an_operator_token(self, operator: str) -> None:
+        """Operators are told apart from words."""
+        tokens = tokenize(f"a {operator} b")
 
-    def test_empty_parts_are_kept_as_empty_strings(self) -> None:
-        """Callers decide what to do with empty steps."""
-        assert CommandParser.split_chained_commands("a &&  && b") == ["a", "", "b"]
-        assert CommandParser.split_chained_commands(" && ") == ["", ""]
+        assert tokens == [Token("a"), Token(operator, is_operator=True), Token("b")]
 
-    def test_separator_inside_a_quoted_argument_does_not_split(self) -> None:
-        """A quoted ``&&`` belongs to the argument."""
-        command = "convert 'Tom && Jerry.jpg' out.png"
+    @pytest.mark.parametrize("operator", OPERATORS)
+    def test_operator_without_spaces_is_still_an_operator(self, operator: str) -> None:
+        """Like in a shell, operators need no surrounding blanks."""
+        tokens = tokenize(f"a{operator}b")
 
-        assert CommandParser.split_chained_commands(command) == [command]
+        assert tokens == [Token("a"), Token(operator, is_operator=True), Token("b")]
 
+    @pytest.mark.parametrize("operator", OPERATORS)
+    @pytest.mark.parametrize("quote", ["'", '"'])
+    def test_quoted_operator_is_plain_text(self, operator: str, quote: str) -> None:
+        """An operator inside quotes is part of a word, never a separator."""
+        tokens = tokenize(f"echo {quote}a {operator} b{quote}")
 
-class TestParseCommand:
-    """Conversion of command strings into argument vectors."""
+        assert tokens == [Token("echo"), Token(f"a {operator} b")]
 
-    @pytest.mark.parametrize(
-        ("command", "expected"),
-        [
-            ("ls -la", ["ls", "-la"]),
-            ("ffmpeg -i 'a b.mp4' out.mp3", ["ffmpeg", "-i", "a b.mp4", "out.mp3"]),
-            ('echo "c d" e\\ f', ["echo", "c d", "e f"]),
-            ("  ls   -la  ", ["ls", "-la"]),
-            ("convert 'it'\"'\"'s.jpg' b", ["convert", "it's.jpg", "b"]),
-            ("mv 'a;b' c", ["mv", "a;b", "c"]),
-        ],
-        ids=[
-            "simple",
-            "quoted-space",
-            "double-quotes-and-escape",
-            "padded",
-            "apostrophe",
-            "semicolon",
-        ],
-    )
-    def test_plain_commands_are_split_like_a_shell_would(
-        self, command: str, expected: List[str]
-    ) -> None:
-        """Plain commands become argument vectors without a shell."""
-        assert CommandParser.parse_command(command) == (expected, False)
+    @pytest.mark.parametrize("operator", OPERATORS)
+    def test_escaped_operator_is_plain_text(self, operator: str) -> None:
+        """A backslash makes the next character plain text."""
+        escaped = "\\".join(operator)
 
-    @pytest.mark.parametrize(
-        ("command", "expected_tool"),
-        [
-            ("tar -cf - . | lzma -c > out.tar.lzma", "tar"),
-            ("echo hello > file.txt", "echo"),
-            ("   cat in.txt | sort", "cat"),
-            ("a && b", "a"),
-            ("cat << EOF", "cat"),
-        ],
-        ids=["pipeline", "redirect", "indented", "and", "here-document"],
-    )
-    def test_shell_commands_return_the_first_tool_and_the_full_string(
-        self, command: str, expected_tool: str
-    ) -> None:
-        """Shell commands are passed on whole, labelled with their first word."""
-        assert CommandParser.parse_command(command) == ([expected_tool, command], True)
+        assert tokenize(f"echo \\{escaped}") == [Token("echo"), Token(operator)]
 
-    @pytest.mark.parametrize(
-        "command", ["", "   ", "\t\n"], ids=["empty", "spaces", "whitespace"]
-    )
-    def test_empty_commands_give_an_empty_vector(self, command: str) -> None:
-        """Nothing to run means an empty vector and no shell."""
-        assert CommandParser.parse_command(command) == ([], False)
+    def test_longest_operator_wins(self) -> None:
+        """``&&`` is one token, not two, and ``>>`` is not ``>`` twice."""
+        assert [token.text for token in tokenize("a && b >> c")] == [
+            "a",
+            "&&",
+            "b",
+            ">>",
+            "c",
+        ]
 
-    def test_unbalanced_quote_in_a_plain_command_raises(self) -> None:
-        """``shlex`` errors are not swallowed."""
+    def test_single_ampersand_is_not_an_operator(self) -> None:
+        """Backgrounding is not supported, so ``&`` stays text."""
+        assert tokenize("tar & jerry") == [Token("tar"), Token("&"), Token("jerry")]
+
+    @pytest.mark.parametrize("command", ["echo 'open", 'echo "open', 'echo "a\\"'])
+    def test_unclosed_quote_raises(self, command: str) -> None:
+        """A quote that never closes is an error, not a silent word."""
         with pytest.raises(ValueError, match="No closing quotation"):
-            CommandParser.parse_command("echo 'unterminated")
+            tokenize(command)
 
-    def test_shell_commands_are_not_tokenised(self) -> None:
-        """The shell branch never runs ``shlex``, so odd quoting is passed on."""
-        command = "echo 'unterminated | cat"
+    def test_trailing_backslash_raises(self) -> None:
+        """A backslash needs a character to escape."""
+        with pytest.raises(ValueError, match="No escaped character"):
+            tokenize("echo a\\")
 
-        assert CommandParser.parse_command(command) == (["echo", command], True)
+    @pytest.mark.parametrize("word", ["$HOME", "~", "*.png", "$(date)", "`date`", "#x"])
+    def test_nothing_is_expanded(self, word: str) -> None:
+        """Variables, globs, substitutions and ``~`` stay literal."""
+        assert words(f"echo {word}") == ["echo", word]
+
+    def test_unicode_survives(self) -> None:
+        """Non-ASCII names are not touched."""
+        assert words("echo 'Müller 日本語'") == ["echo", "Müller 日本語"]
 
 
-class TestFormatTemplate:
-    """Placeholder substitution."""
+class TestStep:
+    """The step value: argv, operators, shell need and display."""
 
-    def test_input_placeholders(self) -> None:
-        """``input``, ``input_name`` and ``input_stem`` come from the input file."""
-        result = CommandParser.format_template(
-            "{input}|{input_name}|{input_stem}",
-            input_file=Path("/data/in/archive.tar.gz"),
+    def test_from_argv_never_creates_operators(self) -> None:
+        """Every element is a plain word, even if it looks like an operator."""
+        step = Step.from_argv(["echo", "&&", "|", ">"])
+
+        assert step.argv == ["echo", "&&", "|", ">"]
+        assert step.uses_shell is False
+
+    def test_from_argv_converts_elements_to_text(self) -> None:
+        """Path objects and numbers are accepted."""
+        step = Step.from_argv(["convert", Path("/a/b.png"), 90])  # type: ignore[list-item]
+
+        assert step.argv == ["convert", "/a/b.png", "90"]
+
+    def test_parse_reads_one_command_line(self) -> None:
+        """``parse`` tokenizes with the shell rules."""
+        step = Step.parse("tar -cf - . | lzma -c > 'out file.lzma'")
+
+        assert step.argv == [
+            "tar",
+            "-cf",
+            "-",
+            ".",
+            "|",
+            "lzma",
+            "-c",
+            ">",
+            "out file.lzma",
+        ]
+
+    def test_parse_rejects_an_unclosed_quote(self) -> None:
+        """Parse errors surface as ``ValueError``."""
+        with pytest.raises(ValueError):
+            Step.parse("echo 'x")
+
+    @pytest.mark.parametrize("operator", ["|", "||", "&&", ";", ">", ">>", "<", "<<"])
+    def test_a_step_with_an_operator_uses_the_shell(self, operator: str) -> None:
+        """Pipes, redirects and sequencing need a shell."""
+        assert Step.parse(f"a {operator} b").uses_shell is True
+
+    def test_a_quoted_operator_does_not_need_the_shell(self) -> None:
+        """Operator characters inside a word are plain arguments."""
+        assert Step.parse("echo '|' '&&' '>'").uses_shell is False
+
+    def test_commands_split_a_pipeline(self) -> None:
+        """Each side of a pipe is its own command."""
+        step = Step.parse("rpm2cpio 'a b.rpm' | cpio -idmv -D /tmp/x")
+
+        assert step.commands == [
+            ["rpm2cpio", "a b.rpm"],
+            ["cpio", "-idmv", "-D", "/tmp/x"],
+        ]
+
+    @pytest.mark.parametrize("operator", ["&&", "||", ";"])
+    def test_commands_split_sequences(self, operator: str) -> None:
+        """Sequencing operators separate commands too."""
+        assert Step.parse(f"a 1 {operator} b 2").commands == [["a", "1"], ["b", "2"]]
+
+    @pytest.mark.parametrize("operator", [">", ">>", "<", "<<"])
+    def test_redirect_target_is_not_a_command_word(self, operator: str) -> None:
+        """The file after a redirect belongs to the shell, not to the command."""
+        step = Step.parse(f"cat 'in file' {operator} 'out file'")
+
+        assert step.commands == [["cat", "in file"]]
+
+    def test_commands_skip_empty_segments(self) -> None:
+        """A leading, trailing or doubled operator makes no empty command."""
+        assert Step.parse("| a ; ; b |").commands == [["a"], ["b"]]
+
+    def test_executables_are_the_first_word_of_each_command(self) -> None:
+        """``executables`` feeds the dependency check."""
+        step = Step.parse("tar -cf - . | lzma -c > out && ls")
+
+        assert step.executables == ["tar", "lzma", "ls"]
+
+    def test_executables_of_an_empty_step(self) -> None:
+        """An empty step runs nothing."""
+        assert Step(()).executables == []
+
+    def test_command_line_quotes_words_and_keeps_operators(self) -> None:
+        """The line can be pasted into a shell and means the same thing."""
+        step = Step.parse("tar -cf - . | lzma -c > 'my out.lzma'")
+
+        assert step.command_line == "tar -cf - . | lzma -c > 'my out.lzma'"
+
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["echo", "plain"],
+            ["echo", "a b", "it's", 'say "hi"', "$5", "a;b", "a|b", "a&&b", ""],
+            ["echo", "Müller 日本語", "line\nbreak", "tab\there"],
+        ],
+    )
+    def test_command_line_round_trips_through_a_shell_parser(
+        self, argv: List[str]
+    ) -> None:
+        """Whatever the words contain, splitting the line gives them back."""
+        step = Step.from_argv(argv)
+
+        assert shlex.split(step.command_line) == argv
+        assert Step.parse(step.command_line).argv == argv
+
+    @pytest.mark.parametrize(
+        ("command", "expected"),
+        [
+            ("cd /tmp/x", True),
+            ("cd '/tmp/x y'", True),
+            ("cd", False),
+            ("cd a b", False),
+            ("ls /tmp", False),
+            ("cd /tmp | cat", False),
+        ],
+    )
+    def test_change_directory_step(self, command: str, expected: bool) -> None:
+        """Only a plain ``cd <directory>`` is recognised."""
+        assert Step.parse(command).is_change_directory is expected
+
+    def test_steps_are_immutable_values(self) -> None:
+        """Equal steps compare equal and cannot be edited."""
+        assert Step.parse("a b") == Step.from_argv(["a", "b"])
+        with pytest.raises(AttributeError):
+            Step.parse("a b").tokens = ()  # type: ignore[misc]
+
+
+class TestSplitSteps:
+    """Splitting tokens at ``&&``."""
+
+    def test_splits_at_every_chain_operator(self) -> None:
+        """Each ``&&`` starts a new step."""
+        steps = split_steps(tokenize("a 1 && b 2 && c 3"))
+
+        assert [step.argv for step in steps] == [["a", "1"], ["b", "2"], ["c", "3"]]
+
+    def test_other_operators_stay_inside_the_step(self) -> None:
+        """Pipes and redirects belong to one step."""
+        steps = split_steps(tokenize("a | b > out && c"))
+
+        assert [step.argv for step in steps] == [["a", "|", "b", ">", "out"], ["c"]]
+
+    def test_quoted_chain_operator_does_not_split(self) -> None:
+        """A name containing ``&&`` is one argument."""
+        steps = split_steps(tokenize("echo 'a && b' && ls"))
+
+        assert [step.argv for step in steps] == [["echo", "a && b"], ["ls"]]
+
+    def test_empty_steps_are_dropped(self) -> None:
+        """Leading, trailing and doubled ``&&`` create nothing."""
+        steps = split_steps(tokenize("&& a &&  && b &&"))
+
+        assert [step.argv for step in steps] == [["a"], ["b"]]
+
+    def test_nothing_gives_no_steps(self) -> None:
+        """An empty line has no step."""
+        assert split_steps([]) == []
+
+
+class TestCommandTemplateParse:
+    """Reading a template once."""
+
+    def test_string_template_is_one_step(self) -> None:
+        """A plain command is a single step."""
+        template = CommandTemplate.parse("convert '{input}' '{output}'")
+
+        assert [step.argv for step in template.render({})] == [
+            ["convert", "{input}", "{output}"]
+        ]
+
+    def test_list_template_is_one_step_per_line(self) -> None:
+        """A list runs its lines in order."""
+        template = CommandTemplate.parse(["a '{input}'", "b '{output}'"])
+
+        assert [step.argv for step in template.render({})] == [
+            ["a", "{input}"],
+            ["b", "{output}"],
+        ]
+
+    def test_chain_operator_inside_a_line_splits_it(self) -> None:
+        """``&&`` in a line behaves like two lines."""
+        template = CommandTemplate.parse(["a 1 && b 2", "c 3"])
+
+        assert [step.argv for step in template.render({})] == [
+            ["a", "1"],
+            ["b", "2"],
+            ["c", "3"],
+        ]
+
+    def test_blank_template_has_no_steps(self) -> None:
+        """Nothing to run."""
+        assert CommandTemplate.parse("   ").render({}) == []
+        assert CommandTemplate.parse([]).render({}) == []
+
+    def test_unclosed_quote_raises(self) -> None:
+        """The template cannot be used."""
+        with pytest.raises(ValueError):
+            CommandTemplate.parse("echo '{input}")
+
+    def test_placeholders_are_collected_from_every_step(self) -> None:
+        """``placeholders`` lists each name once."""
+        template = CommandTemplate.parse(
+            [
+                "a '{input}' -o '{temp_dir}'",
+                "mv '{temp_dir}/{input_stem}.pdf' '{output}'",
+            ]
         )
 
-        assert result == "/data/in/archive.tar.gz|archive.tar.gz|archive.tar"
+        assert template.placeholders == {"input", "temp_dir", "input_stem", "output"}
 
-    def test_output_placeholders(self) -> None:
-        """``output`` and ``output_dir`` come from the output file."""
-        result = CommandParser.format_template(
-            "{output}|{output_dir}", output_file=Path("/data/out/photo.png")
-        )
+    def test_uses_tells_whether_a_placeholder_is_present(self) -> None:
+        """``uses`` is what decides whether a temporary file is created."""
+        template = CommandTemplate.parse("a '{temp_file}' '{output}'")
 
-        assert result == "/data/out/photo.png|/data/out"
+        assert template.uses("temp_file") is True
+        assert template.uses("temp_dir") is False
 
-    def test_temporary_placeholders(self) -> None:
-        """``temp_file`` and ``temp_dir`` come from their arguments."""
-        result = CommandParser.format_template(
-            "{temp_file}|{temp_dir}",
-            temp_file=Path("/tmp/work.tmp"),
-            temp_dir=Path("/tmp/work"),
-        )
+    def test_placeholder_inside_a_quoted_operator_is_still_found(self) -> None:
+        """Placeholders are read from words, whatever their quoting."""
+        assert CommandTemplate.parse("echo '{a} | {b}'").placeholders == {"a", "b"}
 
-        assert result == "/tmp/work.tmp|/tmp/work"
+    def test_operator_tokens_have_no_placeholders(self) -> None:
+        """Only words can be placeholders."""
+        assert CommandTemplate.parse("a | b").placeholders == frozenset()
 
-    def test_every_placeholder_in_one_template(self) -> None:
-        """All seven built-in placeholders can be mixed."""
-        result = CommandParser.format_template(
-            "{input} {input_name} {input_stem} {output} {output_dir} "
-            "{temp_file} {temp_dir}",
-            input_file=SOURCE_FILE,
-            output_file=TARGET_FILE,
-            temp_file=Path("/tmp/x.tmp"),
-            temp_dir=Path("/tmp/x"),
-        )
 
-        assert result == (
-            "/data/in/photo.jpg photo.jpg photo /data/out/photo.png /data/out "
-            "/tmp/x.tmp /tmp/x"
-        )
+class TestCommandTemplateRender:
+    """Filling a parsed template with values."""
 
-    def test_extra_keyword_arguments_are_substituted(self) -> None:
-        """Custom placeholders use the keyword name."""
-        result = CommandParser.format_template(
-            "libreoffice --convert-to {format} '{input}'",
-            input_file=SOURCE_FILE,
-            format="pdf",
-        )
+    VALUES: Dict[str, str] = {
+        "input": "/data/in/photo.jpg",
+        "output": "/data/out/p.png",
+    }
 
-        assert result == "libreoffice --convert-to pdf '/data/in/photo.jpg'"
+    def test_placeholders_are_replaced(self) -> None:
+        """Every known placeholder becomes its value."""
+        steps = render("convert '{input}' '{output}'", **self.VALUES)
 
-    def test_path_keyword_arguments_are_converted_to_text(self) -> None:
-        """``Path`` values become plain strings."""
-        result = CommandParser.format_template("cd {where}", where=Path("/a b/c"))
+        assert steps[0].argv == ["convert", "/data/in/photo.jpg", "/data/out/p.png"]
 
-        assert result == "cd /a b/c"
+    def test_the_template_can_be_rendered_again_with_other_values(self) -> None:
+        """Rendering does not change the parsed template."""
+        template = CommandTemplate.parse("cp '{input}' '{output}'")
 
-    def test_other_keyword_values_are_converted_to_text(self) -> None:
-        """Numbers and similar values are formatted with ``str``."""
-        result = CommandParser.format_template(
-            "-q {quality} -r {rate}", quality=90, rate=1.5
-        )
+        first = template.render({"input": "a", "output": "b"})
+        second = template.render({"input": "c", "output": "d"})
 
-        assert result == "-q 90 -r 1.5"
-
-    def test_keyword_arguments_override_derived_values(self) -> None:
-        """An explicit keyword wins over the value derived from a file."""
-        result = CommandParser.format_template(
-            "{output_dir}", output_file=TARGET_FILE, output_dir="/other"
-        )
-
-        assert result == "/other"
-
-    def test_placeholders_without_a_value_are_left_untouched(self) -> None:
-        """Missing values keep the placeholder text."""
-        result = CommandParser.format_template(
-            "{input} {temp_dir} {temp_file} {output}", input_file=SOURCE_FILE
-        )
-
-        assert result == "/data/in/photo.jpg {temp_dir} {temp_file} {output}"
+        assert first[0].argv == ["cp", "a", "b"]
+        assert second[0].argv == ["cp", "c", "d"]
 
     def test_repeated_placeholders_are_all_replaced(self) -> None:
-        """Every occurrence is substituted."""
-        result = CommandParser.format_template(
-            "cp '{input}' '{input}.bak' && echo {input_stem} {input_stem}",
-            input_file=SOURCE_FILE,
+        """The same name can appear many times."""
+        steps = render("echo '{input}' '{input}' x-{input}", input="A")
+
+        assert steps[0].argv == ["echo", "A", "A", "x-A"]
+
+    def test_adjacent_placeholders_form_one_word(self) -> None:
+        """``{a}{b}`` is a single argument."""
+        steps = render("echo '{input_stem}.{format}'", input_stem="doc", format="pdf")
+
+        assert steps[0].argv == ["echo", "doc.pdf"]
+
+    def test_placeholder_without_a_value_is_left_alone(self) -> None:
+        """Unknown names reach the tool untouched, like braces in scripts."""
+        steps = render("echo '{input}' '{missing}'", input="A")
+
+        assert steps[0].argv == ["echo", "A", "{missing}"]
+
+    def test_braces_that_are_not_placeholders_are_left_alone(self) -> None:
+        """``awk '{print $1}'`` keeps its braces."""
+        steps = render("awk '{print $1}' '{input}'", input="A")
+
+        assert steps[0].argv == ["awk", "{print $1}", "A"]
+
+    def test_without_values_the_steps_are_unchanged(self) -> None:
+        """An empty mapping renders nothing."""
+        assert render("echo '{input}'")[0].argv == ["echo", "{input}"]
+
+    def test_a_value_that_looks_like_a_placeholder_is_not_replaced_again(self) -> None:
+        """Substituted text is never scanned."""
+        steps = render("echo '{input}' '{output}'", input="{output}", output="B")
+
+        assert steps[0].argv == ["echo", "{output}", "B"]
+
+    @pytest.mark.parametrize("name", ["a.b", "a+b", "a|b", "a(b)", "a[b]"])
+    def test_names_with_regex_characters_match_literally(self, name: str) -> None:
+        """Placeholder names are not patterns."""
+        steps = render(f"echo '{{{name}}}' '{{axb}}'", **{name: "V"})
+
+        assert steps[0].argv == ["echo", "V", "{axb}"]
+
+    @pytest.mark.parametrize("value", ["\\1", "\\g<0>", "$&", "{input}", "%s", "{0}"])
+    def test_special_looking_values_are_inserted_verbatim(self, value: str) -> None:
+        """Values are text, never replacement patterns."""
+        assert render("echo '{input}'", input=value)[0].argv == ["echo", value]
+
+    def test_operators_are_kept_between_the_filled_words(self) -> None:
+        """A pipeline keeps its operators and gets its values."""
+        steps = render("tar -cf - . | lzma -c > '{output}'", output="/o/x y.lzma")
+
+        assert steps[0].tokens[-2:] == (
+            Token(">", is_operator=True),
+            Token("/o/x y.lzma"),
         )
+        assert steps[0].uses_shell is True
 
-        assert result == (
-            "cp '/data/in/photo.jpg' '/data/in/photo.jpg.bak' && echo photo photo"
-        )
+    def test_a_value_with_an_operator_stays_a_plain_word(self) -> None:
+        """A file called ``a | b`` cannot become a pipe."""
+        steps = render("echo '{input}'", input="a | b && c > d")
 
-    def test_adjacent_placeholders(self) -> None:
-        """Placeholders without anything between them are replaced independently."""
-        result = CommandParser.format_template(
-            "{input}{output}{input_stem}",
-            input_file=Path("/i/a.jpg"),
-            output_file=Path("/o/b.png"),
-        )
+        assert steps[0].uses_shell is False
+        assert steps[0].commands == [["echo", "a | b && c > d"]]
 
-        assert result == "/i/a.jpg/o/b.pnga"
+    def test_a_value_with_a_chain_operator_does_not_add_a_step(self) -> None:
+        """Rendering never changes the number of steps."""
+        steps = render("echo '{input}' && ls", input="a && rm -rf /")
 
-    def test_unknown_braces_are_left_untouched(self) -> None:
-        """Python dict literals and similar text survive the substitution."""
-        template = "python3 -c \"d={'a': 1}; print(d['a'], {})\" '{input}'"
+        assert [step.argv for step in steps] == [["echo", "a && rm -rf /"], ["ls"]]
 
-        result = CommandParser.format_template(template, input_file=SOURCE_FILE)
+    def test_values_round_trip_through_the_shell_line(self) -> None:
+        """What the shell would run has the same words as the argument list."""
+        steps = render("tar -cf - . | lzma -c > '{output}'", output="it's (a) $5.lzma")
 
-        assert result == (
-            "python3 -c \"d={'a': 1}; print(d['a'], {})\" '/data/in/photo.jpg'"
-        )
-
-    def test_unknown_placeholder_is_left_untouched_next_to_known_ones(self) -> None:
-        """Only known names are replaced."""
-        result = CommandParser.format_template(
-            "{input} {unknown} {format}", input_file=SOURCE_FILE
-        )
-
-        assert result == "/data/in/photo.jpg {unknown} {format}"
-
-    def test_empty_arguments_return_the_template_unchanged(self) -> None:
-        """Without any value there is nothing to substitute."""
-        template = "convert '{input}' '{output}'"
-
-        assert CommandParser.format_template(template) == template
-
-    def test_template_without_placeholders_is_returned_unchanged(self) -> None:
-        """Values that match nothing leave the template alone."""
-        template = "ffmpeg -version"
-
-        result = CommandParser.format_template(template, input_file=SOURCE_FILE)
-
-        assert result == template
-
-    def test_empty_template(self) -> None:
-        """An empty template stays empty."""
-        assert CommandParser.format_template("", input_file=SOURCE_FILE) == ""
-
-    def test_value_that_looks_like_a_placeholder_is_not_substituted_again(self) -> None:
-        """Substitution is a single pass."""
-        result = CommandParser.format_template(
-            "{input} {output}",
-            input_file=Path("/data/{output}/a.jpg"),
-            output_file=Path("/o/b.png"),
-        )
-
-        assert result == "/data/{output}/a.jpg /o/b.png"
-
-    def test_formatting_does_not_modify_its_arguments(self) -> None:
-        """Paths stay as they were."""
-        source = Path("/data/in/it's.jpg")
-
-        CommandParser.format_template("'{input}'", input_file=source)
-
-        assert source == Path("/data/in/it's.jpg")
+        assert shlex.split(steps[0].command_line)[-1] == "it's (a) $5.lzma"
 
 
-class TestSubstituteWithEscaping:
-    """Context-aware escaping done by ``_substitute_with_escaping``."""
-
-    def test_no_arguments_returns_the_template(self) -> None:
-        """An empty mapping short-circuits."""
-        assert CommandParser._substitute_with_escaping("echo {input}", {}) == (
-            "echo {input}"
-        )
-
-    def test_no_matching_placeholder_returns_the_template(self) -> None:
-        """A mapping that matches nothing short-circuits."""
-        template = "echo {other}"
-
-        assert CommandParser._substitute_with_escaping(template, {"input": "a"}) == (
-            template
-        )
-
-    def test_apostrophe_is_escaped_for_the_single_quote_context(self) -> None:
-        """A shell word in single quotes needs ``'"'"'`` for an apostrophe."""
-        result = CommandParser._substitute_with_escaping(
-            "cp '{input}' x", {"input": "/d/it's.jpg"}
-        )
-
-        assert result == "cp '/d/it'\"'\"'s.jpg' x"
-        assert shlex.split(result) == ["cp", "/d/it's.jpg", "x"]
-
-    def test_apostrophe_is_escaped_for_an_odd_double_quote_context(self) -> None:
-        """Inside a double-quoted string the apostrophe gets a backslash."""
-        result = CommandParser._substitute_with_escaping(
-            "python3 -c \"open('{input}')\"", {"input": "/d/it's.jpg"}
-        )
-
-        assert result == "python3 -c \"open('/d/it\\'s.jpg')\""
-        script = shlex.split(result)[2]
-        assert python_string_literals(script) == ["/d/it's.jpg"]
-
-    def test_quote_context_is_decided_for_every_occurrence(self) -> None:
-        """The same key is escaped differently in different contexts."""
-        template = "cp '{input}' \"{input}\" '{input}'"
-
-        result = CommandParser._substitute_with_escaping(template, {"input": "it's"})
-
-        assert result == "cp 'it'\"'\"'s' \"it\\'s\" 'it'\"'\"'s'"
-
-    def test_context_is_counted_on_the_template_not_on_substituted_values(
-        self,
-    ) -> None:
-        """Double quotes inside a value do not shift later placeholders."""
-        source = 'say "hi".jpg'
-        target = "it's.png"
-
-        result = CommandParser._substitute_with_escaping(
-            "convert '{input}' '{output}'", {"input": source, "output": target}
-        )
-
-        assert shlex.split(result) == ["convert", source, target]
-
-    @pytest.mark.parametrize(
-        "key",
-        sorted(CommandParser._PATH_KEYS),
-    )
-    def test_every_path_key_is_escaped(self, key: str) -> None:
-        """Placeholders that hold file system text are escaped."""
-        result = CommandParser._substitute_with_escaping(
-            f"echo '{{{key}}}'", {key: "it's"}
-        )
-
-        assert shlex.split(result) == ["echo", "it's"]
-
-    def test_path_key_set(self) -> None:
-        """The escaped keys are the seven built-in placeholders."""
-        assert CommandParser._PATH_KEYS == frozenset(
-            {
-                "input",
-                "input_name",
-                "input_stem",
-                "output",
-                "output_dir",
-                "temp_file",
-                "temp_dir",
-            }
-        )
-
-    @pytest.mark.parametrize(
-        "template",
-        ["echo '{format}'", "python3 -c \"print('{format}')\""],
-        ids=["single-quote-context", "double-quote-context"],
-    )
-    def test_non_path_keys_are_inserted_verbatim(self, template: str) -> None:
-        """Custom placeholders are the template author's responsibility."""
-        result = CommandParser._substitute_with_escaping(template, {"format": "it's"})
-
-        assert "it's" in result
-        assert "'\"'\"'" not in result
-        assert "\\'" not in result
-
-    def test_value_without_apostrophe_is_not_changed(self) -> None:
-        """Only apostrophes trigger escaping."""
-        result = CommandParser._substitute_with_escaping(
-            "echo '{input}'", {"input": "/d/a b (1) & c.jpg"}
-        )
-
-        assert result == "echo '/d/a b (1) & c.jpg'"
-
-    @pytest.mark.parametrize(
-        "key",
-        ["a.b", "a+b", "a|b", "(x)", "[y]", "x*", "x?", "^x$", "a\\b", "x{2}"],
-    )
-    def test_keys_with_regex_characters_match_literally(self, key: str) -> None:
-        """Keys are escaped before they are used in the search pattern."""
-        template = f"<{{{key}}}> <{{aXb}}> <{{ab}}>"
-
-        result = CommandParser._substitute_with_escaping(template, {key: "VALUE"})
-
-        assert result == "<VALUE> <{aXb}> <{ab}>"
-
-    @pytest.mark.parametrize(
-        "value",
-        ["a\\1b", "\\g<0>", "$1", ".*", "\\", "(?P<x>y)", "%s %d {0}"],
-    )
-    def test_values_with_regex_or_format_characters_are_inserted_verbatim(
-        self, value: str
-    ) -> None:
-        """Replacement text is never interpreted."""
-        result = CommandParser._substitute_with_escaping("[{key}]", {"key": value})
-
-        assert result == f"[{value}]"
-
-    def test_adjacent_placeholders_with_escaping(self) -> None:
-        """Back-to-back placeholders keep their own context."""
-        result = CommandParser._substitute_with_escaping(
-            "'{input}{output}'", {"input": "a'b", "output": "c'd"}
-        )
-
-        assert shlex.split(result) == ["a'bc'd"]
-
-    def test_placeholders_at_the_template_edges(self) -> None:
-        """Placeholders at position zero and at the very end are replaced."""
-        result = CommandParser._substitute_with_escaping(
-            "{input} mid {output}", {"input": "a", "output": "b"}
-        )
-
-        assert result == "a mid b"
-
-    def test_non_string_values_are_converted_to_text(self) -> None:
-        """The mapping may hold numbers."""
-        result = CommandParser._substitute_with_escaping(
-            "-q {quality}", {"quality": 90}
-        )
-
-        assert result == "-q 90"
-
-    @pytest.mark.parametrize(
-        ("value", "expected_literal"),
-        [
-            ("it's", "it's"),
-            ("cost $5", "cost $5"),
-            ("100% done", "100% done"),
-            ("a`b", "a`b"),
-            ("résumé 日本語", "résumé 日本語"),
-            ("[draft] v2", "[draft] v2"),
-            ("R&D; plan | draft", "R&D; plan | draft"),
-        ],
-    )
-    def test_python_script_context_preserves_ordinary_characters(
-        self, value: str, expected_literal: str
-    ) -> None:
-        """Names that are safe inside a double-quoted Python snippet round-trip."""
-        template = "python3 -c \"print(open('{input}').read())\""
-
-        result = CommandParser._substitute_with_escaping(template, {"input": value})
-
-        script = shlex.split(result)[2]
-        assert python_string_literals(script) == [expected_literal]
-
-    def test_backslash_in_a_name_survives_a_python_script_context(self) -> None:
-        """A backslash must not become a Python escape sequence."""
-        value = "/data/in/a\\nb.json"
-        template = "python3 -c \"print(open('{input}').read())\""
-
-        result = CommandParser._substitute_with_escaping(template, {"input": value})
-
-        assert python_string_literals(shlex.split(result)[2]) == [value]
-
-
-class TestAwkwardNameRoundTrip:
+class TestAwkwardNames:
     """Ordinary but awkward names must reach the tool unchanged."""
 
-    def test_single_quoted_template_round_trips_input_and_output(
-        self, awkward_stem: str
-    ) -> None:
-        """``shlex.split`` of the formatted command gives back the exact paths."""
+    def test_input_and_output(self, awkward_stem: str) -> None:
+        """Each path is exactly one argument."""
         source = Path("/data/in") / f"{awkward_stem}.jpg"
         target = Path("/data/out") / f"{awkward_stem}.png"
 
-        command = CommandParser.format_template(
-            "convert '{input}' '{output}'", input_file=source, output_file=target
+        steps = render(
+            "convert '{input}' '{output}'", input=str(source), output=str(target)
         )
 
-        assert shlex.split(command) == ["convert", str(source), str(target)]
+        assert steps[0].argv == ["convert", str(source), str(target)]
 
-    def test_name_placeholders_round_trip(self, awkward_stem: str) -> None:
-        """``input_name`` and ``input_stem`` are safe in single quotes too."""
-        source = Path("/data/in") / f"{awkward_stem}.jpg"
-
-        command = CommandParser.format_template(
-            "echo '{input_name}' '{input_stem}'", input_file=source
+    def test_name_placeholders(self, awkward_stem: str) -> None:
+        """``input_name`` and ``input_stem`` work too."""
+        steps = render(
+            "echo '{input_name}' '{input_stem}'",
+            input_name=f"{awkward_stem}.jpg",
+            input_stem=awkward_stem,
         )
 
-        assert shlex.split(command) == ["echo", f"{awkward_stem}.jpg", awkward_stem]
+        assert steps[0].argv == ["echo", f"{awkward_stem}.jpg", awkward_stem]
 
-    def test_directory_placeholders_round_trip(self, awkward_stem: str) -> None:
-        """Awkward folder names work for the output and temporary placeholders."""
-        folder = Path("/data") / awkward_stem
+    def test_directory_placeholders_in_a_chain(self, awkward_stem: str) -> None:
+        """Awkward folder names keep each step apart."""
+        folder = f"/data/{awkward_stem}"
 
-        command = CommandParser.format_template(
+        steps = render(
             "cd '{output_dir}' && ls '{temp_dir}' '{temp_file}'",
-            output_file=folder / "out.png",
-            temp_dir=folder / "work",
-            temp_file=folder / "work.tmp",
+            output_dir=folder,
+            temp_dir=f"{folder}/work",
+            temp_file=f"{folder}/work.tmp",
         )
 
-        assert shlex.split(command) == [
-            "cd",
-            str(folder),
-            "&&",
-            "ls",
-            str(folder / "work"),
-            str(folder / "work.tmp"),
+        assert [step.argv for step in steps] == [
+            ["cd", folder],
+            ["ls", f"{folder}/work", f"{folder}/work.tmp"],
         ]
 
-    def test_chained_template_keeps_every_path(self, awkward_stem: str) -> None:
-        """A multi-step template round-trips the paths in each step."""
-        source = Path("/data/in") / f"{awkward_stem}.docx"
-        target = Path("/data/out") / f"{awkward_stem}.pdf"
-        work = Path("/tmp/work")
+    def test_a_pipeline_keeps_the_names_whole(self, awkward_stem: str) -> None:
+        """Quoting the shell line is exact for every awkward name."""
+        output = f"/data/out/{awkward_stem}.lzma"
 
-        command = CommandParser.format_template(
-            "libreoffice --convert-to pdf --outdir '{temp_dir}' '{input}' "
-            "&& mv '{temp_dir}/{input_stem}.pdf' '{output}'",
-            input_file=source,
-            output_file=target,
-            temp_dir=work,
-        )
+        steps = render("tar -cf - . | lzma -c > '{output}'", output=output)
 
-        words = shlex.split(command)
-        assert str(source) in words
-        assert f"{work}/{awkward_stem}.pdf" in words
-        assert str(target) in words
-
-    @pytest.mark.parametrize("awkward_value", ["a b", "x;y", "100% (1)", "R&D"])
-    def test_path_keyword_values_round_trip(self, awkward_value: str) -> None:
-        """``Path`` keyword arguments are formatted like text."""
-        location = Path("/data") / awkward_value
-
-        command = CommandParser.format_template("ls '{where}'", where=location)
-
-        assert shlex.split(command) == ["ls", str(location)]
-
-    def test_python_script_context_round_trips_awkward_names(
-        self, awkward_stem: str
-    ) -> None:
-        """Names inside the double-quoted Python snippet reach the script intact."""
-        source = Path("/data/in") / f"{awkward_stem}.json"
-        template = "python3 -c \"print(open('{input}').read())\""
-
-        command = CommandParser.format_template(template, input_file=source)
-
-        argument_vector = shlex.split(command)
-        assert python_string_literals(argument_vector[2]) == [str(source)]
+        assert shlex.split(steps[0].command_line)[-1] == output
+        assert steps[0].commands == [["tar", "-cf", "-", "."], ["lzma", "-c"]]
 
 
-class TestInstanceUse:
-    """The helpers are static, so an instance behaves like the class."""
+class TestPythonScriptContext:
+    """Values inside the script of ``python -c`` are escaped for Python."""
 
-    def test_static_helpers_work_on_an_instance(self) -> None:
-        """Documented usage creates a parser object first."""
-        parser = CommandParser()
+    TEMPLATE = "python3 -c \"print(open('{input}').read())\""
 
-        assert parser.is_shell_command("a && b") is True
-        assert parser.split_chained_commands("a && b") == ["a", "b"]
-        assert parser.extract_tools_from_shell("a | b") == ["a", "b"]
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "it's",
+            'say "hi"',
+            "cost $5",
+            "100% done",
+            "a`b",
+            "résumé 日本語",
+            "[draft] v2",
+            "R&D; plan | draft",
+            "/data/in/a\\nb.json",
+            "trailing backslash\\",
+            "both ' and \" and \\",
+        ],
+    )
+    def test_the_script_sees_the_exact_value(self, value: str) -> None:
+        """The string literal in the script evaluates to the original name."""
+        step = render(self.TEMPLATE, input=value)[0]
+
+        script = step.argv[2]
+        assert python_string_literals(script) == [value]
+
+    def test_every_awkward_name_survives(self, awkward_stem: str) -> None:
+        """The shared awkward names also round-trip."""
+        source = f"/data/in/{awkward_stem}.json"
+
+        script = render(self.TEMPLATE, input=source)[0].argv[2]
+
+        assert python_string_literals(script) == [source]
+
+    def test_a_line_break_in_a_name_cannot_end_the_literal(self) -> None:
+        """Newlines become escapes, so the script still parses."""
+        script = render(self.TEMPLATE, input="a\nb\rc")[0].argv[2]
+
+        assert python_string_literals(script) == ["a\nb\rc"]
+
+    def test_double_quoted_literals_are_safe_too(self) -> None:
+        """Both quote styles are escaped."""
+        template = "python3 -c 'print(open(\"{input}\").read())'"
+
+        script = render(template, input="a\"b'c")[0].argv[2]
+
+        assert python_string_literals(script) == ["a\"b'c"]
+
+    @pytest.mark.parametrize(
+        "executable", ["python", "python3", "python3.12", "/usr/bin/python3"]
+    )
+    def test_any_python_interpreter_is_recognised(self, executable: str) -> None:
+        """The version suffix and the directory do not matter."""
+        step = render(f"{executable} -c \"x = '{{input}}'\"", input="it's")[0]
+
+        assert python_string_literals(step.argv[2]) == ["it's"]
+
+    def test_other_arguments_of_python_are_not_escaped(self) -> None:
+        """Only the script after ``-c`` is Python source."""
+        step = render("python3 script.py '{input}'", input="it's")[0]
+
+        assert step.argv == ["python3", "script.py", "it's"]
+
+    def test_other_tools_are_not_escaped(self) -> None:
+        """``-c`` of another program is not a Python script."""
+        step = render("lzma -c '{input}'", input="it's")[0]
+
+        assert step.argv == ["lzma", "-c", "it's"]
+
+    def test_the_script_of_a_later_command_in_a_pipeline_is_escaped(self) -> None:
+        """Each command of a shell step is looked at on its own."""
+        step = render(
+            "cat '{input}' | python3 -c \"print('{output}')\"",
+            input="it's",
+            output="it's",
+        )[0]
+
+        assert step.argv[1] == "it's"
+        assert python_string_literals(step.argv[-1]) == ["it's"]
+
+    def test_a_script_without_placeholders_is_unchanged(self) -> None:
+        """Nothing to escape."""
+        step = render("python3 -c \"print('hi')\"", input="x")[0]
+
+        assert step.argv == ["python3", "-c", "print('hi')"]

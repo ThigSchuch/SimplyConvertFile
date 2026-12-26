@@ -7,22 +7,22 @@ detecting potentially dangerous operations like file deletion, privilege
 escalation, network access, and system control commands.
 """
 
-import re
 from pathlib import PurePosixPath
-from typing import List, Optional, Union
+from typing import Optional, Sequence, Union
 
 from simplyconvertfile.utils.logging import logger
 from simplyconvertfile.utils.text import text
 
+from .commands import Step
 from .constants import DANGEROUS_COMMAND_CATEGORIES, DANGEROUS_COMMANDS
 
 
 class CommandSanitizer:
     """Detects dangerous commands before execution.
 
-    Scans command strings for potentially dangerous executables by splitting
-    on shell operators and extracting the first token (executable name) from
-    each sub-command. Used as a security gate at the command execution
+    Checks the executable of every command a step runs, including each side of
+    a pipe or chain. Arguments are never searched, so a file name such as
+    ``a && rm`` is only text. Used as a security gate at the command execution
     chokepoint.
 
     Examples:
@@ -35,27 +35,20 @@ class CommandSanitizer:
         Blocked command 'rm' detected (file deletion)
     """
 
-    # Pattern to split commands on shell operators (&&, ||, |, ;)
-    # while preserving the ability to identify each sub-command.
-    _SPLIT_PATTERN = re.compile(r"\s*(?:&&|\|\||\||;)\s*")
-
-    def __init__(self) -> None:
-        """Initialize the command sanitizer."""
-
-    def check_command(self, command: Union[str, List[str]]) -> Optional[str]:
-        """Check a command for dangerous executables.
-
-        Parses the command string (handling shell operators), extracts the
-        executable name from each sub-command, and checks against the
-        dangerous commands set.
+    def check_command(self, command: Union[str, Sequence[str], Step]) -> Optional[str]:
+        """Check one command for dangerous executables.
 
         Args:
-            command: Command to check, either as a string or list of strings.
+            command: A command line, a step, or an argument list. The elements
+                of an argument list are never split or interpreted.
 
         Returns:
             Optional[str]: Human-readable reason string if a dangerous command
                           is detected (e.g., "Blocked command 'rm' detected
                           (file deletion)"), or None if the command is safe.
+
+        Raises:
+            ValueError: If a command line has an unclosed quote.
 
         Examples:
             >>> sanitizer = CommandSanitizer()
@@ -63,48 +56,45 @@ class CommandSanitizer:
             >>> sanitizer.check_command("sudo ffmpeg -i input.mp4 output.mp3")
             "Blocked command 'sudo' detected (privilege escalation)"
         """
-        if isinstance(command, list):
-            # For list-form commands, check if it's a shell command
-            # (tool, full_cmd_str) pair or a regular argument list
-            if len(command) == 2 and isinstance(command[1], str):
-                # Could be (tool, shell_cmd_str) — check the full string
-                result = self._check_command_string(command[1])
-                if result:
-                    return result
-            # Also check the first element as the executable
-            cmd_str = " ".join(str(c) for c in command)
-            return self._check_command_string(cmd_str)
+        if isinstance(command, Step):
+            step = command
+        elif isinstance(command, str):
+            step = Step.parse(command)
+        else:
+            step = Step.from_argv(command)
 
-        return self._check_command_string(str(command))
+        return self._check_step(step)
 
-    def _check_command_string(self, command_str: str) -> Optional[str]:
-        """Check a command string for dangerous executables.
-
-        Splits the command on shell operators and checks each sub-command's
-        executable against the dangerous commands set.
+    def check_steps(self, steps: Sequence[Step]) -> Optional[str]:
+        """Check every step of a conversion.
 
         Args:
-            command_str: Raw command string to analyze.
+            steps: The steps to check.
+
+        Returns:
+            Optional[str]: The reason for the first dangerous command, or None
+                          if every step is safe.
+        """
+        for step in steps:
+            reason = self._check_step(step)
+            if reason:
+                return reason
+        return None
+
+    def _check_step(self, step: Step) -> Optional[str]:
+        """Check the executable of each command in a step.
+
+        Args:
+            step: The step to analyze.
 
         Returns:
             Optional[str]: Reason string if dangerous, None if safe.
         """
-        if not command_str or not command_str.strip():
-            return None
-
-        # Split on shell operators to get individual sub-commands
-        sub_commands = self._SPLIT_PATTERN.split(command_str)
-
-        for sub_cmd in sub_commands:
-            sub_cmd = sub_cmd.strip()
-            if not sub_cmd:
-                continue
-
-            executable = self._extract_executable(sub_cmd)
+        for command in step.commands:
+            executable = self._extract_executable(command)
             if not executable:
                 continue
 
-            # Strip path prefix (e.g., /usr/bin/rm -> rm)
             base_name = PurePosixPath(executable).name
 
             if base_name in DANGEROUS_COMMANDS:
@@ -115,29 +105,27 @@ class CommandSanitizer:
                 logger.warning(
                     "Dangerous command detected: '{}' in command: {}",
                     base_name,
-                    command_str[:100],
+                    step.command_line[:100],
                 )
                 return reason
 
         return None
 
     @staticmethod
-    def _extract_executable(sub_command: str) -> Optional[str]:
-        """Extract the executable name from a sub-command string.
+    def _extract_executable(command: Sequence[str]) -> Optional[str]:
+        """Extract the executable name from the arguments of one command.
 
-        Handles common patterns like environment variable assignments
-        before the executable (e.g., "FOO=bar command args").
+        Skips environment variable assignments before the executable
+        (e.g., ``FOO=bar command args``).
 
         Args:
-            sub_command: A single sub-command string (no shell operators).
+            command: The words of a single command, without operators.
 
         Returns:
-            Optional[str]: The executable name, or None if not parseable.
+            Optional[str]: The executable name, or None if there is none.
         """
-        tokens = sub_command.split()
-        for token in tokens:
-            # Skip environment variable assignments (KEY=value)
-            if "=" in token and not token.startswith("-"):
+        for word in command:
+            if "=" in word and not word.startswith("-"):
                 continue
-            return token
+            return word
         return None

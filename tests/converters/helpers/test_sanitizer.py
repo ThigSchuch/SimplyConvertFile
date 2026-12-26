@@ -2,16 +2,17 @@
 
 import shlex
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Union
+from typing import Any, Callable, Dict, List, Optional, Sequence, Union
 from unittest.mock import MagicMock
 
 import pytest
 
 from simplyconvertfile.config import settings_manager
 from simplyconvertfile.converters.helpers import sanitizer as sanitizer_module
-from simplyconvertfile.converters.helpers.commands import CommandParser
+from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
 from simplyconvertfile.converters.helpers.constants import DANGEROUS_COMMANDS
 from simplyconvertfile.converters.helpers.sanitizer import CommandSanitizer
+from simplyconvertfile.converters.helpers.template_processor import TemplateProcessor
 
 EXPECTED_CATEGORIES = {
     "sudo": "privilege escalation",
@@ -65,6 +66,13 @@ POSITIONS: Dict[str, Callable[[str], str]] = {
     "after-several-env-assignments": lambda name: f"A=1 B=two {name} --version",
 }
 
+SINGLE_COMMAND_POSITIONS = {
+    "first",
+    "absolute-path",
+    "after-env-assignment",
+    "after-several-env-assignments",
+}
+
 SAFE_COMMANDS = {
     "ffmpeg": "ffmpeg -i in.mp4 -vn -codec:a libmp3lame -q:a 0 out.mp3",
     "convert": "convert in.jpg -auto-orient out.png",
@@ -92,11 +100,11 @@ SAFE_COMMANDS = {
 }
 
 
-def check(command: Union[str, List[Any]]) -> Optional[str]:
+def check(command: Union[str, Sequence[Any], Step]) -> Optional[str]:
     """Run the sanitizer on a command.
 
     Args:
-        command: String or argument list to check.
+        command: Command line, argument list or step to check.
 
     Returns:
         Optional[str]: The block reason, or None when the command is allowed.
@@ -134,16 +142,15 @@ class TestBlockedCommands:
 
     @pytest.mark.parametrize("command_name", sorted(DANGEROUS_COMMANDS))
     @pytest.mark.parametrize("position", POSITIONS)
-    def test_blocks_in_string_list_and_pair_form(
-        self, command_name: str, position: str
-    ) -> None:
+    def test_blocks_in_every_input_form(self, command_name: str, position: str) -> None:
         """The same reason is reported for every way of passing the command."""
         command_string = POSITIONS[position](command_name)
-        forms = {
+        forms: Dict[str, Any] = {
             "string": command_string,
-            "list": shlex.split(command_string),
-            "pair": ["sh", command_string],
+            "step": Step.parse(command_string),
         }
+        if position in SINGLE_COMMAND_POSITIONS:
+            forms["list"] = shlex.split(command_string)
 
         for form_name, command in forms.items():
             assert check(command) == expected_reason(command_name), form_name
@@ -221,35 +228,32 @@ class TestBlockedCommands:
 
 
 class TestListInput:
-    """Argument-vector and pair inputs."""
+    """Argument vectors are checked by their executable only."""
 
     def test_plain_argument_list_is_checked_by_its_first_element(self) -> None:
         """A blocked executable at position zero is found."""
         assert check(["rm", "-f", "/data/out/a.mp3"]) == expected_reason("rm")
 
-    def test_two_element_list_is_checked_as_a_tool_and_shell_string(self) -> None:
-        """The second element of a pair is parsed like a shell command."""
+    def test_elements_are_never_read_as_a_shell_line(self) -> None:
+        """No shell reads an argument vector, so a pipe in an element is data."""
         pair = ["tar", "tar -cf - . | rm /data/out/a.tar"]
 
-        assert check(pair) == expected_reason("rm")
+        assert check(pair) is None
 
-    def test_two_element_pair_with_a_safe_shell_string_is_allowed(self) -> None:
-        """Pipes and redirects of allowed tools pass."""
+    def test_pair_with_a_safe_shell_string_is_allowed(self) -> None:
+        """The second element is just an argument."""
         pair = ["tar", "tar -cf - . | lzma -c > '/data/out/a.tar.lzma'"]
 
         assert check(pair) is None
 
     def test_two_element_list_with_blocked_first_item_is_blocked(self) -> None:
-        """Both elements are looked at, not only the second."""
+        """The first element is the executable."""
         assert check(["rm", "--version"]) == expected_reason("rm")
-
-    def test_two_element_list_with_non_string_second_item_is_joined(self) -> None:
-        """Only strings are treated as shell commands."""
-        assert check(["sleep", 5]) is None
-        assert check(["rm", Path("/data/out/a.mp3")]) == expected_reason("rm")
 
     def test_non_string_elements_are_converted_to_text(self) -> None:
         """Paths and numbers do not break the check."""
+        assert check(["sleep", 5]) is None
+        assert check(["rm", Path("/data/out/a.mp3")]) == expected_reason("rm")
         assert check(["ffmpeg", "-i", Path("/data/in/a.mp4"), 3]) is None
 
     @pytest.mark.parametrize(
@@ -266,11 +270,59 @@ class TestListInput:
         assert check(["ffmpeg"]) is None
         assert check(["sudo"]) == expected_reason("sudo")
 
-    def test_blocked_command_later_in_a_longer_list(self) -> None:
-        """The joined vector is split like a string."""
+    def test_operators_in_a_list_are_plain_arguments(self) -> None:
+        """``&&`` between elements is handed to the tool, it chains nothing."""
         command = ["ffmpeg", "-i", "a.mp4", "&&", "rm", "a.mp4"]
 
-        assert check(command) == expected_reason("rm")
+        assert check(command) is None
+
+
+class TestSteps:
+    """Steps from the template pipeline are checked command by command."""
+
+    def test_pipeline_step_checks_every_stage(self) -> None:
+        """A blocked tool on the right side of a pipe is found."""
+        step = Step.parse("tar -cf - . | rm /data/out/a.tar")
+
+        assert check(step) == expected_reason("rm")
+
+    def test_safe_pipeline_and_redirect_are_allowed(self) -> None:
+        """Pipes and redirects of allowed tools pass."""
+        step = Step.parse("tar -cf - . | lzma -c > '/data/out/a.tar.lzma'")
+
+        assert check(step) is None
+
+    @pytest.mark.parametrize("operator", [">", ">>", "<"])
+    def test_a_redirect_target_is_a_file_not_a_command(self, operator: str) -> None:
+        """A file called ``rm`` is only a name."""
+        assert check(Step.parse(f"cat in.txt {operator} rm")) is None
+
+    def test_a_blocked_word_in_a_quoted_name_is_not_a_command(self) -> None:
+        """Rendering a file name with operators cannot create a second command."""
+        step = CommandTemplate.parse("echo '{input}'").render(
+            {"input": "a && rm -rf /"}
+        )[0]
+
+        assert check(step) is None
+
+    def test_check_steps_returns_the_first_reason(self) -> None:
+        """The first dangerous step decides."""
+        steps = [Step.parse("ls"), Step.parse("rm a"), Step.parse("sudo b")]
+
+        assert CommandSanitizer().check_steps(steps) == expected_reason("rm")
+
+    def test_check_steps_allows_safe_steps_and_no_steps(self) -> None:
+        """Nothing dangerous, nothing reported."""
+        assert (
+            CommandSanitizer().check_steps([Step.parse("ls"), Step.parse("cd /")])
+            is None
+        )
+        assert CommandSanitizer().check_steps([]) is None
+
+    def test_a_command_line_with_an_unclosed_quote_is_an_error(self) -> None:
+        """Text that cannot be read is not silently allowed."""
+        with pytest.raises(ValueError):
+            check("echo 'open")
 
 
 class TestAllowedCommands:
@@ -353,10 +405,6 @@ class TestAllowedCommands:
         """A command made only of assignments has no executable."""
         assert check(command) is None
 
-    def test_non_string_scalar_is_converted_to_text(self) -> None:
-        """Other objects are checked through their text form."""
-        assert check(12345) is None
-
     def test_shipped_rules_are_never_blocked(self) -> None:
         """No default conversion rule trips the sanitizer."""
         settings = settings_manager.load_settings()
@@ -370,23 +418,18 @@ class TestAllowedCommands:
                 templates.append(rule["command"])
         assert len(templates) > 100
 
+        values = TemplateProcessor("image", "PDF")._placeholder_values(
+            Path("/data/in/a.src"),
+            Path("/data/out/a.dst"),
+            Path("/tmp/work"),
+            Path("/tmp/work.tmp"),
+        )
         blocked = []
         for template in templates:
-            steps = template if isinstance(template, list) else [template]
-            for step in steps:
-                command = CommandParser.format_template(
-                    step,
-                    input_file=Path("/data/in/a.src"),
-                    output_file=Path("/data/out/a.dst"),
-                    temp_dir=Path("/tmp/work"),
-                    temp_file=Path("/tmp/work.tmp"),
-                    format="pdf",
-                )
-                argument_vector, _ = CommandParser.parse_command(command)
-                for candidate in (command, argument_vector):
-                    reason = check(candidate)
-                    if reason:
-                        blocked.append((step, reason))
+            steps = CommandTemplate.parse(template).render(values)
+            reason = CommandSanitizer().check_steps(steps)
+            if reason:
+                blocked.append((template, reason))
 
         assert blocked == []
 
@@ -478,7 +521,9 @@ class TestExtractExecutable:
         self, sub_command: str, expected: str
     ) -> None:
         """Assignments before the executable are skipped."""
-        assert CommandSanitizer._extract_executable(sub_command) == expected
+        assert (
+            CommandSanitizer._extract_executable(shlex.split(sub_command)) == expected
+        )
 
     @pytest.mark.parametrize(
         "sub_command",
@@ -487,11 +532,11 @@ class TestExtractExecutable:
     )
     def test_returns_none_without_an_executable(self, sub_command: str) -> None:
         """Nothing parseable gives None."""
-        assert CommandSanitizer._extract_executable(sub_command) is None
+        assert CommandSanitizer._extract_executable(shlex.split(sub_command)) is None
 
     def test_can_be_called_on_an_instance(self) -> None:
         """It is a static method."""
-        assert CommandSanitizer()._extract_executable("rm x") == "rm"
+        assert CommandSanitizer()._extract_executable(["rm", "x"]) == "rm"
 
 
 class TestConstruction:

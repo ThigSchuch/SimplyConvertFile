@@ -7,17 +7,19 @@ progress tracking, cancellation, and different execution modes.
 """
 
 import contextlib
+import shlex
 import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Callable, List, Optional, Union
+from typing import Callable, List, Optional, Sequence, Union
 
 from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
 from simplyconvertfile.utils import text
 from simplyconvertfile.utils.logging import logger
 
-from .constants import SHELL_OPERATORS
+from .commands import Step
+from .constants import SHELL_BUILTINS
 from .sanitizer import CommandSanitizer
 
 
@@ -141,7 +143,7 @@ class CommandExecutor:
     Examples:
         >>> def cancel_check(): return False
         >>> executor = CommandExecutor(cancel_check=cancel_check, batch_mode=False)
-        >>> result = executor.execute_single_command(["echo", "hello"])
+        >>> result = executor.execute_steps([Step.from_argv(["echo", "hello"])])
         >>> print(result.success)
         True
     """
@@ -176,34 +178,35 @@ class CommandExecutor:
         self._dangerous_command_confirm_fn = dangerous_command_confirm_fn
         self._sanitizer = CommandSanitizer()
 
-    def execute_single_command(
+    def execute_steps(
         self,
-        command: Union[str, List[str]],
-        shell: bool = False,
+        steps: Sequence[Step],
+        progress_callback: Optional[Callable] = None,
     ) -> CommandExecutionResult:
-        """Execute a single command with progress tracking and cancellation.
+        """Run the steps of a conversion in order, stopping at the first failure.
 
-        Runs a single command (either as a string for shell execution or as
-        a list for direct execution) with support for cancellation and error
-        handling.
+        Every step is checked for dangerous commands before the first one runs.
+        A step runs directly from its argument list, or through a shell when it
+        has pipes or redirects. A ``cd`` step changes the directory of the steps
+        after it. If a step uses another shell builtin, the whole chain runs as
+        one shell script instead.
 
         Args:
-            command: Command to execute, either as a string (for shell) or
-                    list of arguments (for direct execution).
-            shell: Whether to use shell execution mode.
+            steps: The steps to run.
+            progress_callback: Optional callback for step-by-step progress updates.
 
         Returns:
-            CommandExecutionResult: Result object containing success status,
-                                  error message, command string, and cancellation
-                                  state.
+            CommandExecutionResult: Result with success status, error details,
+                                  the command line and the cancellation state.
 
         Examples:
-            >>> result = executor.execute_single_command(["ls", "-la"])
-            >>> if not result.success:
-            ...     print(f"Error: {result.error_message}")
+            >>> steps = [Step.from_argv(["echo", "one"]), Step.from_argv(["echo", "two"])]
+            >>> result = executor.execute_steps(steps)
+            >>> print(result.success)
+            True
         """
-        logger.debug("Executing single command: {}, shell: {}", command, shell)
-        if not command:
+        logger.debug("Executing steps: {}", [step.command_line for step in steps])
+        if not steps:
             logger.error("Empty command provided")
             return CommandExecutionResult(
                 success=False, error_message=text.Operations.EMPTY_COMMAND_MESSAGE
@@ -215,148 +218,63 @@ class CommandExecutor:
                 success=False, cancelled=True, error_message="Operation cancelled"
             )
 
-        # Security check: detect dangerous commands before execution
-        safety_result = self._check_command_safety(command)
-        if safety_result is not None:
-            return safety_result
+        # Check every step upfront so we never run half of a dangerous chain
+        for step in steps:
+            safety_result = self._check_step_safety(step)
+            if safety_result is not None:
+                return safety_result
 
-        result = self.run_cancellable_command(
-            command, shell=shell, cancel_check=self._is_cancelled
+        if any(self._needs_shell_script(step) for step in steps):
+            return self._execute_as_shell_script(steps)
+
+        return self._execute_each_step(steps, progress_callback)
+
+    @staticmethod
+    def _needs_shell_script(step: Step) -> bool:
+        """Return True if a step uses a shell builtin other than ``cd <dir>``."""
+        return not step.is_change_directory and any(
+            executable in SHELL_BUILTINS for executable in step.executables
         )
 
-        error_message = None if result.success else result.error_output
-        logger.debug(
-            "Command execution result: success={}, cancelled={}",
-            result.success,
-            self._cancelled,
+    def _execute_as_shell_script(self, steps: Sequence[Step]) -> CommandExecutionResult:
+        """Run all steps as one shell script joined with ``&&``.
+
+        Args:
+            steps: The steps to run in a single shell.
+
+        Returns:
+            CommandExecutionResult: Result of the script.
+        """
+        script = " && ".join(step.command_line for step in steps)
+        result = self.run_cancellable_command(
+            script, shell=True, cancel_check=self._is_cancelled
         )
 
         return CommandExecutionResult(
             success=result.success,
-            error_message=error_message,
+            error_message=None if result.success else result.error_output,
             command=result.command,
             cancelled=self._cancelled,
         )
 
-    def execute_chained_commands(
-        self,
-        commands: List[List[str]],
-        shell_builtins: Optional[set] = None,
-        progress_callback: Optional[Callable] = None,
+    def _execute_each_step(
+        self, steps: Sequence[Step], progress_callback: Optional[Callable]
     ) -> CommandExecutionResult:
-        """Execute multiple commands sequentially as a chained operation.
-
-        Runs a series of commands in sequence, handling both shell-based
-        chained commands (using && operators) and regular sequential execution.
-        Provides progress tracking for multi-step operations.
+        """Run the steps one by one with individual progress tracking.
 
         Args:
-            commands: List of command lists to execute in sequence.
-            shell_builtins: Set of shell builtin commands that require shell
-                           execution mode.
-            progress_callback: Optional callback for progress updates during
-                              multi-step execution.
-
-        Returns:
-            CommandExecutionResult: Result of the chained execution, with
-                                  success status and error details.
-
-        Examples:
-            >>> commands = [["echo", "step 1"], ["echo", "step 2"]]
-            >>> result = executor.execute_chained_commands(commands)
-            >>> print(f"Steps completed: {result.success}")
-        """
-        if not commands:
-            return CommandExecutionResult(
-                success=False, error_message="No commands to execute"
-            )
-
-        if self._is_cancelled():
-            return CommandExecutionResult(
-                success=False, cancelled=True, error_message="Operation cancelled"
-            )
-
-        shell_builtins = shell_builtins or set()
-        needs_shell = any(
-            (cmd[0] in shell_builtins if cmd else False)
-            or (len(cmd) > 1 and any(op in cmd[1] for op in SHELL_OPERATORS))
-            for cmd in commands
-        )
-
-        if needs_shell:
-            return self._execute_shell_chained_commands(commands)
-        else:
-            return self._execute_regular_chained_commands(commands, progress_callback)
-
-    def _execute_shell_chained_commands(
-        self, commands: List[List[str]]
-    ) -> CommandExecutionResult:
-        """Execute chained commands as a single shell command with && operators.
-
-        Combines multiple commands into a single shell command string joined
-        with && operators, executing them as one atomic operation.
-
-        Args:
-            commands: List of command lists to combine and execute.
-
-        Returns:
-            CommandExecutionResult: Result of the shell chained execution.
-        """
-        import shlex
-
-        command_parts = []
-        for cmd in commands:
-            if len(cmd) == 2 and any(op in cmd[1] for op in SHELL_OPERATORS):
-                command_parts.append(cmd[1])
-            else:
-                command_parts.append(shlex.join(cmd))
-
-        command_str = " && ".join(command_parts)
-
-        # Security check: detect dangerous commands before execution
-        safety_result = self._check_command_safety(command_str)
-        if safety_result is not None:
-            return safety_result
-
-        result = self.run_cancellable_command(
-            command_str, shell=True, cancel_check=self._is_cancelled
-        )
-
-        error_message = None if result.success else result.error_output
-
-        return CommandExecutionResult(
-            success=result.success,
-            error_message=error_message,
-            command=result.command,
-            cancelled=self._cancelled,
-        )
-
-    def _execute_regular_chained_commands(
-        self, commands: List[List[str]], progress_callback: Optional[Callable]
-    ) -> CommandExecutionResult:
-        """Execute chained commands step by step with individual progress tracking.
-
-        Runs each command in sequence, stopping at the first failure and
-        providing detailed progress feedback for each step.
-
-        Args:
-            commands: List of command lists to execute sequentially.
+            steps: The steps to run sequentially.
             progress_callback: Optional callback for step-by-step progress updates.
 
         Returns:
             CommandExecutionResult: Result of the sequential execution.
         """
-        total_steps = len(commands)
-        previous_result = None
+        total_steps = len(steps)
+        working_directory: Optional[Path] = None
+        previous_result: Optional[SubprocessResult] = None
+        result: Optional[SubprocessResult] = None
 
-        # Security check: detect dangerous commands before execution
-        # Check all commands upfront so we don't run half the chain
-        for cmd in commands:
-            safety_result = self._check_command_safety(cmd)
-            if safety_result is not None:
-                return safety_result
-
-        for step_index, cmd in enumerate(commands):
+        for step_index, step in enumerate(steps):
             if self._is_cancelled():
                 return CommandExecutionResult(
                     success=False, cancelled=True, error_message="Operation cancelled"
@@ -367,40 +285,88 @@ class CommandExecutor:
                     step_index, total_steps, f"Step {step_index + 1}/{total_steps}"
                 )
 
-            result = self.run_cancellable_command(
-                cmd, shell=False, cancel_check=self._is_cancelled
-            )
-
-            if not result.success:
-                is_validation_step = (
-                    len(cmd) >= 3 and cmd[0] == "test" and cmd[1] == "-f"
+            if step.is_change_directory:
+                target_directory = (working_directory or Path()) / step.argv[1]
+                if target_directory.is_dir():
+                    working_directory = target_directory
+                    continue
+                result = SubprocessResult(
+                    returncode=1,
+                    stderr=f"cd: {step.argv[1]}: No such file or directory",
+                    command=step.command_line,
+                )
+            elif step.uses_shell:
+                result = self.run_cancellable_command(
+                    step.command_line,
+                    shell=True,
+                    cwd=working_directory,
+                    cancel_check=self._is_cancelled,
+                )
+            else:
+                result = self.run_cancellable_command(
+                    step.argv,
+                    cwd=working_directory,
+                    cancel_check=self._is_cancelled,
                 )
 
-                if is_validation_step and previous_result:
-                    validated_file = cmd[2] if len(cmd) > 2 else "output file"
-                    error_msg = text.Operations.FILE_VALIDATION_FAILED_MESSAGE.format(
-                        file=validated_file,
-                        previous_error=previous_result.error_output or "",
-                    )
-                else:
-                    error_msg = (
-                        text.Operations.CHAINED_COMMAND_STEP_FAILED_MESSAGE.format(
-                            step=step_index + 1,
-                            total=total_steps,
-                            error=result.error_output,
-                            command=" ".join(cmd),
-                        )
-                    )
-
+            if not result.success:
                 return CommandExecutionResult(
                     success=False,
-                    error_message=error_msg,
+                    error_message=self._step_error_message(
+                        step, result, previous_result, step_index, total_steps
+                    ),
                     command=result.command,
+                    cancelled=self._cancelled,
                 )
 
             previous_result = result
 
-        return CommandExecutionResult(success=True)
+        logger.debug("Steps completed, cancelled={}", self._cancelled)
+        return CommandExecutionResult(
+            success=True,
+            command=result.command if result else None,
+            cancelled=self._cancelled,
+        )
+
+    @staticmethod
+    def _step_error_message(
+        step: Step,
+        result: SubprocessResult,
+        previous_result: Optional[SubprocessResult],
+        step_index: int,
+        total_steps: int,
+    ) -> str:
+        """Describe why a step failed.
+
+        Args:
+            step: The step that failed.
+            result: Outcome of the failed step.
+            previous_result: Outcome of the step before it, if any.
+            step_index: Position of the step, starting at 0.
+            total_steps: Number of steps in the conversion.
+
+        Returns:
+            str: The tool's own output for a lone step, a missing-file message
+                for a failed ``test -f`` check, else the step number with the
+                tool's output.
+        """
+        argv = step.argv
+        is_validation_step = len(argv) >= 3 and argv[0] == "test" and argv[1] == "-f"
+
+        if is_validation_step and previous_result:
+            return text.Operations.FILE_VALIDATION_FAILED_MESSAGE.format(
+                file=argv[2], previous_error=previous_result.error_output or ""
+            )
+
+        if total_steps == 1:
+            return result.error_output
+
+        return text.Operations.CHAINED_COMMAND_STEP_FAILED_MESSAGE.format(
+            step=step_index + 1,
+            total=total_steps,
+            error=result.error_output,
+            command=step.command_line,
+        )
 
     @staticmethod
     def run_cancellable_command(
@@ -435,12 +401,7 @@ class CommandExecutor:
             >>> print(result.stdout.strip())
             hello
         """
-        if isinstance(command, str):
-            cmd_str = command
-        elif len(command) == 2 and isinstance(command[1], str) and shell:
-            cmd_str = command[1]
-        else:
-            cmd_str = " ".join(command)
+        cmd_str = command if isinstance(command, str) else shlex.join(command)
 
         logger.debug(
             "Running cancellable command: {}, shell: {}, cwd: {}", cmd_str, shell, cwd
@@ -547,10 +508,8 @@ class CommandExecutor:
             return True
         return False
 
-    def _check_command_safety(
-        self, command: Union[str, List[str]]
-    ) -> Optional[CommandExecutionResult]:
-        """Check if a command is safe to execute.
+    def _check_step_safety(self, step: Step) -> Optional[CommandExecutionResult]:
+        """Check if a step is safe to execute.
 
         Uses the CommandSanitizer to detect dangerous commands. If a dangerous
         command is detected:
@@ -559,25 +518,16 @@ class CommandExecutor:
           If the user confirms, caches the confirmation and returns None (proceed).
           If the user cancels, returns a failure result.
 
-        Previously confirmed commands (same command string) are automatically
-        allowed without re-prompting.
-
         Args:
-            command: Command to check, either as string or list.
+            step: Step to check.
 
         Returns:
             Optional[CommandExecutionResult]: Failure result if blocked/cancelled,
                                             or None if safe to proceed.
         """
-        # Build the command string for checking and caching
-        if isinstance(command, str):
-            cmd_str = command
-        elif isinstance(command, list):
-            cmd_str = " ".join(str(c) for c in command)
-        else:
-            cmd_str = str(command)
+        cmd_str = step.command_line
 
-        reason = self._sanitizer.check_command(command)
+        reason = self._sanitizer.check_command(step)
         if reason is None:
             return None  # Command is safe
 

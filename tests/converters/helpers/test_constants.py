@@ -6,6 +6,8 @@ from simplyconvertfile.converters.helpers import constants
 from simplyconvertfile.converters.helpers.constants import (
     DANGEROUS_COMMAND_CATEGORIES,
     DANGEROUS_COMMANDS,
+    REDIRECT_OPERATORS,
+    SHELL_BUILTINS,
     SHELL_OPERATORS,
 )
 from simplyconvertfile.utils import text
@@ -44,8 +46,19 @@ SPECIFIC_CATEGORY_LABELS = {
 
 
 def test_shell_operators_lists_every_operator_in_order() -> None:
-    """The operator list is exactly the set the executor looks for."""
-    assert SHELL_OPERATORS == ["|", "&&", "||", ">", ">>", "<", "<<"]
+    """The operator list is exactly the set the tokenizer recognises."""
+    assert SHELL_OPERATORS == ["|", "&&", "||", ";", ">", ">>", "<", "<<"]
+
+
+def test_redirect_operators_are_shell_operators() -> None:
+    """The redirects are the operators that take a file."""
+    assert REDIRECT_OPERATORS == {">", ">>", "<", "<<"}
+    assert REDIRECT_OPERATORS <= set(SHELL_OPERATORS)
+
+
+def test_shell_builtins_are_the_commands_without_an_executable() -> None:
+    """These words are handled by the shell, so they are never looked up as tools."""
+    assert SHELL_BUILTINS == {"cd", "export", "source", "alias"}
 
 
 def test_shell_operators_have_no_duplicates() -> None:
