@@ -100,7 +100,7 @@ class SettingsManager:
         >>> template = manager.get_converter_template("image", "PNG")
     """
 
-    def __init__(self, logger: Logger, text: Text) -> None:
+    def __init__(self, logger: Logger, text: Text, desktop_alerts: bool = True) -> None:
         """Initialize the settings manager.
 
         Sets up file paths for default, system, and user configuration files.
@@ -111,12 +111,16 @@ class SettingsManager:
         Args:
             logger: Logger used for debug output.
             text: Translated messages.
+            desktop_alerts: False to report a broken user file only through
+                ``user_file_rejected``.
 
         Returns:
             None
         """
         self.logger = logger
         self.text = text
+        self.desktop_alerts = desktop_alerts
+        self.user_file_rejected = False
         self._default_config_file = Path(__file__).parent / "settings.json"
         self._default_user_config_file = Path(__file__).parent / "user_settings.json"
         self._user_config_dir = Path.home() / ".config" / "simplyconvertfile"
@@ -130,6 +134,18 @@ class SettingsManager:
         )
         self._ensure_user_config_exists()
         self.load_settings()
+
+    @property
+    def user_config_file(self) -> Path:
+        """Path of the file that holds the user's own settings."""
+        return self._user_config_file
+
+    @property
+    def default_settings(self) -> Dict[str, Any]:
+        """Shipped settings, as they are before the user changes anything."""
+        shipped_settings, _ = self._load_validated_file(self._default_config_file)
+        user_template, _ = self._load_validated_file(self._default_user_config_file)
+        return self._deep_merge_dicts(shipped_settings, user_template)
 
     def start_remote_check(self) -> threading.Thread:
         """Check for remote settings updates in a background thread.
@@ -325,8 +341,16 @@ class SettingsManager:
 
         return remove_invalid_entries(document, issues), not issues
 
-    def _notify_user_settings_corrupted(self) -> None:
-        """Warn the user that their settings file could not be used as written."""
+    def _notify_user_settings_corrupted(self, already_reported: bool) -> None:
+        """Warn the user that their settings file could not be used as written.
+
+        Args:
+            already_reported: True if the previous load rejected the file too.
+        """
+        self.user_file_rejected = True
+        if already_reported or not self.desktop_alerts:
+            return
+
         try:
             subprocess.Popen(
                 [
@@ -425,18 +449,21 @@ class SettingsManager:
                 self.logger.warning("Using hardcoded fallback settings")
 
         user_settings: Dict[str, Any] = {}
+        # A file already reported is not reported again on every reload.
+        already_reported = self.user_file_rejected
+        self.user_file_rejected = False
         try:
             user_settings, user_file_is_valid = self._load_validated_file(
                 self._user_config_file
             )
             self.logger.debug("Loaded user settings successfully")
             if not user_file_is_valid:
-                self._notify_user_settings_corrupted()
+                self._notify_user_settings_corrupted(already_reported)
         except FileNotFoundError:
             self.logger.debug("User settings file not found, using defaults")
         except ValueError:
             self.logger.warning("User settings file corrupted, using defaults")
-            self._notify_user_settings_corrupted()
+            self._notify_user_settings_corrupted(already_reported)
 
         if user_settings:
             self._merged_settings = self._deep_merge_dicts(

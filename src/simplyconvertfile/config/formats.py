@@ -12,7 +12,7 @@ This module provides a comprehensive format management system that handles:
 
 import contextlib
 from functools import lru_cache
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from simplyconvertfile.utils.logging import Logger
 
@@ -69,6 +69,28 @@ class FormatConfiguration:
             len(self._format_groups),
             len(self._conversion_rules),
         )
+
+    def reload(self) -> None:
+        """Rebuild what was derived from the settings after they change."""
+        for attribute in vars(type(self)).values():
+            if hasattr(attribute, "cache_clear"):
+                attribute.cache_clear()
+
+        self._format_groups = self._initialize_format_groups()
+        self._conversion_rules = self._setup_special_rules()
+        self._format_to_group = self._build_format_mapping()
+
+    def get_source_formats(self) -> Set[str]:
+        """Return every format that a file can be converted from.
+
+        Returns:
+            Set[str]: Uppercase formats of the groups and of the special rules.
+        """
+        source_formats = {rule.from_format for rule in self._conversion_rules}
+        for group in self._format_groups.values():
+            source_formats.update(name.upper() for name in group.formats)
+
+        return source_formats
 
     @lru_cache(maxsize=128)
     def get_canonical_format(self, format_name: str) -> str:

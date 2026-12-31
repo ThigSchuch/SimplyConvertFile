@@ -32,6 +32,28 @@ Settings are stored in `~/.config/simplyconvertfile/`:
 
 ## Editing Your Settings
 
+### Settings Window
+
+Run `simplyconvertfile`, open the three dots menu and choose **Settings**. The form has four tabs:
+
+| Tab | Settings |
+|:----|:---------|
+| **General** | Updates, output folder, format preselection, canonical names, dangerous commands |
+| **Notifications** | The master switch and each event |
+| **Default formats** | The preferred formats of each group, separated by commas |
+| **Custom rules** | Your own [special rules]({% link configuration/special-rules.md %}) |
+
+- **Save** validates the values and applies them right away. Invalid values show an error and nothing is written.
+- Only the fields you change are written. A value the app couldn't use is removed from the file.
+- **Reset to default** fills the form with the shipped defaults and removes your custom rules. Nothing is written until you save.
+- Settings without a field, such as format aliases, exclusions and temporary files, are kept as they are. Edit the file to change them.
+- If the file can't be read, **Save** stays disabled until you reset, so it isn't overwritten by accident.
+
+{: .note }
+> Your default formats are added in front of the shipped ones. You can reorder or add formats, but removing a shipped one has no effect.
+
+### Editing the File
+
 ```bash
 nano ~/.config/simplyconvertfile/user_settings.json
 ```

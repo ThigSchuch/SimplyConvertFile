@@ -25,6 +25,23 @@ Special rules define conversions that require custom handling, typically cross-f
 {: .note }
 > Since special rules can contain any command templates, virtually any conversion is possible. You can create custom rules for proprietary tools, specialized converters, or even chain multiple commands together.
 
+## Adding a Rule From the Settings Window
+
+In **Settings**, open the **Custom rules** tab and click **Add rule**. Fill in the source format, the target format, the command (one per line for multi-step conversions) and, if needed, the temporary file suffix.
+
+## Placeholders
+
+| Placeholder | Description |
+|:------------|:------------|
+| `{input}` | Path of the file being converted |
+| `{output}` | Path of the converted file |
+| `{input_name}` | Name of the original file |
+| `{input_stem}` | Name of the original file without extension |
+| `{output_dir}` | Folder of the converted file |
+| `{format}` | Target format in lowercase |
+| `{temp_file}` | Temporary file, deleted afterwards |
+| `{temp_dir}` | Temporary folder, deleted afterwards |
+
 ## Examples
 
 ### GIF to MP4
