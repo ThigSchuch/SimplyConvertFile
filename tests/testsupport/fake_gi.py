@@ -138,6 +138,24 @@ def _build_gtk() -> types.ModuleType:
         "Clipboard",
         "FileChooserDialog",
         "FileFilter",
+        "HeaderBar",
+        "AboutDialog",
+        "TextView",
+        "CheckButton",
+        "SpinButton",
+        "Notebook",
+        "Grid",
+        "Frame",
+        "CssProvider",
+        "Menu",
+        "MenuItem",
+        "MenuButton",
+        "Image",
+        "ListBox",
+        "ListBoxRow",
+        "SelectionData",
+        "Widget",
+        "StyleContext",
     ]
     for widget_name in widget_names:
         setattr(gtk, widget_name, type(widget_name, (FakeWidget,), {}))
@@ -168,6 +186,14 @@ def _build_gtk() -> types.ModuleType:
     gtk.PolicyType = _constants("PolicyType", ALWAYS=0, AUTOMATIC=1, NEVER=2)
     gtk.FileChooserAction = _constants("FileChooserAction", OPEN=0, SAVE=1)
 
+    gtk.License = _constants("License", GPL_3_0=3)
+    gtk.STYLE_PROVIDER_PRIORITY_APPLICATION = 600
+    gtk.DestDefaults = _constants("DestDefaults", ALL=7)
+    gtk.IconSize = _constants("IconSize", BUTTON=4)
+    gtk.SelectionMode = _constants("SelectionMode", NONE=0)
+
+    gtk.main = lambda: None
+    gtk.main_quit = lambda *args: None
     gtk.events_pending = lambda: False
     gtk.main_iteration = lambda: True
     return gtk
@@ -180,9 +206,17 @@ def _build_gdk() -> types.ModuleType:
         types.ModuleType: Module exposing the key codes and clipboard selection.
     """
     gdk = types.ModuleType("gi.repository.Gdk")
+    gdk.DragAction = _constants("DragAction", COPY=2)
+    gdk.DragContext = type("DragContext", (), {})
+    gdk.Event = type("Event", (), {})
+    gdk.EventKey = type("EventKey", (), {})
     gdk.KEY_Return = 65293
     gdk.KEY_KP_Enter = 65421
     gdk.KEY_Escape = 65307
+    gdk.ModifierType = _constants("ModifierType", CONTROL_MASK=4, MOD1_MASK=8)
+    gdk.keyval_to_unicode = lambda keyval: keyval if keyval < 256 else 0
+    gdk.Screen = MagicMock(name="Gdk.Screen")
+    gdk.EventType = _constants("EventType", KEY_PRESS=8)
     gdk.SELECTION_CLIPBOARD = object()
     return gdk
 

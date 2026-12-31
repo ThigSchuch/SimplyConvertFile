@@ -6,7 +6,7 @@ import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 from typing import Any, Callable, Dict, Iterable, Iterator, List, Optional
-from unittest.mock import MagicMock, call
+from unittest.mock import ANY, MagicMock, call
 
 import pytest
 
@@ -469,8 +469,8 @@ class TestErrorDialogWithoutDetails:
         dialog = build_error(context=context)
 
         assert dialog.connect.call_args_list == [
+            call("key-press-event", ANY),
             call("response", dialog._on_response),
-            call("key-press-event", dialog._on_key_press),
         ]
 
     def test_message_label_is_bold_wrapped_text(
@@ -939,37 +939,13 @@ class TestReportToGithub:
 class TestErrorDialogEvents:
     """Keyboard and response handling of the error dialog."""
 
-    @pytest.mark.parametrize("key_name", ["KEY_Return", "KEY_KP_Enter"])
-    def test_enter_answers_ok(
-        self,
-        fake_gtk: ModuleType,
-        fake_gdk: ModuleType,
-        key_event: Callable[[int], SimpleNamespace],
-        key_name: str,
-        context: AppContext,
-    ) -> None:
-        """Enter dismisses the dialog like the OK button."""
+    def test_enter_is_left_to_the_focused_button(self, context: AppContext) -> None:
+        """Enter presses what has the focus, and OK has it when the dialog opens."""
         dialog = build_error(context=context)
 
-        handled = dialog._on_key_press(dialog, key_event(getattr(fake_gdk, key_name)))
-
-        assert handled is True
-        dialog.response.assert_called_once_with(fake_gtk.ResponseType.OK)
-
-    @pytest.mark.parametrize("keyval", OTHER_KEYS)
-    def test_other_keys_are_ignored(
-        self,
-        key_event: Callable[[int], SimpleNamespace],
-        keyval: int,
-        context: AppContext,
-    ) -> None:
-        """Every other key is left to GTK."""
-        dialog = build_error(context=context)
-
-        handled = dialog._on_key_press(dialog, key_event(keyval))
-
-        assert handled is False
-        dialog.response.assert_not_called()
+        connected = [call_.args[0] for call_ in dialog.connect.call_args_list]
+        assert connected.count("key-press-event") == 1
+        dialog.get_widget_for_response.return_value.grab_focus.assert_called_once()
 
     def test_ok_response_destroys_the_dialog(
         self, fake_gtk: ModuleType, context: AppContext
@@ -1182,7 +1158,7 @@ class TestDangerousCommandDialog:
         """The dialog handles its own key events."""
         dialog = build_dangerous(context=context)
 
-        dialog.connect.assert_called_once_with("key-press-event", dialog._on_key_press)
+        dialog.connect.assert_any_call("key-press-event", dialog._on_key_press)
 
     def test_escape_cancels(
         self,
@@ -1195,23 +1171,6 @@ class TestDangerousCommandDialog:
         dialog = build_dangerous(context=context)
 
         handled = dialog._on_key_press(dialog, key_event(fake_gdk.KEY_Escape))
-
-        assert handled is True
-        dialog.response.assert_called_once_with(fake_gtk.ResponseType.CANCEL)
-
-    @pytest.mark.parametrize("key_name", ["KEY_Return", "KEY_KP_Enter"])
-    def test_enter_also_cancels_as_the_safe_default(
-        self,
-        fake_gtk: ModuleType,
-        fake_gdk: ModuleType,
-        key_event: Callable[[int], SimpleNamespace],
-        key_name: str,
-        context: AppContext,
-    ) -> None:
-        """Enter must never confirm a dangerous command."""
-        dialog = build_dangerous(context=context)
-
-        handled = dialog._on_key_press(dialog, key_event(getattr(fake_gdk, key_name)))
 
         assert handled is True
         dialog.response.assert_called_once_with(fake_gtk.ResponseType.CANCEL)

@@ -14,6 +14,7 @@ from simplyconvertfile.context import AppContext
 
 from .aui import DialogWindow
 from .gi import Gdk, GLib, Gtk
+from .keyboard import TypeAhead, close_on_shortcuts
 
 
 class _SelectDropdownDialog(Gtk.Dialog):
@@ -62,7 +63,9 @@ class _SelectDropdownDialog(Gtk.Dialog):
         super().__init__(**kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
 
+        self.set_title(context.text.UI.APPLICATION_TITLE)
         ok_label = ok_button_label or context.text.UI.OK_BUTTON_LABEL
 
         self.add_buttons(
@@ -92,7 +95,12 @@ class _SelectDropdownDialog(Gtk.Dialog):
         elif choices:
             self.combo.set_active(0)
 
+        self.type_ahead = TypeAhead(choices)
         self.combo.connect("key-press-event", self._on_combo_key_press)
+        # The open list is a menu of its own, which gets the keys instead. GTK
+        # consumes them before "key-press-event", so "event" is used.
+        for menu in Gtk.Menu.get_for_attach_widget(self.combo):
+            menu.connect("event", self._on_list_event)
 
         self.box.pack_start(self.label, False, False, 0)
         self.box.pack_start(self.combo, False, False, 0)
@@ -117,7 +125,33 @@ class _SelectDropdownDialog(Gtk.Dialog):
             self.logger.debug("Enter key pressed in combo box, triggering OK response")
             self.response(Gtk.ResponseType.OK)
             return True
-        return False
+
+        position = self.type_ahead.find(event)
+        if position is None:
+            return False
+
+        self.combo.set_active(position)
+        return True
+
+    def _on_list_event(self, menu: Gtk.Menu, event: Gdk.Event) -> bool:
+        """Highlight the choice being typed while the list is open.
+
+        Args:
+            menu: The open list.
+            event: Any event of the list.
+
+        Returns:
+            bool: True if it was a key used for the search.
+        """
+        if event.type != Gdk.EventType.KEY_PRESS:
+            return False
+
+        position = self.type_ahead.find(event)
+        if position is None:
+            return False
+
+        menu.select_item(menu.get_children()[position])
+        return True
 
     def get_selected(self) -> Optional[str]:
         """Get the currently selected choice from the dropdown.
@@ -240,7 +274,9 @@ class _ErrorDialog(Gtk.Dialog):
         super().__init__(**kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
 
+        self.set_title(context.text.UI.APPLICATION_TITLE)
         self.set_modal(True)
         self.set_keep_above(True)
 
@@ -269,9 +305,11 @@ class _ErrorDialog(Gtk.Dialog):
         self.add_button(context.text.UI.OK_BUTTON_LABEL, Gtk.ResponseType.OK)
 
         self.connect("response", self._on_response)
-        self.connect("key-press-event", self._on_key_press)
 
         self._setup_ui(message, error_details, width, height)
+
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.get_widget_for_response(Gtk.ResponseType.OK).grab_focus()
 
     def _setup_ui(
         self, message: str, error_details: str, width: int, height: int
@@ -301,13 +339,13 @@ class _ErrorDialog(Gtk.Dialog):
         self.box.pack_start(self.label, False, False, 0)
 
         if error_details:
-            self._add_error_details(error_details)
+            self._add_error_details(error_details, message)
 
         self.get_content_area().add(self.box)
         self.set_default_size(width, height)
         self.show_all()
 
-    def _add_error_details(self, error_details: str) -> None:
+    def _add_error_details(self, error_details: str, message: str) -> None:
         """Add expandable error details section to the dialog.
 
         Creates an expandable section containing a label with the detailed
@@ -315,12 +353,14 @@ class _ErrorDialog(Gtk.Dialog):
 
         Args:
             error_details: Detailed error information to display.
+            message: Main error message, which names the section.
 
         Returns:
             None
         """
         expander = Gtk.Expander()
         expander.set_expanded(True)
+        expander.get_accessible().set_name(message)
         expander.set_margin_start(8)
         expander.set_margin_end(8)
         expander.set_margin_top(0)
@@ -437,27 +477,6 @@ class _ErrorDialog(Gtk.Dialog):
                     clipboard.store()
                     self.logger.debug("GitHub URL copied to clipboard as fallback")
 
-    def _on_key_press(self, widget, event) -> bool:
-        """Handle keyboard events on the error dialog.
-
-        Triggers OK button response when Enter/Return key is pressed,
-        allowing quick dismissal of error dialogs via keyboard.
-
-        Args:
-            widget: The dialog widget.
-            event: The key press event.
-
-        Returns:
-            bool: True to stop event propagation, False to allow default behavior.
-        """
-        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
-            self.logger.debug(
-                "Enter key pressed in error dialog, triggering OK response"
-            )
-            self.response(Gtk.ResponseType.OK)
-            return True
-        return False
-
     def _on_response(self, dialog, response_id) -> None:
         """Handle dialog response events.
 
@@ -566,6 +585,7 @@ class _DangerousCommandDialog(Gtk.Dialog):
         super().__init__(**kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
 
         self.add_buttons(
             context.text.UI.CANCEL_BUTTON_LABEL,
@@ -573,6 +593,8 @@ class _DangerousCommandDialog(Gtk.Dialog):
             context.text.Security.CONTINUE_ANYWAY_BUTTON_LABEL,
             Gtk.ResponseType.YES,
         )
+
+        self.set_title(context.text.Security.DANGEROUS_COMMAND_CONFIRM_TITLE)
 
         # Style "Continue Anyway" button as destructive (red background)
         continue_button = self.get_widget_for_response(Gtk.ResponseType.YES)
@@ -607,7 +629,7 @@ class _DangerousCommandDialog(Gtk.Dialog):
     def _on_key_press(self, widget, event) -> bool:
         """Handle keyboard events.
 
-        Escape triggers Cancel, Enter also triggers Cancel (safe default).
+        Escape triggers Cancel.
 
         Args:
             widget: The dialog widget.
@@ -617,9 +639,6 @@ class _DangerousCommandDialog(Gtk.Dialog):
             bool: True to stop event propagation, False otherwise.
         """
         if event.keyval == Gdk.KEY_Escape:
-            self.response(Gtk.ResponseType.CANCEL)
-            return True
-        if event.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.response(Gtk.ResponseType.CANCEL)
             return True
         return False

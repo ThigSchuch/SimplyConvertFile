@@ -46,6 +46,7 @@ from typing import Callable, Optional, Sequence, Union
 
 from gi.repository import GdkPixbuf, GLib, Gtk
 from simplyconvertfile.context import AppContext
+from simplyconvertfile.ui.keyboard import close_on_shortcuts
 
 _ = gettext.gettext
 
@@ -184,6 +185,8 @@ class _InfoDialog(Gtk.Dialog):
         super().__init__(*args, title=title, **kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
+        self.set_title(title or context.text.UI.APPLICATION_TITLE)
         self.add_buttons(_("OK"), Gtk.ResponseType.OK)
         self._box = Gtk.VBox()
         self.label = Gtk.Label()
@@ -306,6 +309,7 @@ class QuestionDialogWindow(DialogWindow):
             buttons=Gtk.ButtonsType.YES_NO,
         )
         self.dialog.format_secondary_text(message)
+        close_on_shortcuts(self.dialog)
 
     def run(self) -> Optional[str]:
         """Run the dialog and return the user's response.
@@ -365,6 +369,7 @@ class _EntryDialog(Gtk.Dialog):
         super().__init__(title=title, **kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
         self.add_buttons(
             context.text.UI.CANCEL_BUTTON_LABEL,
             Gtk.ResponseType.CANCEL,
@@ -503,6 +508,8 @@ class _ProgressbarDialog(Gtk.Dialog):
         super().__init__(title=title, **kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
+        self.set_title(title or context.text.UI.APPLICATION_TITLE)
         self.add_buttons(context.text.UI.CANCEL_BUTTON_LABEL, Gtk.ResponseType.CANCEL)
         self.box = Gtk.VBox(spacing=8)
         self.progressbar = Gtk.ProgressBar()
@@ -548,6 +555,12 @@ class _ProgressbarDialog(Gtk.Dialog):
         self._content_area.add(self.box)
         self.set_default_size(width, height)
         self.show_all()
+        # The bar takes the focus, so that a screen reader reads the message and
+        # a stray Enter does not cancel the conversion that just started.
+        if message:
+            self.progressbar.get_accessible().set_name(message)
+        self.progressbar.set_can_focus(True)
+        self.progressbar.grab_focus()
 
 
 class ProgressbarDialogWindow(DialogWindow):
@@ -624,6 +637,7 @@ class ProgressbarDialogWindow(DialogWindow):
         )
         if self.dialog.message_label is not None:
             self.dialog.message_label.set_markup(GLib.markup_escape_text(message))
+            self.dialog.progressbar.get_accessible().set_name(message)
 
     def run(self) -> Union[int, str, None]:
         """Run the dialog with periodic callback updates."""
@@ -774,6 +788,7 @@ class _RadioChoiceDialog(Gtk.Dialog):
         super().__init__(title=title, **kwargs)
         self.logger = context.logger
         self.text = context.text
+        close_on_shortcuts(self)
 
         self.add_buttons(
             context.text.UI.CANCEL_BUTTON_LABEL,

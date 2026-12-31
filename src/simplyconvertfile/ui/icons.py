@@ -17,6 +17,7 @@ from simplyconvertfile.utils.logging import Logger
 from simplyconvertfile.utils.text import Text
 
 from .gi import GLib, Gtk
+from .keyboard import show_focus_outline
 
 _app_initialized = False
 
@@ -32,6 +33,7 @@ def _ensure_app_initialized(logger: Logger, text: Text) -> None:
     if not _app_initialized:
         set_application_icon(logger)
         set_application_name(logger, text)
+        show_focus_outline()
         _app_initialized = True
 
 

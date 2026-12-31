@@ -90,9 +90,9 @@ def key_event() -> Callable[[int], SimpleNamespace]:
         Callable[[int], SimpleNamespace]: Function taking a key code.
     """
 
-    def make_event(keyval: int) -> SimpleNamespace:
+    def make_event(keyval: int, state: int = 0) -> SimpleNamespace:
         """Build an event carrying the given key code."""
-        return SimpleNamespace(keyval=keyval)
+        return SimpleNamespace(keyval=keyval, state=state)
 
     return make_event
 
