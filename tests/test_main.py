@@ -353,7 +353,7 @@ class TestMain:
         """Launching without arguments uses the picked files."""
         monkeypatch.setattr(
             main_module,
-            "_open_file_chooser",
+            "_open_launcher",
             lambda app_context: ["/x/a.jpg", "/x/b.jpg"],
         )
 
@@ -370,7 +370,7 @@ class TestMain:
     ) -> None:
         """One picked file is not a batch."""
         monkeypatch.setattr(
-            main_module, "_open_file_chooser", lambda app_context: ["/x/a.jpg"]
+            main_module, "_open_launcher", lambda app_context: ["/x/a.jpg"]
         )
 
         run_main()
@@ -387,7 +387,7 @@ class TestMain:
     ) -> None:
         """No selection ends the program with status 0 and converts nothing."""
         monkeypatch.setattr(
-            main_module, "_open_file_chooser", lambda app_context: selection
+            main_module, "_open_launcher", lambda app_context: selection
         )
 
         assert exit_code(run_main) == 0
@@ -402,8 +402,8 @@ class TestMain:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         """Arguments take priority over the dialog."""
-        chooser_spy = MagicMock(name="_open_file_chooser")
-        monkeypatch.setattr(main_module, "_open_file_chooser", chooser_spy)
+        chooser_spy = MagicMock(name="_open_launcher")
+        monkeypatch.setattr(main_module, "_open_launcher", chooser_spy)
 
         run_main("photo.jpg")
 
@@ -495,3 +495,45 @@ class TestModuleExecution:
 
         assert outcome.value.code == 0
         assert __version__ in capsys.readouterr().out
+
+
+class TestPickArgument:
+    """``--pick`` skips the start window."""
+
+    def test_pick_opens_the_file_picker_directly(
+        self,
+        run_main: Callable[..., None],
+        actions: SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        """The start window is skipped."""
+        launcher_spy = MagicMock(name="_open_launcher")
+        monkeypatch.setattr(main_module, "_open_launcher", launcher_spy)
+        monkeypatch.setattr(
+            main_module, "_open_file_chooser", lambda app_context: ["/x/a.jpg"]
+        )
+
+        run_main("--pick")
+
+        launcher_spy.assert_not_called()
+        actions.single.assert_called_once()
+
+
+def test_settings_option_opens_only_the_editor(
+    monkeypatch: pytest.MonkeyPatch, context: AppContext
+) -> None:
+    """``--settings`` shows the editor and asks for no files."""
+    open_settings = MagicMock(name="_open_settings")
+    open_launcher = MagicMock(name="_open_launcher")
+    monkeypatch.setattr(main_module, "create_context", lambda **_options: context)
+    monkeypatch.setattr(context.settings, "start_remote_check", lambda: None)
+    monkeypatch.setattr(main_module, "_open_settings", open_settings)
+    monkeypatch.setattr(main_module, "_open_launcher", open_launcher)
+    monkeypatch.setattr(sys, "argv", ["simplyconvertfile", "--settings"])
+
+    with pytest.raises(SystemExit) as exit_info:
+        main_module.main()
+
+    assert exit_info.value.code == 0
+    open_settings.assert_called_once_with(context)
+    open_launcher.assert_not_called()

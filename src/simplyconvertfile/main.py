@@ -22,13 +22,14 @@ Features:
 - Cross-platform compatibility (Linux-focused)
 
 Usage:
-    simplyconvertfile [file_path ...]
+    simplyconvertfile [--pick] [file_path ...]
 
-    When called without arguments, opens a GTK file chooser dialog.
+    With --pick and no file paths, opens the file picker directly.
+    When called without arguments, opens a window to drop or pick files.
     When called with file paths, proceeds directly to conversion.
 
 Examples:
-    # Launch file picker
+    # Launch the start window
     simplyconvertfile
 
     # Convert single image
@@ -119,11 +120,7 @@ def _get_supported_extensions(context: AppContext) -> List[str]:
         List[str]: Sorted list of supported extensions (lowercase, without dots).
     """
     try:
-        extensions = set()
-        for group in context.formats._format_groups.values():
-            for fmt in group.formats:
-                extensions.add(fmt.lower())
-        return sorted(extensions)
+        return sorted({name.lower() for name in context.formats.get_source_formats()})
     except Exception:
         # Fallback list of common extensions
         return [
@@ -205,11 +202,33 @@ def _get_supported_extensions(context: AppContext) -> List[str]:
         ]
 
 
-def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
+def _open_launcher(context: AppContext) -> Optional[List[str]]:
+    """Show the start window where the files to convert are collected.
+
+    Args:
+        context: Application services.
+
+    Returns:
+        Optional[List[str]]: Files to convert, or None if the window was closed.
+    """
+    from simplyconvertfile.ui.launcher import LauncherWindow
+
+    launcher = LauncherWindow(
+        context,
+        _get_supported_extensions(context),
+        lambda parent: _open_file_chooser(context, parent),
+    )
+    return launcher.run()
+
+
+def _open_file_chooser(
+    context: AppContext, parent: Optional[object] = None
+) -> Optional[List[str]]:
     """Open a GTK file chooser dialog for selecting files to convert.
 
     Args:
         context: Application services.
+        parent: Window the dialog stays on top of.
 
     Returns:
         Optional[List[str]]: List of selected file paths, or None if cancelled.
@@ -221,6 +240,7 @@ def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
 
     # Ensure app is initialized (icon, name)
     from simplyconvertfile.ui.icons import _ensure_app_initialized
+    from simplyconvertfile.ui.keyboard import close_on_shortcuts
 
     _ensure_app_initialized(context.logger, context.text)
 
@@ -234,12 +254,17 @@ def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
         context.text.UI.OK_BUTTON_LABEL,
         Gtk.ResponseType.OK,
     )
+    if parent is not None:
+        dialog.set_transient_for(parent)
+        dialog.set_modal(True)
+
+    close_on_shortcuts(dialog)
     dialog.set_select_multiple(True)
     dialog.set_default_response(Gtk.ResponseType.OK)
 
     # Add filter for supported formats
     supported_filter = Gtk.FileFilter()
-    supported_filter.set_name(_get_supported_formats_label())
+    supported_filter.set_name(context.text.UI.SUPPORTED_FORMATS_FILTER_LABEL)
     for ext in _get_supported_extensions(context):
         supported_filter.add_pattern(f"*.{ext}")
         supported_filter.add_pattern(f"*.{ext.upper()}")
@@ -247,7 +272,7 @@ def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
 
     # Add "All files" filter
     all_filter = Gtk.FileFilter()
-    all_filter.set_name("All Files")
+    all_filter.set_name(context.text.UI.ALL_FILES_FILTER_LABEL)
     all_filter.add_pattern("*")
     dialog.add_filter(all_filter)
 
@@ -267,9 +292,17 @@ def _open_file_chooser(context: AppContext) -> Optional[List[str]]:
     return file_paths
 
 
-def _get_supported_formats_label() -> str:
-    """Get a label string for the supported formats file filter."""
-    return "Supported Formats"
+def _open_settings(context: AppContext) -> None:
+    """Show the settings editor on its own, without the start window.
+
+    Args:
+        context: Application services.
+    """
+    from simplyconvertfile.ui.icons import _ensure_app_initialized
+    from simplyconvertfile.ui.settings_editor import SettingsEditorDialog
+
+    _ensure_app_initialized(context.logger, context.text)
+    SettingsEditorDialog(context, None).run()
 
 
 def main() -> None:
@@ -277,7 +310,7 @@ def main() -> None:
 
     Parses command-line arguments and executes the appropriate conversion workflow
     based on the number of files provided. When no files are given, opens a
-    GTK file chooser dialog to select files interactively.
+    window to drop or pick files interactively.
 
     Command-line Usage:
         simplyconvertfile [file_path ...]
@@ -322,18 +355,33 @@ def main() -> None:
         nargs="*",
         help=text.CLI.FILES_ARGUMENT_HELP,
     )
+    parser.add_argument(
+        "--pick",
+        action="store_true",
+        help=text.CLI.PICK_ARGUMENT_HELP,
+    )
+    parser.add_argument(
+        "--settings",
+        action="store_true",
+        help=text.CLI.SETTINGS_ARGUMENT_HELP,
+    )
     args = parser.parse_args()
 
     file_paths: List[str] = args.files
 
-    # If no files provided, open a file chooser dialog
+    if args.settings:
+        _open_settings(context)
+        sys.exit(0)
+
+    # If no files provided, ask for them
     if not file_paths:
-        logger.info("No files provided, opening file chooser dialog")
-        selected = _open_file_chooser(context)
+        open_selection = _open_file_chooser if args.pick else _open_launcher
+        logger.info("No files provided, asking with {}", open_selection.__name__)
+        selected = open_selection(context)
         if selected:
             file_paths = selected
         else:
-            logger.info("File chooser cancelled by user")
+            logger.info("File selection closed by user")
             sys.exit(0)
 
     logger.debug("Processing {} file(s): {}", len(file_paths), file_paths)
