@@ -85,10 +85,12 @@ class Converter:
         self.logger = context.logger
         self.notification = context.notification
         self.steps: List[Step] = []
-        self.file: Path = file
+        # Commands may change directory, and a leading dash must not look like
+        # an option, so the paths handed to them are absolute.
+        self.file: Path = file.absolute()
         self.format: str = format.upper()
         self.batch_mode: bool = batch_mode
-        self.output_dir: Optional[Path] = output_dir
+        self.output_dir: Optional[Path] = output_dir.absolute() if output_dir else None
 
         self.file_manager = FileManager(
             context, self.file, self.format, self.output_dir
@@ -111,6 +113,11 @@ class Converter:
         )
 
         self.target_file = self.file_manager.ensure_unique_filename(self.target_file)
+        # Where the tool writes; differs from the target only to protect files.
+        self.work_file: Path = self.file_manager.choose_work_file(self.target_file)
+        self.work_folder: Optional[Path] = (
+            self.work_file.parent if self.work_file != self.target_file else None
+        )
 
         self.build_command()
 
@@ -175,7 +182,7 @@ class Converter:
             Updates self.steps based on the template results.
         """
         built = self.template_processor.build_command_from_template(
-            None, self.file, self.target_file
+            None, self.file, self.work_file
         )
         self.steps = built.steps
 
@@ -263,6 +270,10 @@ class Converter:
 
             self.logger.debug("Executing conversion command")
             started_ns = time.time_ns()
+            self.file_manager.remember_existing_files(self.target_file.parent)
+            if self.work_folder:
+                self.work_folder.mkdir()
+
             result = self.conversion_manager.execute_conversion(
                 self.steps,
                 self.file.name,
@@ -272,12 +283,16 @@ class Converter:
 
             if result.success:
                 self._gather_multi_file_output(started_ns)
+                self.file_manager.keep_file(self.target_file)
                 self.logger.info("Conversion completed successfully")
                 return True
             elif result.cancelled:
                 self.logger.info("Conversion was cancelled by user")
                 self.conversion_manager.handle_cancellation(self.format)
                 self._delete_target_file()
+                self.file_manager.delete_new_numbered_outputs(
+                    self.work_file, started_ns
+                )
                 return False
             else:
                 self.logger.error("Conversion failed")
@@ -295,6 +310,8 @@ class Converter:
 
         finally:
             self._cleanup_temp_files()
+            if self.work_folder:
+                self.file_manager.delete_work_folder(self.work_folder)
 
     def _gather_multi_file_output(self, started_ns: int) -> None:
         """Put the files of a multi-frame conversion in a folder of their own.
@@ -306,10 +323,12 @@ class Converter:
         Args:
             started_ns: ``time.time_ns()`` taken before the conversion started.
         """
-        folder = self.file_manager.collect_numbered_outputs(
-            self.target_file, started_ns
-        )
-        if folder:
+        folder = self.file_manager.collect_numbered_outputs(self.work_file, started_ns)
+        if self.work_folder:
+            self.target_file = self.file_manager.publish_outputs(
+                self.work_folder, self.target_file
+            )
+        elif folder:
             self.target_file = folder
 
     def valid_target_file(self) -> None:
@@ -380,7 +399,7 @@ class Converter:
         Returns:
             None
         """
-        self.file_manager.delete_target_file(self.target_file)
+        self.file_manager.delete_target_file(self.work_file)
 
     def cancel(self) -> None:
         """Cancel the currently running conversion.

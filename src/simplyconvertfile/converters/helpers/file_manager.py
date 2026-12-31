@@ -9,9 +9,11 @@ different converter implementations.
 import contextlib
 import os
 import re
+import shutil
 import time
+import uuid
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional, Set
 
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
@@ -19,6 +21,7 @@ from simplyconvertfile.converters.helpers.temp_file import TempFileManager
 NANOSECONDS_PER_SECOND = 1_000_000_000
 # Some file systems round modification times down by a couple of seconds.
 TIMESTAMP_TOLERANCE_SECONDS = 2
+WORK_FOLDER_PREFIX = ".simplyconvertfile-"
 
 
 class FileManager:
@@ -41,6 +44,10 @@ class FileManager:
         >>> print(target)
         /tmp/output/video.mp3
     """
+
+    # Per folder, the names this run must not delete. Shared by every
+    # instance so that a long batch lists each folder only once.
+    _names_to_keep: Dict[Path, Set[str]] = {}
 
     def __init__(
         self,
@@ -140,6 +147,62 @@ class FileManager:
 
         return target_file
 
+    def choose_work_file(self, target_file: Path) -> Path:
+        """Choose where the tool writes, so that its pages replace nothing.
+
+        Whether a tool writes ``name-N`` pages is only known afterwards, so when
+        such files already exist it gets a folder of its own next to them.
+
+        Args:
+            target_file: The file the conversion is meant to produce.
+
+        Returns:
+            Path: The target itself, or a file in a folder that does not exist yet.
+        """
+        if not self._find_numbered_outputs(target_file):
+            return target_file
+
+        folder_name = f"{WORK_FOLDER_PREFIX}{uuid.uuid4().hex}"
+        return target_file.parent / folder_name / target_file.name
+
+    def publish_outputs(self, work_folder: Path, target_file: Path) -> Path:
+        """Move everything out of a work folder without replacing anything.
+
+        Args:
+            work_folder: Folder the tool wrote to.
+            target_file: The file the conversion was meant to produce.
+
+        Returns:
+            Path: Where the main output ended up.
+
+        Raises:
+            OSError: If an output cannot be moved.
+        """
+        base_name, _ = self.validator.get_base_name_and_extension(target_file)
+        published_target = target_file
+
+        for output in list(work_folder.iterdir()):
+            wanted = target_file.parent / output.name
+            if output.is_dir():
+                destination = self._unused_folder(wanted)
+            else:
+                destination = self.ensure_unique_filename(wanted)
+
+            output.rename(destination)
+            if output.name in (target_file.name, base_name):
+                published_target = destination
+
+        return published_target
+
+    def delete_work_folder(self, work_folder: Path) -> None:
+        """Delete a work folder and whatever an unfinished conversion left in it.
+
+        Args:
+            work_folder: Folder the tool wrote to.
+        """
+        if work_folder.name.startswith(WORK_FOLDER_PREFIX):
+            shutil.rmtree(work_folder, ignore_errors=True)
+
     def collect_numbered_outputs(
         self, target_file: Path, started_ns: int
     ) -> Optional[Path]:
@@ -179,12 +242,50 @@ class FileManager:
         self.logger.info("Moved {} files into {}", len(numbered_files), folder)
         return folder
 
-    def _find_numbered_outputs(self, target_file: Path, started_ns: int) -> List[Path]:
-        """List the ``name-N`` files written next to a target since a given time.
+    def remember_existing_files(self, folder: Path) -> None:
+        """Note what a folder holds before this run first writes to it.
+
+        Args:
+            folder: Folder that is about to receive an output.
+        """
+        if folder in self._names_to_keep:
+            return
+
+        try:
+            self._names_to_keep[folder] = set(os.listdir(folder))
+        except OSError:
+            self._names_to_keep[folder] = set()
+
+    def keep_file(self, output_file: Path) -> None:
+        """Protect a finished output from the cleanup of a later conversion.
+
+        Args:
+            output_file: File or folder that a conversion completed.
+        """
+        self._names_to_keep.get(output_file.parent, set()).add(output_file.name)
+
+    def delete_new_numbered_outputs(self, target_file: Path, started_ns: int) -> None:
+        """Delete the ``name-N`` pages an unfinished conversion wrote.
 
         Args:
             target_file: The file the conversion was meant to write.
             started_ns: ``time.time_ns()`` taken before the conversion started.
+        """
+        names_to_keep = self._names_to_keep.get(target_file.parent, set())
+        for numbered_file in self._find_numbered_outputs(target_file, started_ns):
+            if numbered_file.name not in names_to_keep:
+                with contextlib.suppress(OSError):
+                    numbered_file.unlink()
+
+    def _find_numbered_outputs(
+        self, target_file: Path, started_ns: int = 0
+    ) -> List[Path]:
+        """List the ``name-N`` files written next to a target since a given time.
+
+        Args:
+            target_file: The file the conversion was meant to write.
+            started_ns: ``time.time_ns()`` taken before the conversion started,
+                or zero for files of any age.
 
         Returns:
             List[Path]: The matching files, in no particular order.
