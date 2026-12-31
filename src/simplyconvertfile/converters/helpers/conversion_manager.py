@@ -52,6 +52,7 @@ class ConversionManager:
         context: AppContext,
         batch_mode: bool = False,
         external_cancel_check: Optional[Callable[[], bool]] = None,
+        interactive: bool = True,
     ):
         """Initialize the conversion manager.
 
@@ -61,6 +62,8 @@ class ConversionManager:
                        multiple file conversions.
             external_cancel_check: Optional callback function that returns
                                  True if conversion should be cancelled.
+            interactive: False if nobody can confirm a dangerous command,
+                        which is then always refused.
         """
         self.context = context
         self.text = context.text
@@ -68,6 +71,7 @@ class ConversionManager:
         self.dependencies = context.dependencies
         self.notification = context.notification
         self.batch_mode = batch_mode
+        self.interactive = interactive
         self.external_cancel_check = external_cancel_check
 
     def execute_conversion(
@@ -114,9 +118,8 @@ class ConversionManager:
                 self.context,
                 cancel_check=cancel_check,
                 batch_mode=self.batch_mode,
-                allow_dangerous_commands=self.settings_manager.get(
-                    "allow_dangerous_commands", False
-                ),
+                allow_dangerous_commands=self.interactive
+                and self.settings_manager.get("allow_dangerous_commands", False),
                 dangerous_command_confirm_fn=self._create_dangerous_command_confirm_fn(),
             )
 

@@ -22,7 +22,7 @@ Efficiently process multiple files at once with advanced batch processing capabi
 
 ## Workflow
 
-1. **Pass multiple files** as arguments (or select them via the file picker)
+1. **Pass multiple files** as arguments (or drop or pick them in the window)
    - Files can be from different format groups (images, videos, audio, documents, archives)
    - The target format dropdown will show only formats that are valid for all selected file groups
 2. **Choose** the target format
@@ -46,6 +46,8 @@ simplyconvertfile *.heic
 ```
 
 Choose "JPEG" format → Files are automatically organized in a "converted_files" directory (configurable).
+
+To convert a batch from a script, see [Command Line]({% link usage/command-line.md %}).
 
 ## Advanced Batch Features
 

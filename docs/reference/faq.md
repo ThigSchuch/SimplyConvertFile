@@ -25,7 +25,7 @@ nav_order: 2
 : Yes! Unlike the original Nemo action, SimplyConvertFile is a standalone application that works on any Linux desktop environment with GTK 3 support.
 
 **Q: Does it support drag-and-drop?**
-: Not currently. Use the file picker or pass files as command line arguments.
+: Yes. Run `simplyconvertfile` without arguments and drop files onto the window.
 
 **Q: How is this related to the convert-file Nemo action?**
 : SimplyConvertFile was originally developed as a Cinnamon Nemo action (`convert-file@thigschuch`). It has been refactored into a standalone application that works independently of any file manager, while retaining all the original functionality and adding new features like the GUI file picker and expanded format support.

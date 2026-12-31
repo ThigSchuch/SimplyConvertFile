@@ -18,15 +18,36 @@ nav_order: 1
 
 ## Launching
 
-### GUI Mode (file picker)
+### Window
 
 ```bash
 simplyconvertfile
 ```
 
-Opens a native GTK file chooser dialog to select files.
+Opens a window where you collect the files to convert:
 
-### Command Line
+- **Drag and drop** files onto the window, from as many folders as you like
+- **Add files** opens the file picker
+- The button on each row removes that file
+- **Convert** closes the window and continues with the format selection
+
+Folders and unsupported files are skipped, and the window shows how many.
+
+The three dots menu has [Settings]({% link configuration/overview.md %}) and **About**.
+
+To skip the window and open the file picker directly, run:
+
+```bash
+simplyconvertfile --pick
+```
+
+The entry in your application menu also has **Choose files…** and **Settings** actions, usually under right-click. **Settings** opens only the settings editor, as does `simplyconvertfile --settings`.
+
+### Open With
+
+With the packaged desktop file installed, file managers offer **Simply Convert File** under **Open With** for supported file types. A file whose type your system does not recognise, such as CAF on some distributions, is not offered.
+
+### File Arguments
 
 ```bash
 # Convert a single file
@@ -42,9 +63,11 @@ simplyconvertfile --help
 simplyconvertfile --version
 ```
 
+To convert without any window, see [Command Line]({% link usage/command-line.md %}).
+
 ## Conversion Workflow
 
-1. **Launch** SimplyConvertFile with a file argument, or use the file picker
+1. **Launch** SimplyConvertFile with a file argument, or add files in the window
 2. **Choose** your desired output format from the dropdown list
    - Formats are displayed in alphabetical order
    - The dropdown comes pre-selected with default formats for each file group (configurable)

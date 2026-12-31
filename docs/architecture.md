@@ -34,6 +34,7 @@ src/simplyconvertfile/
 │   │   └── state_manager.py     # Batch state tracking and UI
 │   └── single.py        # Single file conversion workflow
 ├── bootstrap.py         # Builds the application context
+├── cli.py               # Conversion without windows (--to)
 ├── config/              # Configuration and format definitions
 │   ├── formats.py       # Format groups and conversion rules
 │   ├── settings.json    # Default system settings (read-only)
@@ -66,7 +67,10 @@ src/simplyconvertfile/
 │   ├── dialogs.py       # GTK dialog windows
 │   ├── gi.py            # GTK initialization
 │   ├── icons.py         # Icon theme management
-│   └── notifications.py # Desktop notification service
+│   ├── keyboard.py      # Focus outline, close shortcuts and type-ahead
+│   ├── launcher.py      # Drag and drop start window
+│   ├── notifications.py # Desktop notification service
+│   └── settings_editor.py # Settings form
 └── utils/               # Utility functions
     ├── dependencies.py  # Dependency detection and installation
     ├── logging.py       # Logging configuration
@@ -130,7 +134,7 @@ Business logic: `ConverterFactory` determines and instantiates the right convert
 
 ### UI Layer (`ui/`)
 
-GTK-based user interface: selection dialogs, progress bars with cancellation, error and information dialogs, icon theme integration, and desktop notifications.
+GTK-based user interface: the start window, the settings form, selection dialogs, progress bars with cancellation, error and information dialogs, icon theme integration, and desktop notifications.
 
 ### Utils Layer (`utils/`)
 

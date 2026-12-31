@@ -22,9 +22,10 @@ Features:
 - Cross-platform compatibility (Linux-focused)
 
 Usage:
-    simplyconvertfile [--pick] [file_path ...]
+    simplyconvertfile [--pick] [--to FORMAT] [file_path ...]
 
     With --pick and no file paths, opens the file picker directly.
+    With --to, files are converted without any window.
     When called without arguments, opens a window to drop or pick files.
     When called with file paths, proceeds directly to conversion.
 
@@ -305,6 +306,26 @@ def _open_settings(context: AppContext) -> None:
     SettingsEditorDialog(context, None).run()
 
 
+def _is_headless(arguments: Sequence[str]) -> bool:
+    """Tell whether the arguments ask for a run without windows or notifications.
+
+    Needed before the real parser exists, because creating the context can
+    already raise a desktop notification.
+
+    Args:
+        arguments: Command line arguments without the program name.
+
+    Returns:
+        bool: True if ``--to`` was given.
+    """
+    parser = argparse.ArgumentParser(add_help=False)
+    # The value is optional here, so that the real parser reports a missing one.
+    parser.add_argument("--to", nargs="?", const="")
+    known_arguments, _ = parser.parse_known_args(arguments)
+
+    return known_arguments.to is not None
+
+
 def main() -> None:
     """Main entry point for the SimplyConvertFile application.
 
@@ -324,7 +345,7 @@ def main() -> None:
     Raises:
         SystemExit: With code 1 if invalid usage or conversion fails
     """
-    context = create_context()
+    context = create_context(desktop_alerts=not _is_headless(sys.argv[1:]))
     logger = context.logger
     text = context.text
 
@@ -365,9 +386,23 @@ def main() -> None:
         action="store_true",
         help=text.CLI.SETTINGS_ARGUMENT_HELP,
     )
+    parser.add_argument(
+        "--to",
+        dest="target_format",
+        metavar="FORMAT",
+        help=text.CLI.TO_ARGUMENT_HELP,
+    )
     args = parser.parse_args()
 
     file_paths: List[str] = args.files
+
+    if args.target_format is not None:
+        if not file_paths or not args.target_format:
+            parser.error(text.CLI.TO_REQUIRES_FILES_MESSAGE)
+
+        from simplyconvertfile.cli import convert_headless
+
+        sys.exit(convert_headless(context, file_paths, args.target_format))
 
     if args.settings:
         _open_settings(context)

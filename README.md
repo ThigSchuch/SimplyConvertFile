@@ -10,7 +10,10 @@ Originally developed as a [Nemo file manager action](https://github.com/linuxmin
 
 - **Single & Batch Conversion** — Convert one file or hundreds at once with intelligent grouping
 - **Smart Format Detection** — Automatically detects file types and suggests appropriate targets
-- **File Picker** — Launch without arguments to select files via a native GTK file chooser
+- **Drag and Drop Window** — Launch without arguments to drop or pick files, or with `--pick` to go straight to the file picker
+- **Settings Form** — Edit preferences, notifications and custom rules without touching JSON
+- **Command Line Mode** — Convert with `--to` in scripts and cron jobs, with no windows
+- **Open With** — Offered by file managers for supported file types
 - **Real-time Progress Tracking** — Visual progress bars with cancellation support
 - **Custom Conversion Rules** — Define your own templates with specific quality settings
 - **Desktop Notifications** — Configurable notification system with granular control
@@ -68,14 +71,23 @@ See the [full installation guide](https://thigschuch.github.io/SimplyConvertFile
 ## Usage
 
 ```bash
-# Open file picker
+# Open the drag and drop window
 simplyconvertfile
+
+# Open the file picker directly
+simplyconvertfile --pick
+
+# Open the settings editor
+simplyconvertfile --settings
 
 # Convert a single file
 simplyconvertfile document.pdf
 
 # Batch convert
 simplyconvertfile *.heic
+
+# Convert without any window
+simplyconvertfile --to webp *.png
 
 # Show help and usage information
 simplyconvertfile --help
@@ -106,7 +118,7 @@ See the [full format list](https://thigschuch.github.io/SimplyConvertFile/format
 |-------|------|
 | Installation | [Getting Started](https://thigschuch.github.io/SimplyConvertFile/getting-started/installation) |
 | Dependencies | [Required Tools](https://thigschuch.github.io/SimplyConvertFile/getting-started/dependencies) |
-| Usage Guide | [Single](https://thigschuch.github.io/SimplyConvertFile/usage/single-conversion) · [Batch](https://thigschuch.github.io/SimplyConvertFile/usage/batch-conversion) · [Shortcuts](https://thigschuch.github.io/SimplyConvertFile/usage/keyboard-shortcuts) |
+| Usage Guide | [Single](https://thigschuch.github.io/SimplyConvertFile/usage/single-conversion) · [Batch](https://thigschuch.github.io/SimplyConvertFile/usage/batch-conversion) · [Shortcuts](https://thigschuch.github.io/SimplyConvertFile/usage/keyboard-shortcuts) · [Command Line](https://thigschuch.github.io/SimplyConvertFile/usage/command-line) |
 | Configuration | [Overview](https://thigschuch.github.io/SimplyConvertFile/configuration/overview) · [Templates](https://thigschuch.github.io/SimplyConvertFile/configuration/format-templates) · [Notifications](https://thigschuch.github.io/SimplyConvertFile/configuration/notifications) |
 | Reference | [Troubleshooting](https://thigschuch.github.io/SimplyConvertFile/reference/troubleshooting) · [FAQ](https://thigschuch.github.io/SimplyConvertFile/reference/faq) · [Performance](https://thigschuch.github.io/SimplyConvertFile/reference/performance) |
 | Contributing | [Development](https://thigschuch.github.io/SimplyConvertFile/contributing/development) · [Translations](https://thigschuch.github.io/SimplyConvertFile/contributing/translations) |

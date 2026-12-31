@@ -464,7 +464,7 @@ class TestMain:
         """The services are built once, at startup."""
         run_main("photo.jpg")
 
-        created_context.assert_called_once_with()
+        created_context.assert_called_once_with(desktop_alerts=True)
 
     def test_remote_settings_check_starts_with_the_application(
         self,
@@ -497,8 +497,30 @@ class TestModuleExecution:
         assert __version__ in capsys.readouterr().out
 
 
-class TestPickArgument:
-    """``--pick`` skips the start window."""
+class TestHeadlessArguments:
+    """``--to`` converts without windows."""
+
+    def test_to_runs_the_headless_conversion(
+        self,
+        run_main: Callable[..., None],
+        actions: SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
+    ) -> None:
+        """The exit code of the conversion becomes the program's."""
+        convert = MagicMock(return_value=1)
+        monkeypatch.setattr("simplyconvertfile.cli.convert_headless", convert)
+
+        assert exit_code(lambda: run_main("--to", "webp", "a.png")) == 1
+
+        convert.assert_called_once_with(context, ["a.png"], "webp")
+        actions.single.assert_not_called()
+
+    def test_to_without_files_is_a_usage_error(
+        self, run_main: Callable[..., None]
+    ) -> None:
+        """No window opens to ask for files."""
+        assert exit_code(lambda: run_main("--to", "webp")) == 2
 
     def test_pick_opens_the_file_picker_directly(
         self,

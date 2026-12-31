@@ -15,12 +15,15 @@ from simplyconvertfile.utils.usage_tracker import UsageTracker
 from simplyconvertfile.utils.validation import FileValidator
 
 
-def create_context() -> AppContext:
+def create_context(desktop_alerts: bool = True) -> AppContext:
     """Create the services of the application and bind them in a context.
 
     Sets up the locale and translations first, since the messages are
     translated when ``Text`` is created. Creating the settings manager writes
     the user configuration files if they are missing.
+
+    Args:
+        desktop_alerts: False for runs that must not show anything on the desktop.
 
     Returns:
         AppContext: The services shared across the application.
@@ -29,7 +32,7 @@ def create_context() -> AppContext:
 
     logger = Logger()
     text = Text()
-    settings = SettingsManager(logger, text)
+    settings = SettingsManager(logger, text, desktop_alerts)
     formats = FormatConfiguration(settings, logger)
 
     return AppContext(

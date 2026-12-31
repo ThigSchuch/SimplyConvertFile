@@ -74,6 +74,7 @@ class Converter:
             **kwargs: Additional configuration options including:
                      - timeout_ms: Conversion timeout in milliseconds (default: 30000)
                      - cancel_check: Optional callable for cancellation checking
+                     - interactive: False if nobody can answer a dialog
 
         Returns:
             None
@@ -110,6 +111,7 @@ class Converter:
             context,
             batch_mode=self.batch_mode,
             external_cancel_check=self.progress_tracker.create_cancel_check(),
+            interactive=kwargs.get("interactive", True),
         )
 
         self.target_file = self.file_manager.ensure_unique_filename(self.target_file)
