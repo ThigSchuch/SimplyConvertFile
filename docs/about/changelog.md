@@ -9,7 +9,19 @@ nav_order: 1
 
 ---
 
-## Version 2.1.0 (Latest)
+## Version 2.2.0 (Latest)
+
+- **New** — Running without arguments opens a drag and drop window
+- **New** — `--pick` opens the file picker directly
+- **New** — The application menu entry offers **Choose files…** and **Settings** (`--settings`)
+- **New** — Settings form with **Reset to default**, and an About dialog
+- **New** — `--to` converts from the command line with no windows
+- **New** — File managers offer the app under **Open With**
+- **New** — Every window works with the keyboard alone: the focused control is outlined, Ctrl+W and Ctrl+Q close windows, and typing jumps to a format
+- **Changed** — Enter presses the focused button, and the progress dialog opens with nothing focused
+- **Translations** — The new window, form and command line messages are translated
+
+## Version 2.1.0
 
 - **Faster** — Each conversion no longer waits on a polling delay, and progress dialogs close as soon as the work ends (a batch of 40 small images went from 4.1 s to 0.5 s, a single small file from 106 ms to 12 ms). The batch dialog no longer freezes the window in 100 ms slices, and startup is about 10 ms faster
 - **Fixed** — 105 bugs found by the new automated test suite

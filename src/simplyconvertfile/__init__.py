@@ -9,7 +9,7 @@ Originally developed as a Nemo file manager action (convert-file@thigschuch),
 now available as a standalone Linux application with GTK 3 UI.
 """
 
-FALLBACK_VERSION = "2.1.0"  # For editable/dev installs
+FALLBACK_VERSION = "2.2.0"  # For editable/dev installs
 
 APP_NAME = "SimplyConvertFile"
 APP_ID = "simplyconvertfile"
