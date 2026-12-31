@@ -694,15 +694,292 @@ msgstr ""
 "vídeos, àudio, documents i arxius."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Camins de fitxers a convertir (opcional; obre el selector si no se'n "
+"Camins de fitxers a convertir (opcional; obre una finestra si no se'n "
 "proporciona cap)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Per a més informació, visiteu {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Afegeix fitxers"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Converteix"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Arrossegueu i deixeu fitxers aquí"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Elimina"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menú"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Quant a"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Carpetes i fitxers no admesos ignorats: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Formats admesos"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Tots els fitxers"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Desa"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "JSON no vàlid a la línia {line}, columna {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Configuració no vàlida:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "No s'ha pogut desar la configuració: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Restableix els valors per defecte"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Afegeix una regla"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "General"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Notificacions"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Formats per defecte"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Regles personalitzades"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Actualitza la configuració automàticament"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Preselecciona el format més usat"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Usa els noms canònics dels formats"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Permet ordres perilloses amb confirmació"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Dies entre comprovacions d'actualització"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Fitxers necessaris per crear una carpeta de sortida"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Nom de la carpeta de sortida"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Mostra notificacions"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Conversió iniciada"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Conversió completada"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Conversió fallida"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Conversió cancel·lada"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Lot iniciat"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Lot finalitzat"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Lot cancel·lat"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Fitxer del lot iniciat"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Fitxer del lot completat"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Fitxer del lot fallit"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Falta una dependència"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Configuració malmesa"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Imatges"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Vídeos"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Àudio"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Documents d'oficina"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Fulls de càlcul"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Presentacions"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Marcatge"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Dades"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Arxius"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Format d'origen"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Format de destinació"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Ordre (una per línia)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Sufix del fitxer temporal"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Configuració"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Marcadors que podeu fer servir a les ordres:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Camí del fitxer que es converteix"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Camí del fitxer convertit"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Nom del fitxer original"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Nom del fitxer original sense extensió"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Carpeta del fitxer convertit"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Format de destinació en minúscules"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Fitxer temporal, se suprimeix després"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Carpeta temporal, se suprimeix després"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Obre directament el selector de fitxers"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Obre l'editor de configuració"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Converteix a aquest format sense obrir cap finestra"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to necessita un format i almenys un fitxer"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "No es pot convertir de {source} a {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Interromput"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Converteix un fitxer a un format diferent"

@@ -693,13 +693,290 @@ msgstr ""
 "skjöl og safnskrár."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
-msgstr "Skráarleiðir til að umbreyta (valfrjálst; opnar valkassa ef engar eru)"
+msgid "File paths to convert (optional; opens a window if none)"
+msgstr "Skráarleiðir til að umbreyta (valfrjálst; opnar glugga ef engar eru)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Fyrir frekari upplýsingar, heimsæktu {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Bæta við skrám"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Umbreyta"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Dragðu og slepptu skrám hingað"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Fjarlægja"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Valmynd"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Um forritið"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Möppur og óstuddar skrár sem voru hunsaðar: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Studd snið"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Allar skrár"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Vista"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Ógilt JSON í línu {line}, dálki {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Ógildar stillingar:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Ekki tókst að vista stillingarnar: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Endurstilla á sjálfgefið"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Bæta við reglu"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Almennt"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Tilkynningar"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Sjálfgefin snið"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Sérsniðnar reglur"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Uppfæra stillingar sjálfkrafa"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Forvelja mest notaða sniðið"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Nota stöðluð sniðaheiti"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Leyfa hættulegar skipanir eftir staðfestingu"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Dagar á milli uppfærsluathugana"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Fjöldi skráa til að búa til úttaksmöppu"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Heiti úttaksmöppu"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Sýna tilkynningar"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Umbreyting hafin"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Umbreyting tókst"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Umbreyting mistókst"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Hætt við umbreytingu"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Runa hafin"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Runu lokið"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Hætt við runu"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Skrá í runu hafin"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Skrá í runu tókst"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Skrá í runu mistókst"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Kerfishluta vantar"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Skemmdar stillingar"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Myndir"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Myndskeið"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Hljóð"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Skrifstofuskjöl"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Töflureiknar"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Kynningar"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Ívafsmál"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Gögn"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Safnskrár"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Úr sniði"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Í snið"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Skipun (ein í línu)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Viðskeyti bráðabirgðaskrár"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Stillingar"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Staðgenglar sem nota má í skipunum:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Slóð skrárinnar sem er umbreytt"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Slóð umbreyttu skrárinnar"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Heiti upprunalegu skrárinnar"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Heiti upprunalegu skrárinnar án endingar"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Mappa umbreyttu skrárinnar"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Marksnið með lágstöfum"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Bráðabirgðaskrá, eytt á eftir"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Bráðabirgðamappa, eytt á eftir"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Opna skráavalið beint"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Opna stillingaritilinn"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Umbreyta í þetta snið án þess að opna glugga"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to þarf snið og minnst eina skrá"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Ekki hægt að umbreyta {source} í {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Truflað"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Umbreytir skrá í annað form"

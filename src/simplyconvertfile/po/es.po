@@ -698,15 +698,292 @@ msgstr ""
 "videos, audio, documentos y archivos."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Rutas de archivos para convertir (opcional; abre selector si no se "
+"Rutas de archivos para convertir (opcional; abre una ventana si no se "
 "proporcionan)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Para más información, visite {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Añadir archivos"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Convertir"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Arrastre y suelte archivos aquí"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Quitar"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menú"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Acerca de"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Carpetas y archivos no compatibles ignorados: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Formatos compatibles"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Todos los archivos"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Guardar"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "JSON no válido en la línea {line}, columna {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Configuración no válida:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "No se pudo guardar la configuración: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Restablecer valores predeterminados"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Añadir regla"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "General"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Notificaciones"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Formatos predeterminados"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Reglas personalizadas"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Actualizar la configuración automáticamente"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Preseleccionar el formato más usado"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Usar nombres canónicos de formato"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Permitir comandos peligrosos con confirmación"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Días entre comprobaciones de actualización"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Archivos necesarios para crear una carpeta de salida"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Nombre de la carpeta de salida"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Mostrar notificaciones"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Conversión iniciada"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Conversión completada"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Conversión fallida"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Conversión cancelada"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Lote iniciado"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Lote finalizado"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Lote cancelado"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Archivo del lote iniciado"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Archivo del lote completado"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Archivo del lote fallido"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Dependencia ausente"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Configuración dañada"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Imágenes"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Vídeos"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Audio"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Documentos de oficina"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Hojas de cálculo"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Presentaciones"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Marcado"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Datos"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Archivos comprimidos"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Formato de origen"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Formato de destino"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Comando (uno por línea)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Sufijo del archivo temporal"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Configuración"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Marcadores que puede usar en los comandos:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Ruta del archivo que se convierte"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Ruta del archivo convertido"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Nombre del archivo original"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Nombre del archivo original sin extensión"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Carpeta del archivo convertido"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Formato de destino en minúsculas"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Archivo temporal, se elimina después"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Carpeta temporal, se elimina después"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Abrir directamente el selector de archivos"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Abrir el editor de ajustes"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Convertir a este formato sin abrir ninguna ventana"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to necesita un formato y al menos un archivo"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "No se puede convertir de {source} a {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Interrumpido"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Convierte un archivo a un formato diferente"

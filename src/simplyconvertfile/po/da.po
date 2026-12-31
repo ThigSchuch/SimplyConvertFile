@@ -694,13 +694,290 @@ msgstr ""
 "dokumenter og arkiver."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
-msgstr "Filstier til konvertering (valgfrit; åbner vælger, hvis ingen)"
+msgid "File paths to convert (optional; opens a window if none)"
+msgstr "Filstier til konvertering (valgfrit; åbner et vindue, hvis ingen)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "For mere info, besøg {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Tilføj filer"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Konvertér"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Træk og slip filer her"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Fjern"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menu"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Om"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Ignorerede mapper og ikke-understøttede filer: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Understøttede formater"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Alle filer"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Gem"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Ugyldig JSON i linje {line}, kolonne {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Ugyldige indstillinger:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Indstillingerne kunne ikke gemmes: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Nulstil til standard"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Tilføj regel"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Generelt"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Notifikationer"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Standardformater"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Egne regler"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Opdater indstillinger automatisk"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Forvælg det mest brugte format"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Brug kanoniske formatnavne"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Tillad farlige kommandoer efter bekræftelse"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Dage mellem opdateringstjek"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Antal filer før der oprettes en outputmappe"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Navn på outputmappe"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Vis notifikationer"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Konvertering startet"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Konvertering gennemført"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Konvertering mislykkedes"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Konvertering annulleret"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Batch startet"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Batch færdig"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Batch annulleret"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Fil i batch startet"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Fil i batch gennemført"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Fil i batch mislykkedes"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Manglende afhængighed"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Beskadigede indstillinger"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Billeder"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Videoer"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Lyd"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Kontordokumenter"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Regneark"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Præsentationer"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Markup"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Data"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Arkiver"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Fra format"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Til format"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Kommando (én pr. linje)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Endelse til midlertidig fil"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Indstillinger"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Pladsholdere du kan bruge i kommandoer:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Sti til filen, der konverteres"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Sti til den konverterede fil"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Den oprindelige fils navn"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Den oprindelige fils navn uden endelse"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Den konverterede fils mappe"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Målformat med små bogstaver"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Midlertidig fil, slettes bagefter"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Midlertidig mappe, slettes bagefter"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Åbn filvælgeren direkte"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Åbn indstillingseditoren"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Konvertér til dette format uden at åbne et vindue"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to kræver et format og mindst én fil"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Kan ikke konvertere {source} til {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Afbrudt"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Konverterer en fil til et andet format"

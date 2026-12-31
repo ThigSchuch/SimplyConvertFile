@@ -167,6 +167,74 @@ class Text:
             "No installation instructions available. Please install '{dependency}' manually."
         )
         MIXED_FORMATS_PLACEHOLDER = _("multiple files selected")
+        ADD_FILES_BUTTON_LABEL = _("Add files")
+        CONVERT_BUTTON_LABEL = _("Convert")
+        DROP_FILES_PLACEHOLDER = _("Drag and drop files here")
+        REMOVE_FILE_TOOLTIP = _("Remove")
+        MENU_TOOLTIP = _("Menu")
+        ABOUT_MENU_LABEL = _("About")
+        SETTINGS_MENU_LABEL = _("Settings")
+        IGNORED_FILES_MESSAGE = _("Folders and unsupported files ignored: {count}")
+        SUPPORTED_FORMATS_FILTER_LABEL = _("Supported Formats")
+        ALL_FILES_FILTER_LABEL = _("All Files")
+        SAVE_BUTTON_LABEL = _("Save")
+
+    class Settings:
+        """Settings editor messages."""
+
+        INVALID_JSON_MESSAGE = _(
+            "Invalid JSON at line {line}, column {column}: {error}"
+        )
+        INVALID_SETTINGS_MESSAGE = _("Invalid settings:\n{errors}")
+        SAVE_FAILED_MESSAGE = _("Could not save the settings: {error}")
+        PLACEHOLDERS_TITLE = _("Placeholders you can use in commands:")
+        PLACEHOLDER_INPUT_LABEL = _("Path of the file being converted")
+        PLACEHOLDER_OUTPUT_LABEL = _("Path of the converted file")
+        PLACEHOLDER_INPUT_NAME_LABEL = _("Name of the original file")
+        PLACEHOLDER_INPUT_STEM_LABEL = _("Name of the original file without extension")
+        PLACEHOLDER_OUTPUT_DIR_LABEL = _("Folder of the converted file")
+        PLACEHOLDER_FORMAT_LABEL = _("Target format in lowercase")
+        PLACEHOLDER_TEMP_FILE_LABEL = _("Temporary file, deleted afterwards")
+        PLACEHOLDER_TEMP_DIR_LABEL = _("Temporary folder, deleted afterwards")
+        RESET_BUTTON_LABEL = _("Reset to default")
+        ADD_RULE_BUTTON_LABEL = _("Add rule")
+        GENERAL_TAB_LABEL = _("General")
+        NOTIFICATIONS_TAB_LABEL = _("Notifications")
+        FORMATS_TAB_LABEL = _("Default formats")
+        RULES_TAB_LABEL = _("Custom rules")
+        AUTO_UPDATE_LABEL = _("Update settings automatically")
+        PRESELECT_FORMAT_LABEL = _("Preselect the most used format")
+        CANONICAL_FORMATS_LABEL = _("Use canonical format names")
+        DANGEROUS_COMMANDS_LABEL = _("Allow dangerous commands after confirmation")
+        CHECK_INTERVAL_LABEL = _("Days between update checks")
+        FOLDER_THRESHOLD_LABEL = _("Files needed to create an output folder")
+        FOLDER_NAME_LABEL = _("Output folder name")
+        NOTIFICATIONS_ENABLED_LABEL = _("Show notifications")
+        ON_START_LABEL = _("Conversion started")
+        ON_SUCCESS_LABEL = _("Conversion succeeded")
+        ON_FAILURE_LABEL = _("Conversion failed")
+        ON_CANCEL_LABEL = _("Conversion cancelled")
+        ON_BATCH_START_LABEL = _("Batch started")
+        ON_BATCH_FINISH_LABEL = _("Batch finished")
+        ON_BATCH_CANCEL_LABEL = _("Batch cancelled")
+        ON_BATCH_STEP_START_LABEL = _("Batch file started")
+        ON_BATCH_STEP_SUCCESS_LABEL = _("Batch file succeeded")
+        ON_BATCH_STEP_FAILURE_LABEL = _("Batch file failed")
+        ON_MISSING_DEPENDENCY_LABEL = _("Missing dependency")
+        ON_SETTINGS_CORRUPTED_LABEL = _("Corrupted settings")
+        IMAGE_LABEL = _("Images")
+        VIDEO_LABEL = _("Videos")
+        AUDIO_LABEL = _("Audio")
+        OFFICE_LABEL = _("Office documents")
+        SPREADSHEET_LABEL = _("Spreadsheets")
+        PRESENTATION_LABEL = _("Presentations")
+        MARKUP_LABEL = _("Markup")
+        DATA_LABEL = _("Data")
+        ARCHIVE_LABEL = _("Archives")
+        RULE_SOURCE_LABEL = _("From format")
+        RULE_TARGET_LABEL = _("To format")
+        RULE_COMMAND_LABEL = _("Command (one per line)")
+        RULE_SUFFIX_LABEL = _("Temporary file suffix")
 
     class Validation:
         """File and input validation messages."""
@@ -384,9 +452,16 @@ class Text:
             "Universal file format converter for Linux. Supports images, videos, audio, documents, and archives."
         )
         FILES_ARGUMENT_HELP = _(
-            "File paths to convert (optional; opens picker if none)"
+            "File paths to convert (optional; opens a window if none)"
         )
         GITHUB_LINK_MESSAGE = _("For more info, visit {url}")
+        PICK_ARGUMENT_HELP = _("Open the file picker directly")
+        SETTINGS_ARGUMENT_HELP = _("Open the settings editor")
+        TO_ARGUMENT_HELP = _("Convert to this format without opening any window")
+        TO_REQUIRES_FILES_MESSAGE = _("--to needs a format and at least one file")
+        UNSUPPORTED_CONVERSION_MESSAGE = _("Cannot convert {source} to {target}")
+        CONVERSION_FAILED_MESSAGE = _("Conversion failed")
+        INTERRUPTED_MESSAGE = _("Interrupted")
 
     def __init__(self, translate: Callable[[str], str] = gettext.gettext) -> None:
         """Translate every message.

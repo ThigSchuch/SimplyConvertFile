@@ -693,15 +693,291 @@ msgstr ""
 "hangfájlokat, dokumentumokat és archívumokat."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Konvertálandó fájlok útvonalai (opcionális; ha nincs, megnyitja a "
-"fájlválasztót)"
+"Konvertálandó fájlok útvonalai (opcionális; ha nincs, megnyit egy ablakot)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "További információért látogasson el ide: {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Fájlok hozzáadása"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Átalakítás"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Húzza ide a fájlokat"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Eltávolítás"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menü"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Névjegy"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Mellőzött mappák és nem támogatott fájlok: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Támogatott formátumok"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Minden fájl"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Mentés"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Érvénytelen JSON a(z) {line}. sorban, {column}. oszlopban: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Érvénytelen beállítások:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "A beállítások mentése nem sikerült: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Alapértékek visszaállítása"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Szabály hozzáadása"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Általános"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Értesítések"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Alapértelmezett formátumok"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Egyéni szabályok"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Beállítások automatikus frissítése"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "A leggyakrabban használt formátum előválasztása"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Kanonikus formátumnevek használata"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Veszélyes parancsok engedélyezése megerősítéssel"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Napok a frissítéskeresések között"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Kimeneti mappa létrehozásához szükséges fájlok"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Kimeneti mappa neve"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Értesítések megjelenítése"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Átalakítás elindult"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Átalakítás sikerült"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Átalakítás sikertelen"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Átalakítás megszakítva"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Köteg elindult"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Köteg befejeződött"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Köteg megszakítva"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Kötegfájl elindult"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Kötegfájl sikerült"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Kötegfájl sikertelen"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Hiányzó függőség"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Sérült beállítások"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Képek"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Videók"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Hang"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Irodai dokumentumok"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Táblázatok"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Bemutatók"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Jelölőnyelvek"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Adatok"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Archívumok"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Forrásformátum"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Célformátum"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Parancs (soronként egy)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Ideiglenes fájl utótagja"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Beállítások"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "A parancsokban használható helyőrzők:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Az átalakítandó fájl elérési útja"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Az átalakított fájl elérési útja"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Az eredeti fájl neve"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Az eredeti fájl neve kiterjesztés nélkül"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Az átalakított fájl mappája"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Célformátum kisbetűkkel"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Ideiglenes fájl, utána törlődik"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Ideiglenes mappa, utána törlődik"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "A fájlválasztó közvetlen megnyitása"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "A beállításszerkesztő megnyitása"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Átalakítás erre a formátumra ablak megnyitása nélkül"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "A --to kapcsolóhoz formátum és legalább egy fájl kell"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Nem alakítható át {source} formátumról {target} formátumra"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Megszakítva"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Konvertál egy fájlt másik formátumba"

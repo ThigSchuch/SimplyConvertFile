@@ -692,14 +692,291 @@ msgstr ""
 "zvuk, dokumenty a archivy."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Cesty k souborům k převodu (volitelné; pokud nejsou zadány, otevře se výběr)"
+"Cesty k souborům k převodu (volitelné; pokud nejsou zadány, otevře se okno)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Pro více informací navštivte {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Přidat soubory"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Převést"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Přetáhněte soubory sem"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Odebrat"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Nabídka"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "O aplikaci"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Ignorované složky a nepodporované soubory: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Podporované formáty"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Všechny soubory"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Uložit"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Neplatný JSON na řádku {line}, sloupci {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Neplatné nastavení:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Nastavení se nepodařilo uložit: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Obnovit výchozí"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Přidat pravidlo"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Obecné"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Oznámení"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Výchozí formáty"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Vlastní pravidla"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Aktualizovat nastavení automaticky"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Předvybrat nejpoužívanější formát"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Používat kanonické názvy formátů"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Povolit nebezpečné příkazy po potvrzení"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Dny mezi kontrolami aktualizací"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Počet souborů pro vytvoření výstupní složky"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Název výstupní složky"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Zobrazovat oznámení"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Převod zahájen"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Převod dokončen"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Převod selhal"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Převod zrušen"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Dávka zahájena"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Dávka dokončena"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Dávka zrušena"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Soubor v dávce zahájen"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Soubor v dávce dokončen"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Soubor v dávce selhal"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Chybějící závislost"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Poškozené nastavení"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Obrázky"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Videa"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Zvuk"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Kancelářské dokumenty"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Tabulky"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Prezentace"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Značkovací jazyky"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Data"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Archivy"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Ze formátu"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Do formátu"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Příkaz (jeden na řádek)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Přípona dočasného souboru"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Nastavení"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Zástupné symboly použitelné v příkazech:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Cesta k převáděnému souboru"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Cesta k převedenému souboru"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Název původního souboru"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Název původního souboru bez přípony"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Složka převedeného souboru"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Cílový formát malými písmeny"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Dočasný soubor, poté se smaže"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Dočasná složka, poté se smaže"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Otevřít přímo výběr souborů"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Otevřít editor nastavení"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Převést do tohoto formátu bez otevření okna"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to vyžaduje formát a alespoň jeden soubor"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Nelze převést {source} na {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Přerušeno"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Převede soubor do jiného formátu"

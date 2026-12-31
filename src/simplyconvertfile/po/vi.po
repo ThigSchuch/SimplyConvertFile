@@ -694,13 +694,290 @@ msgstr ""
 "thanh, tài liệu và lưu trữ."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
-msgstr "Đường dẫn tệp để chuyển đổi (tùy chọn; mở trình chọn nếu không có)"
+msgid "File paths to convert (optional; opens a window if none)"
+msgstr "Đường dẫn tệp để chuyển đổi (tùy chọn; mở một cửa sổ nếu không có)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Để biết thêm thông tin, truy cập {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Thêm tệp"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Kéo và thả tệp vào đây"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Xóa"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Trình đơn"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Giới thiệu"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Thư mục và tệp không được hỗ trợ đã bỏ qua: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Định dạng được hỗ trợ"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Tất cả tệp"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Lưu"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "JSON không hợp lệ tại dòng {line}, cột {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Cài đặt không hợp lệ:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Không thể lưu cài đặt: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Khôi phục mặc định"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Thêm quy tắc"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Chung"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Thông báo"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Định dạng mặc định"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Quy tắc tùy chỉnh"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Tự động cập nhật cài đặt"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Chọn sẵn định dạng dùng nhiều nhất"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Dùng tên định dạng chuẩn"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Cho phép lệnh nguy hiểm sau khi xác nhận"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Số ngày giữa các lần kiểm tra cập nhật"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Số tệp cần để tạo thư mục đầu ra"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Tên thư mục đầu ra"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Hiện thông báo"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Đã bắt đầu chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Chuyển đổi thành công"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Chuyển đổi thất bại"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Đã hủy chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Đã bắt đầu lô"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Đã hoàn tất lô"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Đã hủy lô"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Đã bắt đầu tệp trong lô"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Tệp trong lô thành công"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Tệp trong lô thất bại"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Thiếu phần phụ thuộc"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Cài đặt bị hỏng"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Hình ảnh"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Video"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Âm thanh"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Tài liệu văn phòng"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Bảng tính"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Bản trình chiếu"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Đánh dấu"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Dữ liệu"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Tệp nén"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Từ định dạng"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Sang định dạng"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Lệnh (mỗi dòng một lệnh)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Hậu tố tệp tạm"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Cài đặt"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Các biến có thể dùng trong lệnh:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Đường dẫn tệp được chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Đường dẫn tệp đã chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Tên tệp gốc"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Tên tệp gốc không có phần mở rộng"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Thư mục của tệp đã chuyển đổi"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Định dạng đích viết thường"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Tệp tạm, bị xóa sau đó"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Thư mục tạm, bị xóa sau đó"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Mở trực tiếp hộp chọn tệp"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Mở trình chỉnh sửa cài đặt"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Chuyển đổi sang định dạng này mà không mở cửa sổ"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to cần một định dạng và ít nhất một tệp"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Không thể chuyển đổi {source} sang {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Đã bị ngắt"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Chuyển đổi tệp sang định dạng khác"

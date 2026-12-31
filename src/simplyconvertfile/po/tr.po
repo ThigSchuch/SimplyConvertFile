@@ -695,14 +695,290 @@ msgstr ""
 "belgeleri ve arşivleri destekler."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
-msgstr ""
-"Dönüştürülecek dosya yolları (isteğe bağlı; yoksa seçim penceresi açılır)"
+msgid "File paths to convert (optional; opens a window if none)"
+msgstr "Dönüştürülecek dosya yolları (isteğe bağlı; yoksa bir pencere açılır)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Daha fazla bilgi için {url} adresini ziyaret edin"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Dosya ekle"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Dönüştür"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Dosyaları buraya sürükleyip bırakın"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Kaldır"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menü"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Hakkında"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Yok sayılan klasörler ve desteklenmeyen dosyalar: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Desteklenen biçimler"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Tüm dosyalar"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Kaydet"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "{line}. satır, {column}. sütunda geçersiz JSON: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Geçersiz ayarlar:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Ayarlar kaydedilemedi: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Varsayılana sıfırla"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Kural ekle"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Genel"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Bildirimler"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Varsayılan biçimler"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Özel kurallar"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Ayarları otomatik güncelle"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "En çok kullanılan biçimi önceden seç"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Standart biçim adlarını kullan"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Onaydan sonra tehlikeli komutlara izin ver"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Güncelleme denetimleri arasındaki gün sayısı"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Çıktı klasörü oluşturmak için gereken dosya sayısı"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Çıktı klasörü adı"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Bildirimleri göster"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Dönüştürme başladı"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Dönüştürme başarılı"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Dönüştürme başarısız"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Dönüştürme iptal edildi"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Toplu işlem başladı"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Toplu işlem bitti"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Toplu işlem iptal edildi"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Toplu işlemde dosya başladı"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Toplu işlemde dosya başarılı"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Toplu işlemde dosya başarısız"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Eksik bağımlılık"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Bozuk ayarlar"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Resimler"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Videolar"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Ses"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Ofis belgeleri"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Hesap tabloları"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Sunumlar"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "İşaretleme"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Veri"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Arşivler"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Kaynak biçim"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Hedef biçim"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Komut (her satıra bir)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Geçici dosya soneki"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Komutlarda kullanabileceğiniz yer tutucular:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Dönüştürülen dosyanın yolu"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Dönüştürülmüş dosyanın yolu"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Özgün dosyanın adı"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Özgün dosyanın uzantısız adı"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Dönüştürülmüş dosyanın klasörü"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Küçük harflerle hedef biçim"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Geçici dosya, sonra silinir"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Geçici klasör, sonra silinir"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Dosya seçiciyi doğrudan aç"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Ayar düzenleyicisini aç"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Hiçbir pencere açmadan bu biçime dönüştür"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to bir biçim ve en az bir dosya gerektirir"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "{source} biçimi {target} biçimine dönüştürülemiyor"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Kesildi"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Bir dosyayı farklı bir formata dönüştürür"

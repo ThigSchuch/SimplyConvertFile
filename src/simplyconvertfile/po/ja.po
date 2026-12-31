@@ -693,13 +693,290 @@ msgstr ""
 "ト、アーカイブに対応。"
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
-msgstr "変換するファイルのパス（省略可；指定がない場合はピッカーが開きます）"
+msgid "File paths to convert (optional; opens a window if none)"
+msgstr "変換するファイルのパス（省略可；指定がない場合はウィンドウが開きます）"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "詳細は{url}を参照してください"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "ファイルを追加"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "変換"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "ここにファイルをドラッグ＆ドロップ"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "削除"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "メニュー"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "このアプリについて"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "無視されたフォルダーと未対応のファイル: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "対応形式"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "すべてのファイル"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "保存"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "{line}行{column}列の JSON が不正です: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "不正な設定:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "設定を保存できませんでした: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "既定値に戻す"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "ルールを追加"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "全般"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "通知"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "既定の形式"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "カスタムルール"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "設定を自動的に更新"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "最もよく使う形式を事前に選択"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "正規の形式名を使用"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "確認後に危険なコマンドを許可"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "更新確認の間隔（日）"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "出力フォルダーを作成するファイル数"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "出力フォルダー名"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "通知を表示"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "変換の開始"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "変換の成功"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "変換の失敗"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "変換のキャンセル"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "一括処理の開始"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "一括処理の完了"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "一括処理のキャンセル"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "一括処理内のファイルの開始"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "一括処理内のファイルの成功"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "一括処理内のファイルの失敗"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "依存関係の不足"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "破損した設定"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "画像"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "動画"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "音声"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "オフィス文書"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "表計算"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "プレゼンテーション"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "マークアップ"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "データ"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "アーカイブ"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "変換元の形式"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "変換先の形式"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "コマンド（1行に1つ）"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "一時ファイルの拡張子"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "設定"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "コマンドで使えるプレースホルダー:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "変換するファイルのパス"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "変換後のファイルのパス"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "元のファイル名"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "拡張子を除いた元のファイル名"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "変換後のファイルのフォルダー"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "小文字の変換先形式"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "一時ファイル（後で削除）"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "一時フォルダー（後で削除）"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "ファイル選択ダイアログを直接開く"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "設定エディターを開く"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "ウィンドウを開かずにこの形式へ変換"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to には形式と1つ以上のファイルが必要です"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "{source} から {target} へは変換できません"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "中断されました"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "ファイルを別の形式に変換します"

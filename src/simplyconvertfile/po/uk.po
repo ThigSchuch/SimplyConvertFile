@@ -695,15 +695,292 @@ msgstr ""
 "відео, аудіо, документи та архіви."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Шляхи до файлів для конвертації (необов’язково; відкриває вибір, якщо "
+"Шляхи до файлів для конвертації (необов’язково; відкриває вікно, якщо "
 "відсутні)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Для отримання додаткової інформації відвідайте {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Додати файли"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Конвертувати"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Перетягніть файли сюди"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Вилучити"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Меню"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Про програму"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Пропущені теки та непідтримувані файли: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Підтримувані формати"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Усі файли"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Зберегти"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Некоректний JSON у рядку {line}, стовпці {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Некоректні налаштування:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Не вдалося зберегти налаштування: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Відновити типові"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Додати правило"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Загальні"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Сповіщення"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Типові формати"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Власні правила"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Оновлювати налаштування автоматично"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Наперед обирати найуживаніший формат"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Використовувати канонічні назви форматів"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Дозволяти небезпечні команди після підтвердження"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Днів між перевірками оновлень"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Кількість файлів для створення теки виводу"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Назва теки виводу"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Показувати сповіщення"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Конвертацію розпочато"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Конвертацію завершено"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Помилка конвертації"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Конвертацію скасовано"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Пакет розпочато"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Пакет завершено"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Пакет скасовано"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Файл пакета розпочато"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Файл пакета завершено"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Помилка файлу пакета"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Відсутня залежність"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Пошкоджені налаштування"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Зображення"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Відео"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Аудіо"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Офісні документи"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Електронні таблиці"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Презентації"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Розмітка"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Дані"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Архіви"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "З формату"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "У формат"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Команда (по одній у рядку)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Суфікс тимчасового файлу"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Налаштування"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Заповнювачі, доступні в командах:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Шлях до файлу, що конвертується"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Шлях до конвертованого файлу"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Назва початкового файлу"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Назва початкового файлу без розширення"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Тека конвертованого файлу"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Цільовий формат малими літерами"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Тимчасовий файл, потім видаляється"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Тимчасова тека, потім видаляється"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Відкрити вікно вибору файлів напряму"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Відкрити редактор налаштувань"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Конвертувати в цей формат без відкриття вікон"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to потребує формату та щонайменше одного файлу"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Неможливо конвертувати {source} у {target}"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Перервано"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Конвертує файл у інший формат"

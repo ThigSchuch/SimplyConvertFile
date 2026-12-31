@@ -690,15 +690,292 @@ msgstr ""
 "dokumentteja ja arkistoja."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Muunnettavien tiedostopolkujen sijainnit (valinnainen; avaa valitsimen jos "
+"Muunnettavien tiedostopolkujen sijainnit (valinnainen; avaa ikkunan jos "
 "tyhjä)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Lisätietoja: {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Lisää tiedostoja"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Muunna"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Vedä ja pudota tiedostot tähän"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Poista"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Valikko"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Tietoja"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Ohitetut kansiot ja tiedostot, joita ei tueta: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Tuetut muodot"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Kaikki tiedostot"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Tallenna"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Virheellinen JSON rivillä {line}, sarakkeessa {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Virheelliset asetukset:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Asetuksia ei voitu tallentaa: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Palauta oletukset"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Lisää sääntö"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Yleiset"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Ilmoitukset"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Oletusmuodot"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Omat säännöt"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Päivitä asetukset automaattisesti"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Esivalitse käytetyin muoto"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Käytä muotojen vakionimiä"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Salli vaaralliset komennot vahvistuksen jälkeen"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Päivitystarkistusten väli päivinä"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Tulostekansion luontiin tarvittavat tiedostot"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Tulostekansion nimi"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Näytä ilmoitukset"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Muunnos aloitettu"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Muunnos onnistui"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Muunnos epäonnistui"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Muunnos peruttu"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Erä aloitettu"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Erä valmis"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Erä peruttu"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Erän tiedosto aloitettu"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Erän tiedosto onnistui"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Erän tiedosto epäonnistui"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Puuttuva riippuvuus"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Vioittuneet asetukset"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Kuvat"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Videot"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Ääni"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Toimisto-asiakirjat"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Laskentataulukot"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Esitykset"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Merkintäkielet"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Data"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Pakkaukset"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Lähdemuoto"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Kohdemuoto"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Komento (yksi riviä kohti)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Väliaikaistiedoston pääte"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Asetukset"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Komennoissa käytettävät paikkamerkit:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Muunnettavan tiedoston polku"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Muunnetun tiedoston polku"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Alkuperäisen tiedoston nimi"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Alkuperäisen tiedoston nimi ilman päätettä"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Muunnetun tiedoston kansio"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Kohdemuoto pienillä kirjaimilla"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Väliaikaistiedosto, poistetaan lopuksi"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Väliaikaiskansio, poistetaan lopuksi"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Avaa tiedostovalitsin suoraan"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Avaa asetusten muokkain"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Muunna tähän muotoon avaamatta ikkunoita"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to vaatii muodon ja vähintään yhden tiedoston"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Muunnos muodosta {source} muotoon {target} ei onnistu"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Keskeytetty"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Muuntaa tiedoston eri muotoon"

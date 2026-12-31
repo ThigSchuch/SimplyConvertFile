@@ -693,14 +693,292 @@ msgstr ""
 "video's, audio, documenten en archieven."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Bestandspaden om te converteren (optioneel; opent selectie als er geen zijn)"
+"Bestandspaden om te converteren (optioneel; opent een venster als er geen "
+"zijn)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Voor meer informatie, bezoek {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Bestanden toevoegen"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Converteren"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Sleep bestanden hierheen"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Verwijderen"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menu"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Over"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Genegeerde mappen en niet-ondersteunde bestanden: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Ondersteunde formaten"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Alle bestanden"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Opslaan"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "Ongeldige JSON op regel {line}, kolom {column}: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Ongeldige instellingen:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Kan de instellingen niet opslaan: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Standaardwaarden herstellen"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Regel toevoegen"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Algemeen"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Meldingen"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Standaardformaten"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Eigen regels"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Instellingen automatisch bijwerken"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Meest gebruikte formaat vooraf selecteren"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Canonieke formaatnamen gebruiken"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Gevaarlijke opdrachten toestaan na bevestiging"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Dagen tussen updatecontroles"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Aantal bestanden om een uitvoermap te maken"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Naam van de uitvoermap"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Meldingen tonen"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Conversie gestart"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Conversie geslaagd"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Conversie mislukt"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Conversie geannuleerd"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Batch gestart"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Batch voltooid"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Batch geannuleerd"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Bestand in batch gestart"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Bestand in batch geslaagd"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Bestand in batch mislukt"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Ontbrekende afhankelijkheid"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Beschadigde instellingen"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Afbeeldingen"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Video's"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Audio"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Kantoordocumenten"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Rekenbladen"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Presentaties"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Opmaaktalen"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Gegevens"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Archieven"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Van formaat"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Naar formaat"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Opdracht (één per regel)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Achtervoegsel van tijdelijk bestand"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Instellingen"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Variabelen die je in opdrachten kunt gebruiken:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Pad van het te converteren bestand"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Pad van het geconverteerde bestand"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Naam van het oorspronkelijke bestand"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Naam van het oorspronkelijke bestand zonder extensie"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Map van het geconverteerde bestand"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Doelformaat in kleine letters"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Tijdelijk bestand, wordt daarna verwijderd"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Tijdelijke map, wordt daarna verwijderd"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "De bestandskiezer direct openen"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "De instellingeneditor openen"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Naar dit formaat converteren zonder een venster te openen"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to vereist een formaat en minstens één bestand"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Kan {source} niet naar {target} converteren"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Onderbroken"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Converteert een bestand naar een ander formaat"

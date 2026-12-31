@@ -692,15 +692,291 @@ msgstr ""
 "dokumentuak eta artxiboak onartzen ditu."
 
 #: src/simplyconvertfile/utils/text.py:351
-msgid "File paths to convert (optional; opens picker if none)"
+msgid "File paths to convert (optional; opens a window if none)"
 msgstr ""
-"Bihurtzeko fitxategi-bideak (aukera-askoa; ez badaude, hautatzailea irekiko "
-"du)"
+"Bihurtzeko fitxategi-bideak (aukera-askoa; ez badaude, leiho bat irekiko du)"
 
 #: src/simplyconvertfile/utils/text.py:353
 #, python-brace-format
 msgid "For more info, visit {url}"
 msgstr "Informazio gehiago lortzeko, bisitatu {url}"
+
+#: src/simplyconvertfile/utils/text.py:170
+msgid "Add files"
+msgstr "Gehitu fitxategiak"
+
+#: src/simplyconvertfile/utils/text.py:171
+msgid "Convert"
+msgstr "Bihurtu"
+
+#: src/simplyconvertfile/utils/text.py:172
+msgid "Drag and drop files here"
+msgstr "Arrastatu eta jaregin fitxategiak hona"
+
+#: src/simplyconvertfile/utils/text.py:173
+msgid "Remove"
+msgstr "Kendu"
+
+#: src/simplyconvertfile/utils/text.py:174
+msgid "Menu"
+msgstr "Menua"
+
+#: src/simplyconvertfile/utils/text.py:175
+msgid "About"
+msgstr "Honi buruz"
+
+#: src/simplyconvertfile/utils/text.py:177
+#, python-brace-format
+msgid "Folders and unsupported files ignored: {count}"
+msgstr "Alde batera utzitako karpetak eta onartzen ez diren fitxategiak: {count}"
+
+#: src/simplyconvertfile/utils/text.py:178
+msgid "Supported Formats"
+msgstr "Onartutako formatuak"
+
+#: src/simplyconvertfile/utils/text.py:179
+msgid "All Files"
+msgstr "Fitxategi guztiak"
+
+#: src/simplyconvertfile/utils/text.py:180
+msgid "Save"
+msgstr "Gorde"
+
+#: src/simplyconvertfile/utils/text.py:185
+#, python-brace-format
+msgid "Invalid JSON at line {line}, column {column}: {error}"
+msgstr "JSON baliogabea {line}. lerroan, {column}. zutabean: {error}"
+
+#: src/simplyconvertfile/utils/text.py:188
+#, python-brace-format
+msgid "Invalid settings:\n{errors}"
+msgstr "Ezarpen baliogabeak:\n{errors}"
+
+#: src/simplyconvertfile/utils/text.py:189
+#, python-brace-format
+msgid "Could not save the settings: {error}"
+msgstr "Ezin izan dira ezarpenak gorde: {error}"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Reset to default"
+msgstr "Berrezarri lehenetsiak"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Add rule"
+msgstr "Gehitu araua"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "General"
+msgstr "Orokorra"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Notifications"
+msgstr "Jakinarazpenak"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Default formats"
+msgstr "Formatu lehenetsiak"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Custom rules"
+msgstr "Arau pertsonalizatuak"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Update settings automatically"
+msgstr "Eguneratu ezarpenak automatikoki"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Preselect the most used format"
+msgstr "Aurrehautatu gehien erabilitako formatua"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Use canonical format names"
+msgstr "Erabili formatuen izen kanonikoak"
+
+#: src/simplyconvertfile/utils/text.py:199
+msgid "Allow dangerous commands after confirmation"
+msgstr "Onartu komando arriskutsuak berretsi ondoren"
+
+#: src/simplyconvertfile/utils/text.py:200
+msgid "Days between update checks"
+msgstr "Eguneraketa-egiaztapenen arteko egunak"
+
+#: src/simplyconvertfile/utils/text.py:201
+msgid "Files needed to create an output folder"
+msgstr "Irteerako karpeta sortzeko behar diren fitxategiak"
+
+#: src/simplyconvertfile/utils/text.py:202
+msgid "Output folder name"
+msgstr "Irteerako karpetaren izena"
+
+#: src/simplyconvertfile/utils/text.py:203
+msgid "Show notifications"
+msgstr "Erakutsi jakinarazpenak"
+
+#: src/simplyconvertfile/utils/text.py:204
+msgid "Conversion started"
+msgstr "Bihurketa hasita"
+
+#: src/simplyconvertfile/utils/text.py:205
+msgid "Conversion succeeded"
+msgstr "Bihurketa eginda"
+
+#: src/simplyconvertfile/utils/text.py:206
+msgid "Conversion failed"
+msgstr "Bihurketak huts egin du"
+
+#: src/simplyconvertfile/utils/text.py:207
+msgid "Conversion cancelled"
+msgstr "Bihurketa bertan behera"
+
+#: src/simplyconvertfile/utils/text.py:208
+msgid "Batch started"
+msgstr "Sorta hasita"
+
+#: src/simplyconvertfile/utils/text.py:209
+msgid "Batch finished"
+msgstr "Sorta amaituta"
+
+#: src/simplyconvertfile/utils/text.py:210
+msgid "Batch cancelled"
+msgstr "Sorta bertan behera"
+
+#: src/simplyconvertfile/utils/text.py:211
+msgid "Batch file started"
+msgstr "Sortako fitxategia hasita"
+
+#: src/simplyconvertfile/utils/text.py:212
+msgid "Batch file succeeded"
+msgstr "Sortako fitxategia eginda"
+
+#: src/simplyconvertfile/utils/text.py:213
+msgid "Batch file failed"
+msgstr "Sortako fitxategiak huts egin du"
+
+#: src/simplyconvertfile/utils/text.py:214
+msgid "Missing dependency"
+msgstr "Mendekotasuna falta da"
+
+#: src/simplyconvertfile/utils/text.py:215
+msgid "Corrupted settings"
+msgstr "Ezarpen hondatuak"
+
+#: src/simplyconvertfile/utils/text.py:216
+msgid "Images"
+msgstr "Irudiak"
+
+#: src/simplyconvertfile/utils/text.py:217
+msgid "Videos"
+msgstr "Bideoak"
+
+#: src/simplyconvertfile/utils/text.py:218
+msgid "Audio"
+msgstr "Audioa"
+
+#: src/simplyconvertfile/utils/text.py:219
+msgid "Office documents"
+msgstr "Bulegoko dokumentuak"
+
+#: src/simplyconvertfile/utils/text.py:220
+msgid "Spreadsheets"
+msgstr "Kalkulu-orriak"
+
+#: src/simplyconvertfile/utils/text.py:221
+msgid "Presentations"
+msgstr "Aurkezpenak"
+
+#: src/simplyconvertfile/utils/text.py:222
+msgid "Markup"
+msgstr "Markaketa"
+
+#: src/simplyconvertfile/utils/text.py:223
+msgid "Data"
+msgstr "Datuak"
+
+#: src/simplyconvertfile/utils/text.py:224
+msgid "Archives"
+msgstr "Artxiboak"
+
+#: src/simplyconvertfile/utils/text.py:225
+msgid "From format"
+msgstr "Jatorrizko formatua"
+
+#: src/simplyconvertfile/utils/text.py:226
+msgid "To format"
+msgstr "Helburuko formatua"
+
+#: src/simplyconvertfile/utils/text.py:227
+msgid "Command (one per line)"
+msgstr "Komandoa (bat lerroko)"
+
+#: src/simplyconvertfile/utils/text.py:228
+msgid "Temporary file suffix"
+msgstr "Aldi baterako fitxategiaren atzizkia"
+
+#: src/simplyconvertfile/utils/text.py:176
+msgid "Settings"
+msgstr "Ezarpenak"
+
+#: src/simplyconvertfile/utils/text.py:190
+msgid "Placeholders you can use in commands:"
+msgstr "Komandoetan erabil ditzakezun leku-markak:"
+
+#: src/simplyconvertfile/utils/text.py:191
+msgid "Path of the file being converted"
+msgstr "Bihurtzen ari den fitxategiaren bidea"
+
+#: src/simplyconvertfile/utils/text.py:192
+msgid "Path of the converted file"
+msgstr "Bihurtutako fitxategiaren bidea"
+
+#: src/simplyconvertfile/utils/text.py:193
+msgid "Name of the original file"
+msgstr "Jatorrizko fitxategiaren izena"
+
+#: src/simplyconvertfile/utils/text.py:194
+msgid "Name of the original file without extension"
+msgstr "Jatorrizko fitxategiaren izena luzapenik gabe"
+
+#: src/simplyconvertfile/utils/text.py:195
+msgid "Folder of the converted file"
+msgstr "Bihurtutako fitxategiaren karpeta"
+
+#: src/simplyconvertfile/utils/text.py:196
+msgid "Target format in lowercase"
+msgstr "Helburuko formatua minuskulaz"
+
+#: src/simplyconvertfile/utils/text.py:197
+msgid "Temporary file, deleted afterwards"
+msgstr "Aldi baterako fitxategia, gero ezabatzen da"
+
+#: src/simplyconvertfile/utils/text.py:198
+msgid "Temporary folder, deleted afterwards"
+msgstr "Aldi baterako karpeta, gero ezabatzen da"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the file picker directly"
+msgstr "Ireki fitxategi-hautatzailea zuzenean"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Open the settings editor"
+msgstr "Ireki ezarpenen editorea"
+
+#: src/simplyconvertfile/utils/text.py:458
+msgid "Convert to this format without opening any window"
+msgstr "Bihurtu formatu honetara leihorik ireki gabe"
+
+#: src/simplyconvertfile/utils/text.py:459
+msgid "--to needs a format and at least one file"
+msgstr "--to aukerak formatu bat eta gutxienez fitxategi bat behar ditu"
+
+#: src/simplyconvertfile/utils/text.py:460
+#, python-brace-format
+msgid "Cannot convert {source} to {target}"
+msgstr "Ezin da {source} formatutik {target} formatura bihurtu"
+
+#: src/simplyconvertfile/utils/text.py:462
+msgid "Interrupted"
+msgstr "Etenda"
 
 #~ msgid "Converts a file to a different format"
 #~ msgstr "Fitxategi bat formatu desberdin batera bihurtzen du"
