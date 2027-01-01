@@ -14,7 +14,7 @@ import inspect
 import locale
 import subprocess
 from pathlib import Path
-from typing import Callable, List
+from typing import Callable, List, Optional
 
 from simplyconvertfile import APP_ID
 
@@ -154,13 +154,15 @@ class Text:
         APPLICATION_TITLE = _("File Converter")
         FORMAT_SELECTION_LABEL = _("Choose output format:")
         CONVERSION_PROGRESS_LABEL = _("Converting\n{file} to {extension}")
-        COPY_ERROR_BUTTON_LABEL = _("Copy Error")
-        COPY_COMMAND_BUTTON_LABEL = _("Copy Command")
-        REPORT_ERROR_BUTTON_LABEL = _("Report Error")
-        OK_BUTTON_LABEL = _("OK")
+        COPY_ERROR_BUTTON_LABEL = _("_Copy Error")
+        COPY_COMMAND_BUTTON_LABEL = _("_Copy Command")
+        REPORT_ERROR_BUTTON_LABEL = _("_Report Error")
+        OK_BUTTON_LABEL = _("_OK")
+        CLOSE_BUTTON_LABEL = _("C_lose")
         CANCEL_BUTTON_LABEL = _("Cancel")
         CANCELLING_BUTTON_LABEL = _("Cancelling...")
         START_BUTTON_LABEL = _("Start")
+        TECHNICAL_DETAILS_LABEL = _("Technical details")
         ERROR_DETAILS_COPIED_MESSAGE = _("Error details copied to clipboard")
         INSTALL_COMMAND_COPIED_MESSAGE = _("Install command copied to clipboard")
         MANUAL_INSTALLATION_REQUIRED_MESSAGE = _(
@@ -239,7 +241,6 @@ class Text:
     class Validation:
         """File and input validation messages."""
 
-        INVALID_USAGE_MESSAGE = _("Select one or more files to convert.")
         FILE_NOT_FOUND_MESSAGE = _(
             "File not found:\n{path}\n\nCheck if the file exists."
         )
@@ -251,11 +252,6 @@ class Text:
             "Add an extension (e.g., .jpg, .mp4, .pdf) to determine the format."
         )
         UNSUPPORTED_FORMAT_ERROR_MESSAGE = _("Unsupported file format: {extension}")
-        UNSUPPORTED_FORMAT_DETAILS_MESSAGE = _(
-            "The file '{filename}' has an unsupported format ({extension}).\n\n"
-            "This format is not recognized by the converter or the required "
-            "tools are not installed on your system."
-        )
         ERRORS_MESSAGE = _(
             "Found {error_count} validation error(s) in the selected files:\n\n"
             "{errors}\n\n"
@@ -265,7 +261,6 @@ class Text:
     class Conversion:
         """Conversion process related messages."""
 
-        ERROR_MESSAGE = _("Conversion failed.")
         NO_SUITABLE_CONVERTER_MESSAGE = _("No converter found for this format")
         NO_CONVERSION_OPTIONS_MESSAGE = _(
             "No converters available for {extension} files.\n\n"
@@ -288,9 +283,6 @@ class Text:
         BATCH_CONVERSION_PROGRESS_MESSAGE = _(
             "Converting {current} of {total} files to {extension}\n{file}"
         )
-        OUTPUT_DIRECTORY_ERROR_MESSAGE = _(
-            "Failed to create or access output directory.\n\n" "Error: {error}"
-        )
         FAILED_MESSAGE = _("Conversion failed: {error}")
         CANCELLED_BY_USER_MESSAGE = _("Conversion cancelled by user")
         FAILED_CHECK_TOOLS_MESSAGE = _(
@@ -303,9 +295,30 @@ class Text:
         """General error messages and tool-related errors."""
 
         MISSING_TOOL_MESSAGE = _("Required tool '{tool}' is not installed.")
-        MISSING_TOOL_MAIN_MESSAGE = _(
-            "The conversion tool '{tool}' is required but not found on your system."
+        MISSING_TOOL_HEADING = _("Install {tools} to continue")
+        MISSING_TOOL_EXPLANATION = _(
+            "This computer does not have everything this conversion needs."
         )
+        MISSING_TOOL_COPY_STEP = _("1. Copy this command:")
+        MISSING_TOOL_RUN_STEP = _(
+            "2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. "
+            "It may ask for your password."
+        )
+        MISSING_TOOL_RETRY_STEP = _("3. Come back and convert the file again.")
+        INSTALL_COMMAND_NAME = _("Install command")
+        CONVERSION_ERROR_HEADING = _("Could not convert to {format}")
+        CONVERSION_ERROR_FILE = _("{file} was not converted.")
+        CONVERSION_ERROR_HINT = _(
+            "Check that the file opens normally, then try again or choose another "
+            "format."
+        )
+        CONVERSION_ERROR_SUMMARY_LABEL = _("What went wrong:")
+        CONVERSION_ERROR_DETAILS = _(
+            "File: {file}\n"
+            "Conversion: {source_format} → {target_format}\n"
+            "Error: {error}"
+        )
+        CONVERSION_COMMAND_DETAILS = _("Conversion command:\n{command}")
         MISSING_TOOL_ERROR_DETAILS = _(
             "Missing Tool: {tool}\n\n"
             "Install Command:\n{install_command}\n\n"
@@ -315,22 +328,7 @@ class Text:
             "package manager or the tool's official installation instructions."
         )
         UNEXPECTED_ERROR_MESSAGE = _("An unexpected error occurred during conversion.")
-        REQUIRED_TOOL_NOT_FOUND_MESSAGE = _(
-            "Required tool not found. Please make sure all required "
-            "conversion tools are installed (e.g., ffmpeg, convert, etc.)"
-        )
-        SHELL_COMMAND_EXECUTION_FAILED_MESSAGE = _(
-            "Shell command execution failed.\n\nError: {error}\n\nCommand: {command}"
-        )
-        CHAINED_COMMAND_EXECUTION_FAILED_MESSAGE = _(
-            "Chained command execution failed.\n\nError: {error}\n\nCommand: {command}"
-        )
         FAILED_CONVERSIONS_PLACEHOLDER = _("Failed conversions:\n\n{errors}")
-        FAILED_TO_CREATE_TEMP_DIR_MESSAGE = _("Failed to create temporary directory")
-        TEMP_DIR_NOT_AVAILABLE_MESSAGE = _("Temporary directory not available")
-        TEMP_DIR_DOES_NOT_EXIST_MESSAGE = _("Temporary directory does not exist")
-        NO_ARCHIVE_TEMPLATE_MESSAGE = _("No archive template available in settings")
-        NO_CONTENTS_IN_ARCHIVE_MESSAGE = _("No contents found in extracted archive")
 
     class Operations:
         """Operation status and batch processing messages."""
@@ -398,7 +396,6 @@ class Text:
     class Security:
         """Security-related messages for dangerous command detection."""
 
-        DANGEROUS_COMMAND_BLOCKED_TITLE = _("Dangerous Command Blocked")
         DANGEROUS_COMMAND_BLOCKED_MESSAGE = _(
             "A potentially dangerous command was blocked.\n\n"
             "Reason: {reason}\n\n"
@@ -463,13 +460,20 @@ class Text:
         CONVERSION_FAILED_MESSAGE = _("Conversion failed")
         INTERRUPTED_MESSAGE = _("Interrupted")
 
-    def __init__(self, translate: Callable[[str], str] = gettext.gettext) -> None:
+    def __init__(self, translate: Optional[Callable[[str], str]] = None) -> None:
         """Translate every message.
 
         Args:
-            translate: Function that translates a message. Defaults to gettext,
-                which uses the catalogue bound by ``setup_translations``.
+            translate: Function that translates a message. Defaults to the
+                catalogue bound by ``setup_translations``.
         """
+        if translate is None:
+            # gettext.gettext would search for the catalogue again every time.
+            domain = gettext.textdomain()
+            translate = gettext.translation(
+                domain, gettext.bindtextdomain(domain), fallback=True
+            ).gettext
+
         for name, group in vars(type(self)).items():
             if inspect.isclass(group):
                 setattr(self, name, TranslatedGroup(group, translate))

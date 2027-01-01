@@ -231,40 +231,8 @@ class Converter:
                 if self.batch_mode:
                     self.error_manager.set_error(validation_error, command_str)
                 else:
-                    missing_tool_name = "unknown_tool"
-                    install_command = ""
-                    missing_names: List[str] = []
-                    missing_commands: List[str] = []
-
-                    if "Missing Tool:" in validation_error:
-                        tool_line = (
-                            validation_error.split("Missing Tool:")[1]
-                            .split("\n")[0]
-                            .strip()
-                        )
-                        missing_tool_name = tool_line
-                        if "Install Command:" in validation_error:
-                            install_command = validation_error.split(
-                                "Install Command:\n"
-                            )[1].split("\n\n")[0]
-                    elif "Missing required tools:" in validation_error:
-                        for line in validation_error.split("\n"):
-                            if line.startswith("• "):
-                                parts = line.split(": ", 1)
-                                if len(parts) == 2:
-                                    missing_names.append(
-                                        parts[0].replace("• ", "").strip()
-                                    )
-                                    missing_commands.append(parts[1].strip())
-                        if missing_names:
-                            missing_tool_name = ", ".join(missing_names)
-                            install_command = "\n".join(missing_commands)
-
                     self.conversion_manager.show_missing_tool_dialog(
-                        missing_tool_name,
-                        install_command,
-                        self.batch_mode,
-                        attempted_command=command_str,
+                        self.steps, command_str
                     )
                 return False
 
@@ -306,8 +274,9 @@ class Converter:
                     error_message = existing_error
                 self.error_manager.set_error(error_message, self.command_line)
                 if not self.batch_mode:
-                    self._error_dialog(error_message)
+                    self._error_dialog(error_message, result.tool_output)
                 self._delete_target_file()
+                self.file_manager.note_leftover_pages(self.work_file)
                 return False
 
         finally:
@@ -333,32 +302,9 @@ class Converter:
         elif folder:
             self.target_file = folder
 
-    def valid_target_file(self) -> None:
-        """Generate a valid unique target file name.
-
-        Ensures the target file has a unique name by appending numbers
-        if a file with the same name already exists (e.g., file_1.jpg, file_2.jpg).
-
-        Returns:
-            None
-
-        Note:
-            Modifies self.target_file in place to ensure uniqueness.
-        """
-        if not self.target_file.exists():
-            return
-
-        counter = 1
-        original_stem = self.target_file.stem
-        original_suffix = self.target_file.suffix
-        parent_dir = self.target_file.parent
-
-        while self.target_file.exists():
-            new_name = f"{original_stem} ({counter}){original_suffix}"
-            self.target_file = parent_dir / new_name
-            counter += 1
-
-    def _error_dialog(self, error_message: str = "") -> None:
+    def _error_dialog(
+        self, error_message: str = "", tool_output: Optional[str] = None
+    ) -> None:
         """Display an error dialog with conversion details.
 
         Shows a comprehensive error dialog including the source file,
@@ -366,6 +312,7 @@ class Converter:
 
         Args:
             error_message: Additional error message to display.
+            tool_output: What the tool itself printed.
 
         Returns:
             None
@@ -379,6 +326,7 @@ class Converter:
             self.format,
             None,
             self.get_last_command(),
+            tool_output=tool_output,
         )
 
     def _cleanup_temp_files(self) -> None:

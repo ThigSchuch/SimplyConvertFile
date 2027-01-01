@@ -7,11 +7,38 @@ for converter operations.
 """
 
 from pathlib import Path
-from typing import Optional
+from typing import List, Optional
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.errors import ErrorHandler
-from simplyconvertfile.ui import ErrorDialogWindow
+
+SUMMARY_MAX_LINES = 6
+SUMMARY_MAX_CHARS = 600
+
+
+def _filled_lines(output: str) -> List[str]:
+    """Split an output into the lines that are not blank."""
+    return [line.rstrip() for line in output.splitlines() if line.strip()]
+
+
+def summarize_output(output: str) -> str:
+    """Keep the end of a tool's output, where tools usually put the error.
+
+    Args:
+        output: Whole output of the tool.
+
+    Returns:
+        str: The last lines that are not blank, after a ``…`` if any is left out.
+    """
+    lines = _filled_lines(output)
+    summary = "\n".join(lines[-SUMMARY_MAX_LINES:])
+
+    if len(summary) > SUMMARY_MAX_CHARS:
+        return "…" + summary[-SUMMARY_MAX_CHARS:]
+    if len(lines) > SUMMARY_MAX_LINES:
+        return "…\n" + summary
+    return summary
 
 
 class ErrorManager:
@@ -77,6 +104,7 @@ class ErrorManager:
         target_format: str,
         command: Optional[list] = None,
         last_command: Optional[str] = None,
+        tool_output: Optional[str] = None,
     ) -> None:
         """Show an error dialog with formatted error details.
 
@@ -91,6 +119,8 @@ class ErrorManager:
             target_format: The target format being converted to (e.g., "MP3").
             command: The command list that was executed (optional).
             last_command: Alternative command string if command list unavailable.
+            tool_output: What the tool itself printed, if the error message says
+                more than that.
 
         Examples:
             >>> manager.show_error_dialog(
@@ -118,11 +148,69 @@ class ErrorManager:
             last_command,
         )
 
-        ErrorDialogWindow(
+        summary = summarize_output(tool_output or error_message or "")
+
+        window = ui.ConversionErrorDialogWindow(
             self.context,
-            message=self.text.Conversion.ERROR_MESSAGE,
-            error_details=error_details,
-        ).run()
+            file_name=source_file.name,
+            target_format=target_format,
+            summary=summary,
+            details=self._format_extra_details(
+                error_message, summary, self._command_text(command, last_command)
+            ),
+            copy_content=error_details,
+        )
+        window.run()
+        window.destroy()
+
+    def _format_extra_details(
+        self, error_message: str, summary: str, command_text: Optional[str]
+    ) -> str:
+        """Format what the window does not already show above the details.
+
+        Args:
+            error_message: The whole error message.
+            summary: The part of it that is always visible.
+            command_text: The command that failed, if one was run.
+
+        Returns:
+            str: The whole error if the summary leaves something out, and the
+                command.
+        """
+        sections = []
+
+        if summary != "\n".join(_filled_lines(error_message or "")):
+            sections.append(error_message.strip())
+        if command_text:
+            sections.append(
+                self.text.Errors.CONVERSION_COMMAND_DETAILS.format(command=command_text)
+            )
+
+        return "\n\n".join(sections)
+
+    @staticmethod
+    def _command_text(
+        command: Optional[list], last_command: Optional[str]
+    ) -> Optional[str]:
+        """Write the command that failed as one text.
+
+        Args:
+            command: Command list that was executed.
+            last_command: Alternative command string, used first.
+
+        Returns:
+            Optional[str]: The command, or None if there is none.
+        """
+        if last_command:
+            return last_command
+        if not command:
+            return None
+
+        is_shell_pair = len(command) == 2 and isinstance(command[1], str)
+        if is_shell_pair and command[1].startswith(command[0]):
+            return command[1]
+
+        return " ".join(str(argument) for argument in command)
 
     def _format_error_details(
         self,
@@ -162,27 +250,22 @@ class ErrorManager:
             Conversion: MP4 → MP3
             Error: Command not found
             <BLANKLINE>
-            Command:
+            Conversion command:
             ffmpeg -i test.mp4 output.mp3
         """
-        error_details = (
-            f"File: {source_file.name}\n"
-            f"Conversion: {source_format} → {target_format}\n"
-            f"Error: {error_message or self.text.Conversion.FAILED_CHECK_TOOLS_MESSAGE}"
+        error_details = self.text.Errors.CONVERSION_ERROR_DETAILS.format(
+            file=source_file.name,
+            source_format=source_format,
+            target_format=target_format,
+            error=error_message or self.text.Conversion.FAILED_CHECK_TOOLS_MESSAGE,
         )
 
-        command_str = last_command
-        if not command_str and command:
-            if len(command) == 2 and isinstance(command[1], str):
-                if command[1].startswith(command[0]):
-                    command_str = command[1]
-                else:
-                    command_str = " ".join(str(arg) for arg in command)
-            else:
-                command_str = " ".join(str(arg) for arg in command)
-
+        command_str = self._command_text(command, last_command)
         if command_str:
-            error_details += f"\n\nCommand:\n{command_str}"
+            command_details = self.text.Errors.CONVERSION_COMMAND_DETAILS.format(
+                command=command_str
+            )
+            error_details += f"\n\n{command_details}"
 
         return error_details
 

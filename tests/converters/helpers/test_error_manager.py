@@ -6,9 +6,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.converters.helpers import error_manager as error_manager_module
-from simplyconvertfile.converters.helpers.error_manager import ErrorManager
+from simplyconvertfile.converters.helpers.error_manager import (
+    SUMMARY_MAX_CHARS,
+    ErrorManager,
+    summarize_output,
+)
 from simplyconvertfile.converters.helpers.errors import ErrorHandler
 
 SOURCE_FILE = Path("/data/in/video.mp4")
@@ -22,10 +26,10 @@ def dialog_class(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         monkeypatch: Pytest fixture used to patch the module attribute.
 
     Returns:
-        MagicMock: The mock standing in for ``ErrorDialogWindow``.
+        MagicMock: The mock standing in for ``ConversionErrorDialogWindow``.
     """
-    dialog = MagicMock(name="ErrorDialogWindow")
-    monkeypatch.setattr(error_manager_module, "ErrorDialogWindow", dialog)
+    dialog = MagicMock(name="ConversionErrorDialogWindow")
+    monkeypatch.setattr(ui, "ConversionErrorDialogWindow", dialog)
     return dialog
 
 
@@ -135,7 +139,7 @@ class TestShowErrorDialogSingleFile:
     def test_opens_the_error_dialog_with_formatted_details(
         self, dialog_class: MagicMock, context: AppContext
     ) -> None:
-        """The dialog gets the generic title and the detailed text."""
+        """The dialog gets the file, the format, the error and the detailed text."""
         manager = ErrorManager(context)
 
         manager.show_error_dialog(
@@ -148,16 +152,62 @@ class TestShowErrorDialogSingleFile:
 
         dialog_class.assert_called_once_with(
             context,
-            message=context.text.Conversion.ERROR_MESSAGE,
-            error_details=(
+            file_name="video.mp4",
+            target_format="MP3",
+            summary="Command failed",
+            details="Conversion command:\nffmpeg -i video.mp4 video.mp3",
+            copy_content=(
                 "File: video.mp4\n"
                 "Conversion: MP4 → MP3\n"
                 "Error: Command failed\n\n"
-                "Command:\n"
+                "Conversion command:\n"
                 "ffmpeg -i video.mp4 video.mp3"
             ),
         )
-        dialog_class.return_value.run.assert_called_once_with()
+        window = dialog_class.return_value
+        window.run.assert_called_once_with()
+        window.destroy.assert_called_once_with()
+
+    def test_summary_comes_from_the_tool_when_its_output_is_known(
+        self, dialog_class: MagicMock, context: AppContext
+    ) -> None:
+        """The step and the command around the output are left to the details."""
+        message = "Step 2/2 failed.\n\nError: boom\n\nCommand: convert a b"
+
+        ErrorManager(context).show_error_dialog(
+            message, SOURCE_FILE, "MP4", "MP3", tool_output="boom"
+        )
+
+        options = dialog_class.call_args.kwargs
+        assert options["summary"] == "boom"
+        assert options["details"] == message
+        assert message in options["copy_content"]
+
+    def test_details_repeat_the_error_only_if_the_summary_is_cut(
+        self, dialog_class: MagicMock, context: AppContext
+    ) -> None:
+        """A short error is already visible; a long one is there in full."""
+        long_output = "\n".join(f"line {number}" for number in range(1, 9))
+        manager = ErrorManager(context)
+
+        for output in ("first\n\nsecond\n", long_output):
+            manager.show_error_dialog(
+                output, SOURCE_FILE, "MP4", "MP3", last_command="A"
+            )
+
+        short_details, long_details = (
+            call.kwargs["details"] for call in dialog_class.call_args_list
+        )
+        assert short_details == "Conversion command:\nA"
+        assert long_details == f"{long_output}\n\nConversion command:\nA"
+
+    def test_nothing_more_to_say_leaves_the_details_empty(
+        self, dialog_class: MagicMock, context: AppContext
+    ) -> None:
+        """Without a command a short error is the whole story."""
+        ErrorManager(context).show_error_dialog("boom", SOURCE_FILE, "MP4", "MP3")
+
+        assert dialog_class.call_args.kwargs["details"] == ""
 
     def test_does_not_record_the_error_in_the_handler(
         self, dialog_class: MagicMock, context: AppContext
@@ -180,8 +230,9 @@ class TestShowErrorDialogSingleFile:
             "boom", SOURCE_FILE, "MP4", "MP3", last_command="tar -cf a.tar ."
         )
 
-        details = dialog_class.call_args.kwargs["error_details"]
-        assert details.endswith("Command:\ntar -cf a.tar .")
+        options = dialog_class.call_args.kwargs
+        assert options["details"] == "Conversion command:\ntar -cf a.tar ."
+        assert options["copy_content"].endswith("Conversion command:\ntar -cf a.tar .")
 
     def test_shows_a_dialog_for_every_call(
         self, dialog_class: MagicMock, context: AppContext
@@ -292,6 +343,41 @@ class TestShowErrorDialogBatch:
         assert manager.get_last_command() == "b"
 
 
+class TestSummarizeOutput:
+    """The few lines shown before the technical details."""
+
+    def test_short_output_is_kept_without_blank_lines(self) -> None:
+        """Nothing is left out of a short message."""
+        assert summarize_output("\nfirst\n\nsecond  \n") == "first\nsecond"
+
+    def test_long_output_keeps_the_last_lines(self) -> None:
+        """Tools print their banner first and the error last."""
+        output = "\n".join(f"line {number}" for number in range(1, 9))
+
+        assert summarize_output(output) == (
+            "…\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8"
+        )
+
+    def test_very_long_line_is_cut(self) -> None:
+        """One endless line cannot fill the screen."""
+        summary = summarize_output("x" * SUMMARY_MAX_CHARS + "the end")
+
+        assert summary.startswith("…x")
+        assert summary.endswith("the end")
+        assert len(summary) == SUMMARY_MAX_CHARS + 1
+
+    def test_progress_written_over_itself_counts_as_lines(self) -> None:
+        """Carriage returns separate the updates of a progress line."""
+        output = "\r".join(["10%", "20%", "30%", "40%", "50%", "60%", "boom"])
+
+        assert summarize_output(output).splitlines()[-2:] == ["60%", "boom"]
+
+    @pytest.mark.parametrize("output", ["", " \n\t\n"], ids=["empty", "blank"])
+    def test_blank_output_has_no_summary(self, output: str) -> None:
+        """The window then leaves the box out."""
+        assert summarize_output(output) == ""
+
+
 class TestFormatErrorDetails:
     """Content of the text shown in the error dialog."""
 
@@ -338,7 +424,9 @@ class TestFormatErrorDetails:
             context, command=["ffmpeg", "-i", "video.mp4", "video.mp3"]
         )
 
-        assert details.endswith("\n\nCommand:\nffmpeg -i video.mp4 video.mp3")
+        assert details.endswith(
+            "\n\nConversion command:\nffmpeg -i video.mp4 video.mp3"
+        )
 
     def test_last_command_takes_precedence_over_the_list(
         self, context: AppContext
@@ -348,7 +436,7 @@ class TestFormatErrorDetails:
             context, command=["ffmpeg", "-i", "a"], last_command="mine"
         )
 
-        assert details.endswith("\n\nCommand:\nmine")
+        assert details.endswith("\n\nConversion command:\nmine")
         assert "ffmpeg" not in details
 
     @pytest.mark.parametrize("empty_last_command", [None, ""], ids=["none", "empty"])
@@ -360,14 +448,14 @@ class TestFormatErrorDetails:
             context, command=["ffmpeg", "-i", "a"], last_command=empty_last_command
         )
 
-        assert details.endswith("Command:\nffmpeg -i a")
+        assert details.endswith("Conversion command:\nffmpeg -i a")
 
     @pytest.mark.parametrize("command", [None, []], ids=["none", "empty-list"])
     def test_no_command_means_no_command_section(
         self, command: Optional[List[str]], context: AppContext
     ) -> None:
         """The section is only added when something was executed."""
-        assert "Command:" not in format_details(context, command=command)
+        assert "Conversion command:" not in format_details(context, command=command)
 
     def test_shell_pair_uses_the_shell_string_when_it_starts_with_the_tool(
         self,
@@ -378,7 +466,7 @@ class TestFormatErrorDetails:
 
         details = format_details(context, command=["tar", shell_string])
 
-        assert details.endswith(f"\n\nCommand:\n{shell_string}")
+        assert details.endswith(f"\n\nConversion command:\n{shell_string}")
 
     def test_two_element_list_with_unrelated_second_item_is_joined(
         self, context: AppContext
@@ -386,7 +474,7 @@ class TestFormatErrorDetails:
         """A normal two-argument command keeps both words."""
         details = format_details(context, command=["cd", "/tmp/work"])
 
-        assert details.endswith("Command:\ncd /tmp/work")
+        assert details.endswith("Conversion command:\ncd /tmp/work")
 
     def test_two_element_list_with_a_non_string_second_item_is_joined(
         self, context: AppContext
@@ -394,11 +482,13 @@ class TestFormatErrorDetails:
         """Only string seconds can be shell strings."""
         details = format_details(context, command=["sleep", 5])
 
-        assert details.endswith("Command:\nsleep 5")
+        assert details.endswith("Conversion command:\nsleep 5")
 
     def test_single_element_command(self, context: AppContext) -> None:
         """A bare tool name is displayed as is."""
-        assert format_details(context, command=["ffmpeg"]).endswith("Command:\nffmpeg")
+        assert format_details(context, command=["ffmpeg"]).endswith(
+            "Conversion command:\nffmpeg"
+        )
 
     def test_longer_lists_are_joined_even_if_they_look_like_shell_pairs(
         self, context: AppContext
@@ -406,10 +496,10 @@ class TestFormatErrorDetails:
         """Only exactly two elements are treated as a shell pair."""
         details = format_details(context, command=["tar", "tar -cf a", "extra"])
 
-        assert details.endswith("Command:\ntar tar -cf a extra")
+        assert details.endswith("Conversion command:\ntar tar -cf a extra")
 
     def test_path_arguments_are_converted_to_text(self, context: AppContext) -> None:
         """Mixed argument types do not break the join."""
         details = format_details(context, command=["cp", Path("/a b"), Path("/c d")])
 
-        assert details.endswith("Command:\ncp /a b /c d")
+        assert details.endswith("Conversion command:\ncp /a b /c d")

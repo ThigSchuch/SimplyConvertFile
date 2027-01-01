@@ -15,10 +15,9 @@ from converters.support import (
     run_with_deadline,
 )
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters import Converter
-from simplyconvertfile.converters.helpers import conversion_manager as manager_module
-from simplyconvertfile.converters.helpers import error_manager as error_manager_module
 
 MakeConverter = Callable[..., Converter]
 
@@ -105,8 +104,8 @@ def failure_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     Returns:
         MagicMock: Mock standing in for the dialog class.
     """
-    dialog_class = MagicMock(name="ErrorDialogWindow")
-    monkeypatch.setattr(error_manager_module, "ErrorDialogWindow", dialog_class)
+    dialog_class = MagicMock(name="ConversionErrorDialogWindow")
+    monkeypatch.setattr(ui, "ConversionErrorDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -120,8 +119,8 @@ def missing_tool_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     Returns:
         MagicMock: Mock standing in for the dialog class.
     """
-    dialog_class = MagicMock(name="ErrorDialogWindow")
-    monkeypatch.setattr(manager_module, "ErrorDialogWindow", dialog_class)
+    dialog_class = MagicMock(name="MissingToolDialogWindow")
+    monkeypatch.setattr(ui, "MissingToolDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -327,31 +326,6 @@ class TestAccessors:
 
         assert converter.get_last_error() == "it broke"
         assert converter.get_last_command() == "convert a b"
-
-
-class TestValidTargetFile:
-    """``valid_target_file`` renames the target when it is taken."""
-
-    def test_free_name_is_kept(self, make_converter: MakeConverter) -> None:
-        """Nothing changes when the target does not exist."""
-        converter = make_converter()
-        before = converter.target_file
-
-        converter.valid_target_file()
-
-        assert converter.target_file == before
-
-    def test_taken_name_gets_the_next_free_counter(
-        self, make_converter: MakeConverter, make_files: Callable
-    ) -> None:
-        """The counter skips names that already exist."""
-        converter = make_converter()
-        make_files(converter.target_file.parent, "photo.png", "photo (1).png")
-        converter.target_file = converter.target_file.parent / "photo.png"
-
-        converter.valid_target_file()
-
-        assert converter.target_file.name == "photo (2).png"
 
 
 @pytest.mark.integration
@@ -661,7 +635,11 @@ class TestConvertInteractively:
 
         assert succeeded is False
         failure_dialog.assert_called_once()
-        details = failure_dialog.call_args.kwargs["error_details"]
+        options = failure_dialog.call_args.kwargs
+        assert options["file_name"] == "photo.jpg"
+        assert options["target_format"] == "PNG"
+        assert options["summary"] == "boom"
+        details = options["copy_content"]
         assert "File: photo.jpg" in details
         assert "JPG → PNG" in details or "JPEG → PNG" in details
         assert "boom" in details
@@ -712,8 +690,9 @@ class TestConvertInteractively:
 
         assert succeeded is False
         missing_tool_dialog.assert_called_once()
-        message = missing_tool_dialog.call_args.kwargs["message"]
-        assert "convert" in message
+        options = missing_tool_dialog.call_args.kwargs
+        assert options["tools"] == ["convert"]
+        assert options["install_command"] == "sudo apt install imagemagick"
         assert progress_window.windows == []
 
 
@@ -888,10 +867,7 @@ class TestErrorReporting:
         assert converter.convert() is False
 
         missing_tool_dialog.assert_called_once()
-        details = missing_tool_dialog.call_args.kwargs["error_details"]
-        missing_part = details.split("Command that would be executed")[0]
-        assert "tool_a" in missing_part
-        assert "tool_b" in missing_part
+        assert missing_tool_dialog.call_args.kwargs["tools"] == ["tool_a", "tool_b"]
 
     def test_batch_mode_error_lists_every_missing_tool(
         self,

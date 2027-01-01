@@ -8,13 +8,16 @@ built on top of the base aui framework with improved error handling and user exp
 
 import contextlib
 import subprocess
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional, Sequence
 
 from simplyconvertfile.context import AppContext
 
 from .aui import DialogWindow
-from .gi import Gdk, GLib, Gtk
+from .gi import Gdk, GLib, Gtk, Pango
 from .keyboard import TypeAhead, close_on_shortcuts
+
+ERROR_DETAILS_HEIGHT = 256
+CLOSED_DETAILS_HEIGHT = 128
 
 
 class _SelectDropdownDialog(Gtk.Dialog):
@@ -224,53 +227,24 @@ class SelectDropdownDialogWindow(DialogWindow):
         return selected
 
 
-class _ErrorDialog(Gtk.Dialog):
-    """Enhanced error dialog with expandable details section.
-
-    Provides comprehensive error reporting with copy-to-clipboard functionality,
-    expandable details for debugging information, and direct GitHub issue reporting.
-    Features modal behavior and stays on top for critical error visibility.
+class _DetailsDialog(Gtk.Dialog):
+    """Base of the windows that explain a problem and offer something to copy.
 
     Attributes:
         box: Main vertical container for dialog elements.
-        label: Label widget displaying the main error message.
-        copy_confirmation: Label showing copy confirmation (hidden by default).
-        _copy_confirmation_message: Message displayed after copying to clipboard.
-        _copy_button: Reference to the copy button for state management.
+        copy_confirmation: Label that says the text was copied, hidden until then.
+            Only exists after ``_add_copy_confirmation``.
     """
 
-    def __init__(
-        self,
-        context: AppContext,
-        message: str,
-        error_details: str = "",
-        copy_content: str = "",
-        copy_button_label: str = "",
-        copy_confirmation_message: str = "",
-        width: int = 400,
-        height: int = 152,
-        **kwargs,
-    ):
-        """Initialize the enhanced error dialog.
+    def __init__(self, context: AppContext, width: int, height: int, **kwargs):
+        """Create the empty window.
 
         Args:
             context: Application services.
-            message: Main error message to display (plain text).
-            error_details: Detailed error information for expandable section.
-            copy_content: Content to copy to clipboard (defaults to error_details).
-            copy_button_label: Custom label for copy button.
-            copy_confirmation_message: Message shown after successful copy.
             width: Dialog window width in pixels.
             height: Dialog window height in pixels.
             **kwargs: Additional arguments passed to Gtk.Dialog constructor.
-
-        Returns:
-            None
         """
-        context.logger.debug(
-            "Initializing error dialog with message: {}",
-            message[:50] + "..." if len(message) > 50 else message,
-        )
         super().__init__(**kwargs)
         self.logger = context.logger
         self.text = context.text
@@ -278,164 +252,204 @@ class _ErrorDialog(Gtk.Dialog):
 
         self.set_title(context.text.UI.APPLICATION_TITLE)
         self.set_modal(True)
-        self.set_keep_above(True)
+        self.set_default_size(width, height)
 
-        self._copy_confirmation_message = (
-            copy_confirmation_message or context.text.UI.ERROR_DETAILS_COPIED_MESSAGE
-        )
-
-        if error_details:
-            button_label = copy_button_label or context.text.UI.COPY_ERROR_BUTTON_LABEL
-            copy_button = Gtk.Button(label=button_label)
-            content_to_copy = copy_content or error_details
-            copy_button.connect(
-                "clicked", self._copy_error_to_clipboard, content_to_copy
-            )
-            self.get_action_area().pack_start(copy_button, False, False, 0)
-            copy_button.show()
-            self._copy_button = copy_button
-
-            report_button = Gtk.Button(label=context.text.UI.REPORT_ERROR_BUTTON_LABEL)
-            report_button.connect(
-                "clicked", self._report_error_to_github, error_details
-            )
-            self.get_action_area().pack_start(report_button, False, False, 0)
-            report_button.show()
-
-        self.add_button(context.text.UI.OK_BUTTON_LABEL, Gtk.ResponseType.OK)
+        self.box = Gtk.VBox(spacing=8)
+        self.get_content_area().pack_start(self.box, True, True, 0)
 
         self.connect("response", self._on_response)
 
-        self._setup_ui(message, error_details, width, height)
-
-        self.set_default_response(Gtk.ResponseType.OK)
-        self.get_widget_for_response(Gtk.ResponseType.OK).grab_focus()
-
-    def _setup_ui(
-        self, message: str, error_details: str, width: int, height: int
-    ) -> None:
-        """Set up the dialog UI components.
+    def _add_label(self, markup: str) -> Gtk.Label:
+        """Add a left aligned label that wraps.
 
         Args:
-            message: Main error message to display.
-            error_details: Detailed error information for expandable section.
-            width: Dialog window width in pixels.
-            height: Dialog window height in pixels.
+            markup: Pango markup to show.
 
         Returns:
-            None
+            Gtk.Label: The new label.
         """
-        self.box = Gtk.VBox(spacing=8)
+        label = self._create_label(markup)
+        self.box.pack_start(label, False, False, 0)
 
-        self.label = Gtk.Label()
-        self.label.set_markup(
-            f"<span weight='bold'>{GLib.markup_escape_text(message)}</span>"
+        return label
+
+    @staticmethod
+    def _create_label(markup: str) -> Gtk.Label:
+        """Create a left aligned label that wraps, even inside a long file name.
+
+        Args:
+            markup: Pango markup to show.
+
+        Returns:
+            Gtk.Label: The new label.
+        """
+        label = Gtk.Label()
+        label.set_markup(markup)
+        label.set_margin_top(8)
+        label.set_margin_start(8)
+        label.set_margin_end(8)
+        label.set_xalign(0)
+        label.set_line_wrap(True)
+        label.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
+
+        return label
+
+    def _add_heading(self, heading: str) -> None:
+        """Add the larger first line of the window.
+
+        Args:
+            heading: Plain text of the line.
+        """
+        self._add_label(
+            f"<span weight='bold' size='large'>{GLib.markup_escape_text(heading)}</span>"
         )
-        self.label.set_margin_top(8)
-        self.label.set_margin_start(8)
-        self.label.set_margin_end(8)
-        self.label.set_halign(Gtk.Align.START)
-        self.label.set_line_wrap(True)
-        self.box.pack_start(self.label, False, False, 0)
 
-        if error_details:
-            self._add_error_details(error_details, message)
-
-        self.get_content_area().add(self.box)
-        self.set_default_size(width, height)
-        self.show_all()
-
-    def _add_error_details(self, error_details: str, message: str) -> None:
-        """Add expandable error details section to the dialog.
-
-        Creates an expandable section containing a label with the detailed
-        error information and copy confirmation label.
+    def _add_action_button(
+        self, label: str, handler: Callable[[Gtk.Button, str], None], content: str
+    ) -> Gtk.Button:
+        """Add a button that leaves the window open.
 
         Args:
-            error_details: Detailed error information to display.
-            message: Main error message, which names the section.
+            label: Button text, with ``_`` before its Alt shortcut letter.
+            handler: Called with the button and the content on a click.
+            content: Text the handler works on.
 
         Returns:
-            None
+            Gtk.Button: The new button.
         """
-        expander = Gtk.Expander()
-        expander.set_expanded(True)
-        expander.get_accessible().set_name(message)
+        button = Gtk.Button(label=label, use_underline=True)
+        button.connect("clicked", handler, content)
+        self.get_action_area().pack_start(button, False, False, 0)
+        button.show()
+
+        return button
+
+    def _create_text_view(self, content: str, accessible_name: str) -> Gtk.TextView:
+        """Create a wrapped text the user can select but not change.
+
+        Args:
+            content: Text to show.
+            accessible_name: What a screen reader calls the text.
+
+        Returns:
+            Gtk.TextView: The new text view.
+        """
+        text_view = Gtk.TextView()
+        text_buffer = text_view.get_buffer()
+        text_buffer.set_text(content)
+        # The cursor is left at the end, where a screen reader would start.
+        text_buffer.place_cursor(text_buffer.get_start_iter())
+        text_view.get_accessible().set_name(accessible_name)
+        text_view.set_editable(False)
+        text_view.set_accepts_tab(False)
+        text_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+        text_view.set_left_margin(8)
+        text_view.set_right_margin(8)
+        text_view.set_top_margin(8)
+        text_view.set_bottom_margin(8)
+
+        return text_view
+
+    def _add_details(self, details: str, expanded: bool, min_height: int) -> None:
+        """Add the technical details in a section that can be closed.
+
+        Args:
+            details: Text of the section.
+            expanded: Whether the section starts open.
+            min_height: Smallest height of the open section in pixels.
+        """
+        section_label = self.text.UI.TECHNICAL_DETAILS_LABEL
+
+        expander = Gtk.Expander(label=section_label)
+        expander.set_expanded(expanded)
         expander.set_margin_start(8)
         expander.set_margin_end(8)
-        expander.set_margin_top(0)
         expander.set_margin_bottom(8)
 
-        details_container = Gtk.VBox(spacing=8)
-        details_container.set_margin_top(8)
-
-        details_label = Gtk.Label()
-        escaped_details = GLib.markup_escape_text(error_details)
-        details_label.set_markup(escaped_details)
-        details_label.set_halign(Gtk.Align.START)
-        details_label.set_valign(Gtk.Align.START)
-        details_label.set_line_wrap(True)
-        details_label.set_selectable(True)
-        details_label.set_margin_start(8)
-        details_label.set_margin_end(8)
-        details_label.set_margin_top(8)
-        details_label.set_margin_bottom(8)
+        # A label would lay out the whole text at once, which freezes the window
+        # for a long batch of errors. A text view does only the visible part.
+        details_view = self._create_text_view(details, section_label)
 
         scrolled_window = Gtk.ScrolledWindow()
         scrolled_window.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
-        scrolled_window.set_min_content_height(256)
-        scrolled_window.add(details_label)
-        details_container.pack_start(scrolled_window, True, True, 0)
+        scrolled_window.set_min_content_height(min_height)
+        scrolled_window.set_margin_top(8)
+        scrolled_window.set_can_focus(False)
+        scrolled_window.set_vexpand(True)
+        scrolled_window.add(details_view)
 
-        self.copy_confirmation = Gtk.Label()
-        self.copy_confirmation.set_markup(
-            f"<i>{GLib.markup_escape_text(self._copy_confirmation_message)}</i>"
+        # Tab would otherwise reach the text while the section is closed.
+        details_view.set_can_focus(expanded)
+        expander.connect(
+            "notify::expanded",
+            lambda *_: details_view.set_can_focus(expander.get_expanded()),
         )
-        self.copy_confirmation.set_halign(Gtk.Align.START)
-        self.copy_confirmation.set_margin_start(8)
-        self.copy_confirmation.set_no_show_all(True)
-        details_container.pack_start(self.copy_confirmation, False, False, 0)
 
-        expander.add(details_container)
+        expander.add(scrolled_window)
         self.box.pack_start(expander, True, True, 0)
 
-    def _copy_error_to_clipboard(self, button, error_details: str) -> None:
-        """Copy error details to the system clipboard.
-
-        Attempts to copy the error details to clipboard with persistence.
-        Shows a confirmation message that auto-hides after 3 seconds.
-        Falls back to basic clipboard functionality if advanced features fail.
+    def _add_copy_confirmation(self, message: str) -> None:
+        """Add the label that appears once something was copied.
 
         Args:
-            button: The button that triggered this action (unused).
-            error_details: Error details text to copy to clipboard.
-
-        Returns:
-            None
+            message: Text of the label.
         """
-        self.logger.debug(
-            "Copying error details to clipboard ({} chars)", len(error_details)
-        )
+        self.copy_confirmation = Gtk.Label(label=message)
+        self.copy_confirmation.set_xalign(0)
+        self.copy_confirmation.set_line_wrap(True)
+        self.copy_confirmation.set_margin_start(8)
+        self.copy_confirmation.set_margin_end(8)
+        self.copy_confirmation.set_no_show_all(True)
+        self.box.pack_start(self.copy_confirmation, False, False, 0)
+
+    def _copy_to_clipboard(self, button: Gtk.Button, content: str) -> None:
+        """Copy a text to the system clipboard and say so.
+
+        Args:
+            button: The button that was clicked (unused).
+            content: Text to copy.
+        """
+        self.logger.debug("Copying to clipboard ({} chars)", len(content))
         try:
             clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-            clipboard.set_text(error_details, -1)
+            clipboard.set_text(content, -1)
             clipboard.store()
-
-            if hasattr(self, "copy_confirmation"):
-                self.copy_confirmation.show()
-
-                def hide_confirmation() -> bool:
-                    if hasattr(self, "copy_confirmation"):
-                        self.copy_confirmation.hide()
-                    return False
-
-                GLib.timeout_add(3000, hide_confirmation)
-            self.logger.debug("Error details copied to clipboard successfully")
-
         except Exception:
             self.logger.warning("Advanced clipboard copy failed, using basic copy")
             clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
-            clipboard.set_text(error_details, -1)
+            clipboard.set_text(content, -1)
+
+        self.copy_confirmation.show()
+        self._announce(self.copy_confirmation)
+
+    def _announce(self, label: Gtk.Label) -> None:
+        """Have a screen reader read a label that has just appeared.
+
+        Args:
+            label: The label to read.
+        """
+        try:
+            label.get_accessible().emit("announcement", label.get_text())
+        except TypeError:
+            self.logger.debug("This version of ATK has no announcements")
+
+    def _add_error_buttons(self, error_details: str) -> None:
+        """Add the buttons that copy and report an error.
+
+        Args:
+            error_details: Text to copy.
+        """
+        self._add_copy_confirmation(self.text.UI.ERROR_DETAILS_COPIED_MESSAGE)
+        self._add_action_button(
+            self.text.UI.COPY_ERROR_BUTTON_LABEL,
+            self._copy_to_clipboard,
+            error_details,
+        )
+        self._add_action_button(
+            self.text.UI.REPORT_ERROR_BUTTON_LABEL,
+            self._report_error_to_github,
+            error_details,
+        )
 
     def _report_error_to_github(self, button, error_details: str) -> None:
         """Open GitHub issues page for error reporting.
@@ -496,6 +510,57 @@ class _ErrorDialog(Gtk.Dialog):
             self.destroy()
 
 
+class _ErrorDialog(_DetailsDialog):
+    """Error dialog with a details section and buttons to copy and report it.
+
+    Attributes:
+        label: Label widget displaying the main error message.
+    """
+
+    def __init__(
+        self,
+        context: AppContext,
+        message: str,
+        error_details: str = "",
+        width: int = 400,
+        height: int = 152,
+        **kwargs,
+    ):
+        """Initialize the enhanced error dialog.
+
+        Args:
+            context: Application services.
+            message: Main error message to display (plain text).
+            error_details: Detailed error information for expandable section.
+            width: Dialog window width in pixels.
+            height: Dialog window height in pixels.
+            **kwargs: Additional arguments passed to Gtk.Dialog constructor.
+
+        Returns:
+            None
+        """
+        context.logger.debug(
+            "Initializing error dialog with message: {}",
+            message[:50] + "..." if len(message) > 50 else message,
+        )
+        super().__init__(context, width, height, **kwargs)
+
+        self.label = self._add_label(
+            f"<span weight='bold'>{GLib.markup_escape_text(message)}</span>"
+        )
+
+        if error_details:
+            self._add_details(
+                error_details, expanded=True, min_height=ERROR_DETAILS_HEIGHT
+            )
+            self._add_error_buttons(error_details)
+
+        self.add_button(self.text.UI.OK_BUTTON_LABEL, Gtk.ResponseType.OK)
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.show_all()
+        self.get_widget_for_response(Gtk.ResponseType.OK).grab_focus()
+
+
 class ErrorDialogWindow(DialogWindow):
     """Dialog window wrapper for error display.
 
@@ -512,9 +577,6 @@ class ErrorDialogWindow(DialogWindow):
         context: AppContext,
         message: str,
         error_details: str = "",
-        copy_content: str = "",
-        copy_button_label: str = "",
-        copy_confirmation_message: str = "",
         width: int = 600,
         height: int = 400,
         **kwargs,
@@ -525,9 +587,6 @@ class ErrorDialogWindow(DialogWindow):
             context: Application services.
             message: Main error message to display (plain text).
             error_details: Detailed error information for expandable section.
-            copy_content: Content to copy to clipboard (defaults to error_details).
-            copy_button_label: Custom label for copy button.
-            copy_confirmation_message: Message shown after successful copy.
             width: Dialog window width in pixels.
             height: Dialog window height in pixels.
             **kwargs: Additional arguments passed to DialogWindow constructor.
@@ -541,9 +600,249 @@ class ErrorDialogWindow(DialogWindow):
             context,
             message=message,
             error_details=error_details,
+            width=width,
+            height=height,
+        )
+
+
+class _ConversionErrorDialog(_DetailsDialog):
+    """Says which file could not be converted, why, and what to try."""
+
+    def __init__(
+        self,
+        context: AppContext,
+        file_name: str,
+        target_format: str,
+        summary: str,
+        details: str,
+        copy_content: str,
+        width: int,
+        height: int,
+        **kwargs,
+    ):
+        """Initialize the dialog.
+
+        Args:
+            context: Application services.
+            file_name: Name of the file that was not converted.
+            target_format: Format it should have been converted to.
+            summary: The few lines that explain the error, empty if unknown.
+            details: What the window does not show above, empty if nothing.
+            copy_content: Whole report, for the copy button.
+            width: Dialog window width in pixels.
+            height: Dialog window height in pixels.
+            **kwargs: Additional arguments passed to Gtk.Dialog constructor.
+        """
+        super().__init__(context, width, height, **kwargs)
+        messages = self.text.Errors
+
+        self._add_heading(
+            messages.CONVERSION_ERROR_HEADING.format(format=target_format)
+        )
+        for paragraph in (
+            messages.CONVERSION_ERROR_FILE.format(file=file_name),
+            messages.CONVERSION_ERROR_HINT,
+        ):
+            self._add_label(GLib.markup_escape_text(paragraph))
+
+        if summary:
+            self._add_summary(summary)
+
+        if details:
+            self._add_details(details, expanded=False, min_height=CLOSED_DETAILS_HEIGHT)
+        self._add_error_buttons(copy_content)
+
+        self.add_button(self.text.UI.CLOSE_BUTTON_LABEL, Gtk.ResponseType.OK)
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.show_all()
+        self.get_widget_for_response(Gtk.ResponseType.OK).grab_focus()
+
+    def _add_summary(self, summary: str) -> None:
+        """Add the explanation of the error in a box of its own.
+
+        It is a label because a screen reader reads those as the window opens.
+
+        Args:
+            summary: The few lines that explain the error.
+        """
+        self._add_label(
+            GLib.markup_escape_text(self.text.Errors.CONVERSION_ERROR_SUMMARY_LABEL)
+        )
+
+        summary_label = self._create_label(GLib.markup_escape_text(summary))
+        summary_label.set_margin_bottom(8)
+
+        summary_frame = Gtk.Frame()
+        summary_frame.set_margin_start(8)
+        summary_frame.set_margin_end(8)
+        summary_frame.add(summary_label)
+        self.box.pack_start(summary_frame, False, False, 0)
+
+
+class ConversionErrorDialogWindow(DialogWindow):
+    """Dialog window wrapper for a file that could not be converted.
+
+    Attributes:
+        dialog: Internal _ConversionErrorDialog instance.
+    """
+
+    def __init__(
+        self,
+        context: AppContext,
+        file_name: str,
+        target_format: str,
+        summary: str = "",
+        details: str = "",
+        copy_content: str = "",
+        width: int = 600,
+        height: int = 152,
+        **kwargs,
+    ):
+        """Initialize the conversion error window.
+
+        Args:
+            context: Application services.
+            file_name: Name of the file that was not converted.
+            target_format: Format it should have been converted to.
+            summary: The few lines that explain the error, empty if unknown.
+            details: What the window does not show above, empty if nothing.
+            copy_content: Whole report, for the copy button.
+            width: Dialog window width in pixels.
+            height: Dialog window height in pixels.
+            **kwargs: Additional arguments passed to DialogWindow constructor.
+        """
+        context.logger.debug("Creating conversion error window")
+        super().__init__(context, **kwargs)
+        self.dialog = _ConversionErrorDialog(
+            context,
+            file_name=file_name,
+            target_format=target_format,
+            summary=summary,
+            details=details,
             copy_content=copy_content,
-            copy_button_label=copy_button_label,
-            copy_confirmation_message=copy_confirmation_message,
+            width=width,
+            height=height,
+        )
+
+
+class _MissingToolDialog(_DetailsDialog):
+    """Explains step by step how to install the tools a conversion needs."""
+
+    def __init__(
+        self,
+        context: AppContext,
+        tools: Sequence[str],
+        install_command: str,
+        manual_hints: Sequence[str],
+        details: str,
+        width: int,
+        height: int,
+        **kwargs,
+    ):
+        """Initialize the dialog.
+
+        Args:
+            context: Application services.
+            tools: Names of the missing tools.
+            install_command: Command that installs them, empty if none is known.
+            manual_hints: One message per tool without an install command.
+            details: Text of the technical details section.
+            width: Dialog window width in pixels.
+            height: Dialog window height in pixels.
+            **kwargs: Additional arguments passed to Gtk.Dialog constructor.
+        """
+        super().__init__(context, width, height, **kwargs)
+        messages = self.text.Errors
+
+        heading = messages.MISSING_TOOL_HEADING.format(tools=", ".join(tools))
+        self._add_heading(heading)
+        for paragraph in (messages.MISSING_TOOL_EXPLANATION, *manual_hints):
+            self._add_label(GLib.markup_escape_text(paragraph))
+
+        copy_button = None
+        if install_command:
+            self._add_steps(install_command)
+            copy_button = self._add_action_button(
+                self.text.UI.COPY_COMMAND_BUTTON_LABEL,
+                self._copy_to_clipboard,
+                install_command,
+            )
+            copy_button.get_accessible().set_description(install_command)
+
+        self._add_details(details, expanded=False, min_height=CLOSED_DETAILS_HEIGHT)
+
+        self.add_button(self.text.UI.CLOSE_BUTTON_LABEL, Gtk.ResponseType.OK)
+        self.set_default_response(Gtk.ResponseType.OK)
+        self.show_all()
+
+        first_button = copy_button or self.get_widget_for_response(Gtk.ResponseType.OK)
+        first_button.grab_focus()
+
+    def _add_steps(self, install_command: str) -> None:
+        """Add the numbered steps, with the command in a box of its own.
+
+        Args:
+            install_command: Command that installs the missing tools.
+        """
+        messages = self.text.Errors
+
+        self._add_label(GLib.markup_escape_text(messages.MISSING_TOOL_COPY_STEP))
+
+        command_view = self._create_text_view(
+            install_command, messages.INSTALL_COMMAND_NAME
+        )
+        command_view.set_monospace(True)
+
+        command_frame = Gtk.Frame()
+        command_frame.set_margin_start(8)
+        command_frame.set_margin_end(8)
+        command_frame.add(command_view)
+        self.box.pack_start(command_frame, False, False, 0)
+
+        self._add_copy_confirmation(self.text.UI.INSTALL_COMMAND_COPIED_MESSAGE)
+
+        for step in (messages.MISSING_TOOL_RUN_STEP, messages.MISSING_TOOL_RETRY_STEP):
+            self._add_label(GLib.markup_escape_text(step))
+
+
+class MissingToolDialogWindow(DialogWindow):
+    """Dialog window wrapper for missing tools.
+
+    Attributes:
+        dialog: Internal _MissingToolDialog instance.
+    """
+
+    def __init__(
+        self,
+        context: AppContext,
+        tools: Sequence[str],
+        install_command: str = "",
+        manual_hints: Sequence[str] = (),
+        details: str = "",
+        width: int = 600,
+        height: int = 152,
+        **kwargs,
+    ):
+        """Initialize the missing tool window.
+
+        Args:
+            context: Application services.
+            tools: Names of the missing tools.
+            install_command: Command that installs them, empty if none is known.
+            manual_hints: One message per tool without an install command.
+            details: Text of the technical details section.
+            width: Dialog window width in pixels.
+            height: Dialog window height in pixels.
+            **kwargs: Additional arguments passed to DialogWindow constructor.
+        """
+        context.logger.debug("Creating missing tool window for: {}", tools)
+        super().__init__(context, **kwargs)
+        self.dialog = _MissingToolDialog(
+            context,
+            tools=tools,
+            install_command=install_command,
+            manual_hints=manual_hints,
+            details=details,
             width=width,
             height=height,
         )

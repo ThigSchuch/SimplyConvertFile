@@ -6,12 +6,14 @@ import importlib.util
 import inspect
 import locale
 import os
+import shutil
 import string
 import struct
 import subprocess
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -25,6 +27,7 @@ text_module = importlib.import_module("simplyconvertfile.utils.text")
 TEXT_SOURCE = Path(text_module.__file__)
 SOURCE_ROOT = TEXT_SOURCE.parent.parent
 PACKAGE_PO_DIR = str(SOURCE_ROOT / "po")
+PO_FILES = sorted((SOURCE_ROOT / "po").glob("*.po"))
 SYSTEM_LOCALE_DIR = "/usr/share/locale"
 EXPECTED_GROUPS = {
     "UI",
@@ -523,6 +526,39 @@ class TestTranslateMarker:
         assert text_module._("Cancel") == "Cancel"
 
 
+class TestShippedTranslations:
+    """The catalogues that come with the application."""
+
+    @pytest.mark.skipif(shutil.which("msgfmt") is None, reason="needs msgfmt")
+    @pytest.mark.parametrize("po_file", PO_FILES, ids=lambda po_file: po_file.stem)
+    def test_error_window_buttons_have_their_own_shortcut(
+        self, po_file: Path, tmp_path: Path
+    ) -> None:
+        """Every button of a window answers to a different Alt+letter."""
+        mo_file = tmp_path / "messages.mo"
+        subprocess.run(["msgfmt", "-o", str(mo_file), str(po_file)], check=True)
+        with mo_file.open("rb") as catalogue:
+            buttons = Text(translate=gettext.GNUTranslations(catalogue).gettext).UI
+
+        windows = [
+            [
+                buttons.COPY_ERROR_BUTTON_LABEL,
+                buttons.REPORT_ERROR_BUTTON_LABEL,
+                buttons.OK_BUTTON_LABEL,
+            ],
+            [
+                buttons.COPY_ERROR_BUTTON_LABEL,
+                buttons.REPORT_ERROR_BUTTON_LABEL,
+                buttons.CLOSE_BUTTON_LABEL,
+            ],
+            [buttons.COPY_COMMAND_BUTTON_LABEL, buttons.CLOSE_BUTTON_LABEL],
+        ]
+        for labels in windows:
+            letters = [label.partition("_")[2][:1].lower() for label in labels]
+            assert all(letter.isalpha() for letter in letters), labels
+            assert len(set(letters)) == len(labels), labels
+
+
 class TestTextTranslation:
     """``Text`` translates its constants when an instance is created."""
 
@@ -565,7 +601,7 @@ class TestTextTranslation:
     def test_constants_use_the_given_catalogue(self, translated: Text) -> None:
         """Strings found in the catalogue are translated, the rest stay English."""
         assert translated.UI.CANCEL_BUTTON_LABEL == "Abbrechen"
-        assert translated.UI.OK_BUTTON_LABEL == "OK"
+        assert translated.UI.OK_BUTTON_LABEL == "_OK"
 
     def test_translated_link_message_is_filled_with_the_url(
         self, translated: Text
@@ -616,6 +652,17 @@ class TestTextTranslation:
         monkeypatch.setenv("LANGUAGE", "xx")
 
         assert Text().UI.CANCEL_BUTTON_LABEL == "Abbrechen"
+
+    def test_the_catalogue_is_searched_once(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """Every message is translated with the same catalogue."""
+        find_catalogue = MagicMock(name="find", side_effect=gettext.find)
+        monkeypatch.setattr(gettext, "find", find_catalogue)
+
+        Text()
+
+        find_catalogue.assert_called_once()
 
     def test_default_translation_keeps_english_for_other_languages(
         self,

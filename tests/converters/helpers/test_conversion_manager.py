@@ -14,6 +14,7 @@ from converters.support import (
     run_with_deadline,
 )
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers import conversion_manager as manager_module
 from simplyconvertfile.converters.helpers.commands import Step, split_steps, tokenize
@@ -111,8 +112,8 @@ def limited_path(
 
 
 @pytest.fixture
-def error_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
-    """Replace ``ErrorDialogWindow`` where the manager builds it.
+def missing_tool_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
+    """Replace ``MissingToolDialogWindow`` where the manager builds it.
 
     Args:
         monkeypatch: Pytest fixture used to patch the module attribute.
@@ -120,8 +121,8 @@ def error_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     Returns:
         MagicMock: Mock standing in for the dialog class.
     """
-    dialog_class = MagicMock(name="ErrorDialogWindow")
-    monkeypatch.setattr(manager_module, "ErrorDialogWindow", dialog_class)
+    dialog_class = MagicMock(name="MissingToolDialogWindow")
+    monkeypatch.setattr(ui, "MissingToolDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -137,7 +138,7 @@ def dangerous_dialog(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """
     dialog_class = MagicMock(name="DangerousCommandDialogWindow")
     dialog_class.return_value.run.return_value = True
-    monkeypatch.setattr(manager_module, "DangerousCommandDialogWindow", dialog_class)
+    monkeypatch.setattr(ui, "DangerousCommandDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -149,7 +150,7 @@ def immediate_idle_add(monkeypatch: pytest.MonkeyPatch) -> None:
         monkeypatch: Pytest fixture used to patch the module attribute.
     """
     glib = SimpleNamespace(idle_add=lambda function, *args: function(*args))
-    monkeypatch.setattr(manager_module, "GLib", glib)
+    monkeypatch.setattr(ui, "GLib", glib)
 
 
 @pytest.fixture
@@ -174,7 +175,7 @@ def threaded_idle_add(monkeypatch: pytest.MonkeyPatch) -> None:
         threading.Thread(target=run_later, daemon=True).start()
         return 1
 
-    monkeypatch.setattr(manager_module, "GLib", SimpleNamespace(idle_add=idle_add))
+    monkeypatch.setattr(ui, "GLib", SimpleNamespace(idle_add=idle_add))
 
 
 @pytest.fixture
@@ -731,9 +732,15 @@ class TestDangerousCommandConfirmation:
         assert time.monotonic() - started >= 0.04
 
     def test_failing_dialog_does_not_block_the_worker_forever(
-        self, dangerous_dialog: MagicMock, threaded_idle_add: None, context: AppContext
+        self,
+        dangerous_dialog: MagicMock,
+        threaded_idle_add: None,
+        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
     ) -> None:
         """If the dialog cannot be shown the command must simply not run."""
+        log_error = MagicMock(name="error")
+        monkeypatch.setattr(context.logger, "error", log_error)
         dangerous_dialog.side_effect = RuntimeError("no display")
         confirm = ConversionManager(context)._create_dangerous_command_confirm_fn()
 
@@ -741,6 +748,7 @@ class TestDangerousCommandConfirmation:
 
         assert outcome.finished, "worker thread is blocked waiting for a dialog"
         assert outcome.value is False
+        assert log_error.call_args.args[-1] == "no display"
 
 
 class TestHandleCancellation:
@@ -811,31 +819,20 @@ class TestHandleConversionError:
 
 
 class TestShowMissingToolDialog:
-    """Dialog and notification for an uninstalled tool."""
+    """Window and notification for uninstalled tools."""
 
-    def test_batch_mode_does_nothing(
+    def test_user_is_notified_and_sees_the_install_command(
         self,
-        error_dialog: MagicMock,
+        limited_path: InstallTools,
+        missing_tool_dialog: MagicMock,
         send_notification_mock: MagicMock,
         context: AppContext,
     ) -> None:
-        """No notification and no dialog while converting in batch."""
-        ConversionManager(context, batch_mode=True).show_missing_tool_dialog(
-            "ffmpeg", "sudo apt install ffmpeg", batch_mode=True
-        )
+        """The window gets the tool, its command and the conversion command."""
+        limited_path()
 
-        error_dialog.assert_not_called()
-        send_notification_mock.assert_not_called()
-
-    def test_interactive_mode_notifies_and_shows_the_dialog(
-        self,
-        error_dialog: MagicMock,
-        send_notification_mock: MagicMock,
-        context: AppContext,
-    ) -> None:
-        """The dialog carries the install command and offers to copy it."""
         ConversionManager(context).show_missing_tool_dialog(
-            "ffmpeg", "sudo apt install ffmpeg"
+            [step("ffmpeg", "-i", "A.mp4", "A.mp3")], "ffmpeg -i A.mp4 A.mp3"
         )
 
         send_notification_mock.assert_called_once_with(
@@ -843,44 +840,75 @@ class TestShowMissingToolDialog:
             context.text.Notifications.MISSING_TOOL_MESSAGE.format(tool="ffmpeg"),
             "normal",
         )
-        error_dialog.assert_called_once_with(
+        missing_tool_dialog.assert_called_once_with(
             context,
-            message=context.text.Errors.MISSING_TOOL_MAIN_MESSAGE.format(tool="ffmpeg"),
-            error_details=context.text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
-                tool="ffmpeg", install_command="sudo apt install ffmpeg"
-            ),
-            copy_content="sudo apt install ffmpeg",
-            copy_button_label=context.text.UI.COPY_COMMAND_BUTTON_LABEL,
-            copy_confirmation_message=context.text.UI.INSTALL_COMMAND_COPIED_MESSAGE,
+            tools=["ffmpeg"],
+            install_command="sudo apt install ffmpeg",
+            manual_hints=[],
+            details="Conversion command:\nffmpeg -i A.mp4 A.mp3",
         )
-        error_dialog.return_value.run.assert_called_once_with()
+        window = missing_tool_dialog.return_value
+        window.run.assert_called_once_with()
+        window.destroy.assert_called_once_with()
 
-    def test_attempted_command_is_appended_to_the_details(
-        self, error_dialog: MagicMock, context: AppContext
+    def test_only_missing_tools_are_named(
+        self,
+        limited_path: InstallTools,
+        missing_tool_dialog: MagicMock,
+        context: AppContext,
     ) -> None:
-        """The command that would have run is shown below the instructions."""
+        """Tools with a command and tools without one are told apart."""
+        limited_path("7z")
+
         ConversionManager(context).show_missing_tool_dialog(
-            "ffmpeg",
-            "sudo apt install ffmpeg",
-            attempted_command="ffmpeg -i a.mp4 a.mp3",
+            [step("7z"), step("cd", "x"), step("ffmpeg"), step("mytool")], ""
         )
 
-        details = error_dialog.call_args.kwargs["error_details"]
-        assert details.endswith(
-            "\n\nCommand that would be executed:\nffmpeg -i a.mp4 a.mp3"
-        )
-        assert details.startswith("Missing Tool: ffmpeg")
+        options = missing_tool_dialog.call_args.kwargs
+        assert options["tools"] == ["ffmpeg", "mytool"]
+        assert options["install_command"] == "sudo apt install ffmpeg"
+        assert options["manual_hints"] == [
+            manual_install_hint("mytool", context=context)
+        ]
 
-    def test_without_an_attempted_command_nothing_is_appended(
-        self, error_dialog: MagicMock, context: AppContext
+    def test_several_commands_run_one_after_the_other(
+        self,
+        limited_path: InstallTools,
+        missing_tool_dialog: MagicMock,
+        context: AppContext,
     ) -> None:
-        """The details are only the translated template."""
+        """A password prompt must not swallow the next pasted line, and a
+        package is installed once however many tools it brings."""
+        limited_path()
+
         ConversionManager(context).show_missing_tool_dialog(
-            "ffmpeg", "sudo apt install ffmpeg"
+            [step("ffmpeg"), step("ffprobe"), step("pandoc")], ""
         )
 
-        details = error_dialog.call_args.kwargs["error_details"]
-        assert "Command that would be executed" not in details
+        assert missing_tool_dialog.call_args.kwargs["install_command"] == (
+            "sudo apt install ffmpeg &&\nsudo apt install pandoc"
+        )
+
+    def test_translated_messages_do_not_hide_the_tool(
+        self,
+        limited_path: InstallTools,
+        missing_tool_dialog: MagicMock,
+        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
+    ) -> None:
+        """The tool and its command never depend on the language."""
+        limited_path()
+        monkeypatch.setattr(
+            context.text.Errors,
+            "MISSING_TOOL_ERROR_DETAILS",
+            "Ferramenta: {tool}\nComando: {install_command}",
+        )
+
+        ConversionManager(context).show_missing_tool_dialog([step("ffmpeg")], "")
+
+        options = missing_tool_dialog.call_args.kwargs
+        assert options["tools"] == ["ffmpeg"]
+        assert options["install_command"] == "sudo apt install ffmpeg"
 
 
 @pytest.mark.parametrize("stem", list(AWKWARD_STEMS.values()), ids=list(AWKWARD_STEMS))

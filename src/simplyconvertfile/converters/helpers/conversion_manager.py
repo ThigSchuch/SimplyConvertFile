@@ -7,18 +7,14 @@ functionality extracted from the base converter.
 """
 
 import threading
-from typing import Callable, Optional, Sequence
+from typing import Callable, Dict, Optional, Sequence
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.execution import (
     CommandExecutionResult,
     CommandExecutor,
     ProgressManager,
-)
-from simplyconvertfile.ui import (
-    DangerousCommandDialogWindow,
-    ErrorDialogWindow,
-    GLib,
 )
 
 from .commands import Step
@@ -66,6 +62,7 @@ class ConversionManager:
                         which is then always refused.
         """
         self.context = context
+        self.logger = context.logger
         self.text = context.text
         self.settings_manager = context.settings
         self.dependencies = context.dependencies
@@ -170,7 +167,7 @@ class ConversionManager:
                             reason=reason, command=command_str
                         )
                     )
-                    user_confirmed[0] = DangerousCommandDialogWindow(
+                    user_confirmed[0] = ui.DangerousCommandDialogWindow(
                         self.context, message=message, command=command_str
                     ).run()
                 except Exception as error:
@@ -181,7 +178,7 @@ class ConversionManager:
                     result_event.set()
                 return False  # Don't repeat GLib.idle_add
 
-            GLib.idle_add(show_dialog)
+            ui.GLib.idle_add(show_dialog)
             result_event.wait()
             return user_confirmed[0]
 
@@ -242,15 +239,7 @@ class ConversionManager:
             >>> if error:
             ...     print(f"Missing tool: {error}")
         """
-        missing_tools = {}
-
-        for step in steps:
-            for tool_name in step.executables:
-                if tool_name in SHELL_BUILTINS or tool_name in missing_tools:
-                    continue
-                install_command = self.dependencies.get_install_instructions(tool_name)
-                if install_command:
-                    missing_tools[tool_name] = install_command
+        missing_tools = self._find_missing_tools(steps)
 
         if len(missing_tools) == 1:
             ((tool_name, install_command),) = missing_tools.items()
@@ -263,6 +252,27 @@ class ConversionManager:
             return "\n".join(error_parts)
 
         return None
+
+    def _find_missing_tools(self, steps: Sequence[Step]) -> Dict[str, str]:
+        """Find the tools of the steps that are not installed.
+
+        Args:
+            steps: The commands the conversion will run.
+
+        Returns:
+            Dict[str, str]: How to install each missing tool, by tool name.
+        """
+        missing_tools = {}
+
+        for step in steps:
+            for tool_name in step.executables:
+                if tool_name in SHELL_BUILTINS or tool_name in missing_tools:
+                    continue
+                instructions = self.dependencies.get_install_instructions(tool_name)
+                if instructions:
+                    missing_tools[tool_name] = instructions
+
+        return missing_tools
 
     def _format_missing_tool_error(self, tool_name: str, install_command: str) -> str:
         """Format error message for a missing tool dependency.
@@ -322,48 +332,35 @@ class ConversionManager:
         return error_message
 
     def show_missing_tool_dialog(
-        self,
-        tool_name: str,
-        install_command: str,
-        batch_mode: bool = False,
-        attempted_command: Optional[str] = None,
+        self, steps: Sequence[Step], attempted_command: str
     ) -> None:
-        """Show dialog for missing tool dependency with installation instructions.
-
-        Displays a user-friendly dialog explaining the missing dependency
-        and providing installation commands.
+        """Tell the user which tools to install before converting again.
 
         Args:
-            tool_name: Name of the missing tool.
-            install_command: Command to install the missing tool.
-            batch_mode: Whether in batch mode (affects dialog behavior).
-            attempted_command: Optional command that would be executed.
-
-        Examples:
-            >>> manager.show_missing_tool_dialog(
-            ...     "ffmpeg",
-            ...     "sudo apt install ffmpeg",
-            ...     attempted_command="ffmpeg -i input.mp4 output.mp3"
-            ... )
+            steps: The commands that could not run.
+            attempted_command: The same commands as text, for the details.
         """
-        if batch_mode:
-            return
+        install_commands = []
+        manual_hints = []
+        missing_tools = self._find_missing_tools(steps)
 
-        self.notification.notify_missing_dependency(tool_name)
+        for tool_name, instructions in missing_tools.items():
+            if self.dependencies.get_install_command(tool_name):
+                install_commands.append(instructions)
+            else:
+                manual_hints.append(instructions)
 
-        main_message = self.text.Errors.MISSING_TOOL_MAIN_MESSAGE.format(tool=tool_name)
-        error_details = self.text.Errors.MISSING_TOOL_ERROR_DETAILS.format(
-            tool=tool_name, install_command=install_command
-        )
+        self.notification.notify_missing_dependency(", ".join(missing_tools))
 
-        if attempted_command:
-            error_details += f"\n\nCommand that would be executed:\n{attempted_command}"
-
-        ErrorDialogWindow(
+        window = ui.MissingToolDialogWindow(
             self.context,
-            message=main_message,
-            error_details=error_details,
-            copy_content=install_command,
-            copy_button_label=self.text.UI.COPY_COMMAND_BUTTON_LABEL,
-            copy_confirmation_message=self.text.UI.INSTALL_COMMAND_COPIED_MESSAGE,
-        ).run()
+            tools=list(missing_tools),
+            # Two tools can come from the same package.
+            install_command=" &&\n".join(dict.fromkeys(install_commands)),
+            manual_hints=manual_hints,
+            details=self.text.Errors.CONVERSION_COMMAND_DETAILS.format(
+                command=attempted_command
+            ),
+        )
+        window.run()
+        window.destroy()

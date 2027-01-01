@@ -13,8 +13,10 @@ import pytest
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.ui import dialogs
 from simplyconvertfile.ui.dialogs import (
+    ConversionErrorDialogWindow,
     DangerousCommandDialogWindow,
     ErrorDialogWindow,
+    MissingToolDialogWindow,
     SelectDropdownDialogWindow,
 )
 
@@ -243,7 +245,7 @@ class TestSelectDropdownDialog:
         dialog = build_dropdown(context=context)
 
         dialog.add_buttons.assert_called_once_with(
-            "Cancel", fake_gtk.ResponseType.CANCEL, "OK", fake_gtk.ResponseType.OK
+            "Cancel", fake_gtk.ResponseType.CANCEL, "_OK", fake_gtk.ResponseType.OK
         )
 
     @pytest.mark.parametrize("empty_label", ["", None], ids=["empty", "none"])
@@ -254,7 +256,7 @@ class TestSelectDropdownDialog:
         dialog = build_dropdown(ok_button_label=empty_label, context=context)
 
         dialog.add_buttons.assert_called_once_with(
-            "Cancel", fake_gtk.ResponseType.CANCEL, "OK", fake_gtk.ResponseType.OK
+            "Cancel", fake_gtk.ResponseType.CANCEL, "_OK", fake_gtk.ResponseType.OK
         )
 
     def test_custom_ok_label_is_used(
@@ -387,7 +389,7 @@ class TestSelectDropdownDialogWindow:
 
         window.dialog.combo.set_active.assert_called_once_with(0)
         window.dialog.add_buttons.assert_called_once_with(
-            "Cancel", fake_gtk.ResponseType.CANCEL, "OK", fake_gtk.ResponseType.OK
+            "Cancel", fake_gtk.ResponseType.CANCEL, "_OK", fake_gtk.ResponseType.OK
         )
         window.dialog.set_default_size.assert_called_once_with(360, 120)
 
@@ -452,17 +454,18 @@ class TestErrorDialogWithoutDetails:
 
         assert created["Button"] == []
         assert created["Expander"] == []
-        assert "_copy_button" not in vars(dialog)
         assert "copy_confirmation" not in vars(dialog)
         dialog.get_action_area.assert_not_called()
-        dialog.add_button.assert_called_once_with("OK", fake_gtk.ResponseType.OK)
+        dialog.add_button.assert_called_once_with("_OK", fake_gtk.ResponseType.OK)
 
-    def test_dialog_is_modal_and_stays_on_top(self, context: AppContext) -> None:
-        """Errors cannot be missed or hidden behind other windows."""
+    def test_dialog_is_modal_but_does_not_cover_other_windows(
+        self, context: AppContext
+    ) -> None:
+        """The user can work in another window while the error is open."""
         dialog = build_error(context=context)
 
         dialog.set_modal.assert_called_once_with(True)
-        dialog.set_keep_above.assert_called_once_with(True)
+        dialog.set_keep_above.assert_not_called()
 
     def test_signals_are_connected(self, context: AppContext) -> None:
         """Response and key presses are routed to the dialog's own handlers."""
@@ -473,16 +476,14 @@ class TestErrorDialogWithoutDetails:
             call("response", dialog._on_response),
         ]
 
-    def test_message_label_is_bold_wrapped_text(
-        self, fake_gtk: ModuleType, context: AppContext
-    ) -> None:
+    def test_message_label_is_bold_wrapped_text(self, context: AppContext) -> None:
         """The message appears bold, left aligned and wrapped."""
         dialog = build_error(message="Conversion failed", context=context)
 
         dialog.label.set_markup.assert_called_once_with(
             "<span weight='bold'>Conversion failed</span>"
         )
-        dialog.label.set_halign.assert_called_once_with(fake_gtk.Align.START)
+        dialog.label.set_xalign.assert_called_once_with(0)
         dialog.label.set_line_wrap.assert_called_once_with(True)
         for margin_setter in (
             dialog.label.set_margin_top,
@@ -499,7 +500,8 @@ class TestErrorDialogWithoutDetails:
         assert dialog.box.pack_start.call_args_list == [
             call(dialog.label, False, False, 0)
         ]
-        dialog.get_content_area.return_value.add.assert_called_once_with(dialog.box)
+        content_area = dialog.get_content_area.return_value
+        content_area.pack_start.assert_called_once_with(dialog.box, True, True, 0)
         dialog.set_default_size.assert_called_once_with(500, 250)
         dialog.show_all.assert_called_once_with()
 
@@ -553,7 +555,9 @@ class TestErrorDialogWithDetails:
         Returns:
             Dict[str, List[SimpleNamespace]]: Records per widget class name.
         """
-        return record_widgets("Button", "Expander", "Label", "ScrolledWindow", "VBox")
+        return record_widgets(
+            "Button", "Expander", "ScrolledWindow", "TextView", "VBox"
+        )
 
     def test_copy_and_report_buttons_are_added_to_the_action_area(
         self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
@@ -563,10 +567,9 @@ class TestErrorDialogWithDetails:
 
         copy_button, report_button = (record.widget for record in widgets["Button"])
         assert [record.kwargs for record in widgets["Button"]] == [
-            {"label": "Copy Error"},
-            {"label": "Report Error"},
+            {"label": "_Copy Error", "use_underline": True},
+            {"label": "_Report Error", "use_underline": True},
         ]
-        assert dialog._copy_button is copy_button
         assert dialog.get_action_area.return_value.pack_start.call_args_list == [
             call(copy_button, False, False, 0),
             call(report_button, False, False, 0),
@@ -574,75 +577,54 @@ class TestErrorDialogWithDetails:
         copy_button.show.assert_called_once_with()
         report_button.show.assert_called_once_with()
 
-    def test_copy_button_copies_the_details_by_default(
+    def test_buttons_work_on_the_details(
         self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
     ) -> None:
-        """Without ``copy_content`` the details themselves are copied."""
+        """The details are what is copied and reported."""
         dialog = build_error(error_details=self.DETAILS, context=context)
 
         copy_button, report_button = (record.widget for record in widgets["Button"])
         copy_button.connect.assert_called_once_with(
-            "clicked", dialog._copy_error_to_clipboard, self.DETAILS
+            "clicked", dialog._copy_to_clipboard, self.DETAILS
         )
         report_button.connect.assert_called_once_with(
             "clicked", dialog._report_error_to_github, self.DETAILS
         )
 
-    def test_custom_copy_content_and_button_label(
-        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
-    ) -> None:
-        """A different text can be copied and the button relabelled."""
-        dialog = build_error(
-            error_details=self.DETAILS,
-            copy_content="sudo apt install ffmpeg",
-            copy_button_label="Copy Command",
-            context=context,
-        )
-
-        copy_button = widgets["Button"][0]
-        assert copy_button.kwargs == {"label": "Copy Command"}
-        copy_button.widget.connect.assert_called_once_with(
-            "clicked", dialog._copy_error_to_clipboard, "sudo apt install ffmpeg"
-        )
-
-    def test_report_button_label_is_fixed(
-        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
-    ) -> None:
-        """The report button always uses the standard label."""
-        build_error(
-            error_details=self.DETAILS, copy_button_label="Anything", context=context
-        )
-
-        assert widgets["Button"][1].kwargs == {"label": "Report Error"}
-
-    def test_details_are_in_an_expanded_scrolled_label(
+    def test_details_are_in_an_expanded_scrolled_text_view(
         self,
         widgets: Dict[str, List[SimpleNamespace]],
         fake_gtk: ModuleType,
         context: AppContext,
     ) -> None:
-        """The details sit in a selectable, wrapped label inside a scroll area."""
+        """The details sit in a wrapped, read-only text view in a scroll area."""
         dialog = build_error(error_details=self.DETAILS, context=context)
 
         expander = widgets["Expander"][0].widget
-        details_label = widgets["Label"][1].widget
+        details_view = widgets["TextView"][0].widget
         scrolled_window = widgets["ScrolledWindow"][0].widget
-        details_container = widgets["VBox"][1].widget
+        assert widgets["Expander"][0].kwargs == {"label": "Technical details"}
         expander.set_expanded.assert_called_once_with(True)
-        details_label.set_selectable.assert_called_once_with(True)
-        details_label.set_line_wrap.assert_called_once_with(True)
+        details_view.get_accessible.return_value.set_name.assert_called_once_with(
+            "Technical details"
+        )
+        details_view.set_editable.assert_called_once_with(False)
+        details_view.set_accepts_tab.assert_called_once_with(False)
+        text_buffer = details_view.get_buffer()
+        text_buffer.place_cursor.assert_called_once_with(text_buffer.get_start_iter())
+        details_view.set_wrap_mode.assert_called_once_with(fake_gtk.WrapMode.WORD_CHAR)
         scrolled_window.set_policy.assert_called_once_with(
             fake_gtk.PolicyType.AUTOMATIC, fake_gtk.PolicyType.AUTOMATIC
         )
         scrolled_window.set_min_content_height.assert_called_once_with(256)
-        scrolled_window.add.assert_called_once_with(details_label)
-        assert details_container.pack_start.call_args_list[0] == call(
-            scrolled_window, True, True, 0
-        )
-        expander.add.assert_called_once_with(details_container)
+        scrolled_window.set_can_focus.assert_called_once_with(False)
+        scrolled_window.set_vexpand.assert_called_once_with(True)
+        scrolled_window.add.assert_called_once_with(details_view)
+        expander.add.assert_called_once_with(scrolled_window)
         assert dialog.box.pack_start.call_args_list == [
             call(dialog.label, False, False, 0),
             call(expander, True, True, 0),
+            call(dialog.copy_confirmation, False, False, 0),
         ]
 
     @pytest.mark.parametrize(
@@ -655,20 +637,17 @@ class TestErrorDialogWithDetails:
         ],
         ids=["comparison", "angle-and-ampersand", "quotes", "markup-looking"],
     )
-    def test_details_are_escaped_before_display(
+    def test_details_are_displayed_literally(
         self,
         widgets: Dict[str, List[SimpleNamespace]],
-        parse_markup: Callable[[str], ElementTree.Element],
         details: str,
         context: AppContext,
     ) -> None:
         """Details are shown literally, never interpreted as markup."""
         build_error(error_details=details, context=context)
 
-        details_label = widgets["Label"][1].widget
-        root = parse_markup(details_label.set_markup.call_args.args[0])
-        assert list(root) == []
-        assert "".join(root.itertext()) == details
+        details_view = widgets["TextView"][0].widget
+        details_view.get_buffer().set_text.assert_called_once_with(details)
 
     def test_copy_confirmation_label_is_hidden_until_needed(
         self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
@@ -676,34 +655,10 @@ class TestErrorDialogWithDetails:
         """The confirmation exists, shows the default text and is not auto shown."""
         dialog = build_error(error_details=self.DETAILS, context=context)
 
-        dialog.copy_confirmation.set_markup.assert_called_once_with(
-            "<i>Error details copied to clipboard</i>"
-        )
+        assert dialog.copy_confirmation.init_kwargs == {
+            "label": "Error details copied to clipboard"
+        }
         dialog.copy_confirmation.set_no_show_all.assert_called_once_with(True)
-
-    def test_custom_confirmation_message(self, context: AppContext) -> None:
-        """A custom confirmation text replaces the default."""
-        dialog = build_error(
-            error_details=self.DETAILS,
-            copy_confirmation_message="Command copied",
-            context=context,
-        )
-
-        dialog.copy_confirmation.set_markup.assert_called_once_with(
-            "<i>Command copied</i>"
-        )
-
-    def test_confirmation_message_is_valid_markup_for_awkward_text(
-        self, shown_text: Callable[[MagicMock], str], context: AppContext
-    ) -> None:
-        """A caller supplied confirmation such as 'Saved & copied' must display."""
-        dialog = build_error(
-            error_details=self.DETAILS,
-            copy_confirmation_message="Saved & copied",
-            context=context,
-        )
-
-        assert shown_text(dialog.copy_confirmation) == "Saved & copied"
 
     def test_details_do_not_change_the_message_label(self, context: AppContext) -> None:
         """Details never leak into the bold message."""
@@ -725,64 +680,53 @@ class TestCopyToClipboard:
         """The text goes to the clipboard and is persisted for after exit."""
         dialog = build_error(error_details=self.DETAILS, context=context)
 
-        dialog._copy_error_to_clipboard(None, "text to copy")
+        dialog._copy_to_clipboard(None, "text to copy")
 
         fake_gtk.Clipboard.get.assert_called_once_with(fake_gdk.SELECTION_CLIPBOARD)
         clipboard = fake_gtk.Clipboard.get.return_value
         clipboard.set_text.assert_called_once_with("text to copy", -1)
         clipboard.store.assert_called_once_with()
 
-    def test_confirmation_is_shown_and_hidden_after_three_seconds(
+    def test_confirmation_is_shown_and_stays(
         self, fake_glib: ModuleType, context: AppContext
     ) -> None:
-        """The confirmation appears at once and a 3 s timer hides it again."""
+        """Nobody has to read the confirmation before it disappears."""
         dialog = build_error(error_details=self.DETAILS, context=context)
+        dialog.copy_confirmation.show.assert_not_called()
 
-        dialog._copy_error_to_clipboard(None, "text to copy")
+        dialog._copy_to_clipboard(None, "text to copy")
 
         dialog.copy_confirmation.show.assert_called_once_with()
-        fake_glib.timeout_add.assert_called_once()
-        delay, hide_confirmation = fake_glib.timeout_add.call_args.args
-        assert delay == 3000
         dialog.copy_confirmation.hide.assert_not_called()
-        assert hide_confirmation() is False
-        dialog.copy_confirmation.hide.assert_called_once_with()
-
-    def test_hide_timer_tolerates_a_vanished_confirmation_label(
-        self,
-        fake_glib: ModuleType,
-        strict_attributes: Callable[..., None],
-        context: AppContext,
-    ) -> None:
-        """The timer callback does nothing and stops if the label is gone."""
-        strict_attributes("copy_confirmation")
-        dialog = build_error(error_details=self.DETAILS, context=context)
-        dialog._copy_error_to_clipboard(None, "text to copy")
-        hide_confirmation = fake_glib.timeout_add.call_args.args[1]
-        del dialog.copy_confirmation
-
-        assert hide_confirmation() is False
-
-    def test_dialog_without_a_confirmation_label_still_copies(
-        self,
-        fake_gtk: ModuleType,
-        fake_glib: ModuleType,
-        strict_attributes: Callable[..., None],
-        context: AppContext,
-    ) -> None:
-        """No confirmation label means no confirmation and no timer."""
-        strict_attributes("copy_confirmation")
-        dialog = build_error(context=context)
-
-        dialog._copy_error_to_clipboard(None, "text to copy")
-
-        fake_gtk.Clipboard.get.return_value.set_text.assert_called_once_with(
-            "text to copy", -1
-        )
         fake_glib.timeout_add.assert_not_called()
 
+    def test_every_copy_is_announced_to_screen_readers(
+        self, context: AppContext
+    ) -> None:
+        """A second click is confirmed too, although the label is already there."""
+        dialog = build_error(error_details=self.DETAILS, context=context)
+        dialog.copy_confirmation.get_text.return_value = "Copied"
+
+        dialog._copy_to_clipboard(None, "text to copy")
+        dialog._copy_to_clipboard(None, "text to copy")
+
+        accessible = dialog.copy_confirmation.get_accessible.return_value
+        assert accessible.emit.call_args_list == [call("announcement", "Copied")] * 2
+
+    def test_old_atk_without_announcements_is_tolerated(
+        self, context: AppContext
+    ) -> None:
+        """The confirmation is still shown where nothing can be announced."""
+        dialog = build_error(error_details=self.DETAILS, context=context)
+        accessible = dialog.copy_confirmation.get_accessible.return_value
+        accessible.emit.side_effect = TypeError("unknown signal name: announcement")
+
+        dialog._copy_to_clipboard(None, "text to copy")
+
+        dialog.copy_confirmation.show.assert_called_once_with()
+
     def test_failure_to_store_falls_back_to_a_plain_copy(
-        self, fake_gtk: ModuleType, fake_glib: ModuleType, context: AppContext
+        self, fake_gtk: ModuleType, context: AppContext
     ) -> None:
         """If persisting fails, a second clipboard handle gets the text."""
         dialog = build_error(error_details=self.DETAILS, context=context)
@@ -791,11 +735,10 @@ class TestCopyToClipboard:
         plain_clipboard = MagicMock(name="plain-clipboard")
         fake_gtk.Clipboard.get.side_effect = [persisting_clipboard, plain_clipboard]
 
-        dialog._copy_error_to_clipboard(None, "text to copy")
+        dialog._copy_to_clipboard(None, "text to copy")
 
         plain_clipboard.set_text.assert_called_once_with("text to copy", -1)
-        dialog.copy_confirmation.show.assert_not_called()
-        fake_glib.timeout_add.assert_not_called()
+        dialog.copy_confirmation.show.assert_called_once_with()
 
     def test_failure_to_set_the_text_also_falls_back(
         self, fake_gtk: ModuleType, context: AppContext
@@ -807,7 +750,7 @@ class TestCopyToClipboard:
         second_clipboard = MagicMock(name="second-clipboard")
         fake_gtk.Clipboard.get.side_effect = [first_clipboard, second_clipboard]
 
-        dialog._copy_error_to_clipboard(None, "text to copy")
+        dialog._copy_to_clipboard(None, "text to copy")
 
         second_clipboard.set_text.assert_called_once_with("text to copy", -1)
 
@@ -983,36 +926,27 @@ class TestErrorDialogWindow:
         window.dialog.label.set_markup.assert_called_once_with(
             "<span weight='bold'>Something failed</span>"
         )
-        assert "_copy_button" not in vars(window.dialog)
 
     def test_options_reach_the_inner_dialog(
         self,
         record_widgets: Callable[..., Dict[str, List[SimpleNamespace]]],
         context: AppContext,
     ) -> None:
-        """Details, copy options and size are forwarded to ``_ErrorDialog``."""
-        created = record_widgets("Button")
+        """Details and size are forwarded to ``_ErrorDialog``."""
+        created = record_widgets("TextView")
 
         window = ErrorDialogWindow(
             context,
-            "Missing tool",
-            error_details="Install it",
-            copy_content="sudo apt install ffmpeg",
-            copy_button_label="Copy Command",
-            copy_confirmation_message="Command copied",
+            "Something failed",
+            error_details="Error: boom",
             width=700,
             height=500,
             title="Error",
         )
 
         assert window.init_kwargs == {"title": "Error"}
-        assert created["Button"][0].kwargs == {"label": "Copy Command"}
-        created["Button"][0].widget.connect.assert_called_once_with(
-            "clicked", window.dialog._copy_error_to_clipboard, "sudo apt install ffmpeg"
-        )
-        window.dialog.copy_confirmation.set_markup.assert_called_once_with(
-            "<i>Command copied</i>"
-        )
+        details_view = created["TextView"][0].widget
+        details_view.get_buffer().set_text.assert_called_once_with("Error: boom")
         window.dialog.set_default_size.assert_called_once_with(700, 500)
 
     def test_window_icon_is_loaded_through_the_base_class(
@@ -1028,6 +962,238 @@ class TestErrorDialogWindow:
     ) -> None:
         """Running returns the dialog response; destroying removes both widgets."""
         window = ErrorDialogWindow(context, "Something failed")
+        window.dialog.run.return_value = fake_gtk.ResponseType.OK
+
+        assert window.run() == fake_gtk.ResponseType.OK
+        window.destroy()
+
+        assert window.dialog.destroy_calls == 1
+        assert window.destroy_calls == 1
+
+
+def label_texts(widgets: Dict[str, List[SimpleNamespace]]) -> List[str]:
+    """Read the text of the labels in the order they were created.
+
+    Args:
+        widgets: Records of the created widgets.
+
+    Returns:
+        List[str]: Markup of each label that has some.
+    """
+    return [
+        record.widget.set_markup.call_args.args[0]
+        for record in widgets["Label"]
+        if record.widget.set_markup.called
+    ]
+
+
+class TestConversionErrorDialogWindow:
+    """The window for a file that could not be converted."""
+
+    @pytest.fixture
+    def widgets(
+        self, record_widgets: Callable[..., Dict[str, List[SimpleNamespace]]]
+    ) -> Dict[str, List[SimpleNamespace]]:
+        """Record the widgets the window creates.
+
+        Args:
+            record_widgets: Fixture that patches widget classes.
+
+        Returns:
+            Dict[str, List[SimpleNamespace]]: Records per widget class name.
+        """
+        return record_widgets("Button", "Expander", "Frame", "Label", "TextView")
+
+    def test_file_hint_and_error_are_shown_literally(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """File names and tool messages are never read as markup."""
+        ConversionErrorDialogWindow(context, "A&B.png", "SVG", summary="<boom>")
+
+        heading, *paragraphs = label_texts(widgets)
+        assert "Could not convert to SVG" in heading
+        assert paragraphs == [
+            "A&amp;B.png was not converted.",
+            context.text.Errors.CONVERSION_ERROR_HINT,
+            "What went wrong:",
+            "&lt;boom&gt;",
+        ]
+
+    def test_long_names_wrap_instead_of_widening_the_window(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """A name without spaces breaks between letters."""
+        ConversionErrorDialogWindow(context, "A" * 200, "SVG", summary="boom")
+
+        for record in widgets["Label"]:
+            if record.widget.set_markup.called:
+                record.widget.set_line_wrap_mode.assert_called_once_with(
+                    dialogs.Pango.WrapMode.WORD_CHAR
+                )
+
+    def test_unknown_error_leaves_the_box_out(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """No empty box, no label for it and no empty details."""
+        ConversionErrorDialogWindow(context, "A.png", "SVG")
+
+        assert widgets["Expander"] == []
+        assert widgets["Frame"] == []
+        assert "What went wrong:" not in label_texts(widgets)
+
+    def test_details_start_closed_and_everything_is_copied(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """Copying includes the error although the details do not repeat it."""
+        window = ConversionErrorDialogWindow(
+            context,
+            "A.png",
+            "SVG",
+            summary="boom",
+            details="vtracer A.png",
+            copy_content="boom\nvtracer A.png",
+        )
+
+        widgets["Expander"][0].widget.set_expanded.assert_called_once_with(False)
+        copy_button, report_button = (record.widget for record in widgets["Button"])
+        copy_button.connect.assert_called_once_with(
+            "clicked", window.dialog._copy_to_clipboard, "boom\nvtracer A.png"
+        )
+        report_button.connect.assert_called_once_with(
+            "clicked", window.dialog._report_error_to_github, "boom\nvtracer A.png"
+        )
+
+    def test_close_button_has_the_focus(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
+        """Enter dismisses the window."""
+        window = ConversionErrorDialogWindow(context, "A.png", "SVG")
+
+        window.dialog.add_button.assert_called_once_with(
+            "C_lose", fake_gtk.ResponseType.OK
+        )
+        close_button = window.dialog.get_widget_for_response.return_value
+        close_button.grab_focus.assert_called_once_with()
+
+
+class TestMissingToolDialogWindow:
+    """The window that explains how to install missing tools."""
+
+    COMMAND = "sudo apt install rar"
+
+    @pytest.fixture
+    def widgets(
+        self, record_widgets: Callable[..., Dict[str, List[SimpleNamespace]]]
+    ) -> Dict[str, List[SimpleNamespace]]:
+        """Record the widgets the window creates.
+
+        Args:
+            record_widgets: Fixture that patches widget classes.
+
+        Returns:
+            Dict[str, List[SimpleNamespace]]: Records per widget class name.
+        """
+        return record_widgets("Button", "Expander", "Label", "TextView")
+
+    def test_steps_are_shown_in_order(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """Heading, explanation and three numbered steps."""
+        MissingToolDialogWindow(context, ["rar"], install_command=self.COMMAND)
+
+        heading, explanation, *steps = label_texts(widgets)
+        assert "Install rar to continue" in heading
+        assert explanation == context.text.Errors.MISSING_TOOL_EXPLANATION
+        assert [step[:2] for step in steps] == ["1.", "2.", "3."]
+
+    def test_command_has_its_own_named_box(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """The command can be selected and a screen reader knows what it is."""
+        MissingToolDialogWindow(context, ["rar"], install_command=self.COMMAND)
+
+        command_view = widgets["TextView"][0].widget
+        command_view.get_buffer().set_text.assert_called_once_with(self.COMMAND)
+        command_view.set_editable.assert_called_once_with(False)
+        command_view.get_accessible.return_value.set_name.assert_called_once_with(
+            "Install command"
+        )
+
+    def test_copy_button_copies_the_command_and_has_the_focus(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """Copying is the first thing to do, and there is nothing to report."""
+        window = MissingToolDialogWindow(context, ["rar"], install_command=self.COMMAND)
+
+        (record,) = widgets["Button"]
+        assert record.kwargs == {"label": "_Copy Command", "use_underline": True}
+        record.widget.connect.assert_called_once_with(
+            "clicked", window.dialog._copy_to_clipboard, self.COMMAND
+        )
+        record.widget.grab_focus.assert_called_once_with()
+
+    def test_technical_details_start_closed(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """The conversion command is there for who wants it."""
+        MissingToolDialogWindow(
+            context, ["rar"], install_command=self.COMMAND, details="7z x A.7z"
+        )
+
+        (expander,) = widgets["Expander"]
+        assert expander.kwargs == {"label": "Technical details"}
+        expander.widget.set_expanded.assert_called_once_with(False)
+        details_view = widgets["TextView"][1].widget
+        details_view.get_buffer().set_text.assert_called_once_with("7z x A.7z")
+
+    def test_details_take_the_focus_only_while_open(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """Tab skips the text of a closed section."""
+        MissingToolDialogWindow(context, ["rar"], details="7z x A.7z")
+        expander = widgets["Expander"][0].widget
+        details_view = widgets["TextView"][0].widget
+        signal, on_toggled = expander.connect.call_args.args
+
+        assert signal == "notify::expanded"
+        details_view.set_can_focus.assert_called_once_with(False)
+        for is_open in (True, False):
+            expander.get_expanded.return_value = is_open
+            on_toggled(expander, None)
+            details_view.set_can_focus.assert_called_with(is_open)
+
+    def test_without_a_command_only_the_hint_is_shown(
+        self,
+        widgets: Dict[str, List[SimpleNamespace]],
+        fake_gtk: ModuleType,
+        context: AppContext,
+    ) -> None:
+        """No steps and no copy button, so the focus goes to the close button."""
+        window = MissingToolDialogWindow(
+            context, ["A"], manual_hints=["Please install <A> manually."]
+        )
+
+        assert label_texts(widgets)[2:] == ["Please install &lt;A&gt; manually."]
+        assert widgets["Button"] == []
+        window.dialog.add_button.assert_called_once_with(
+            "C_lose", fake_gtk.ResponseType.OK
+        )
+        close_button = window.dialog.get_widget_for_response.return_value
+        close_button.grab_focus.assert_called_once_with()
+
+    def test_every_tool_is_named_literally(
+        self, widgets: Dict[str, List[SimpleNamespace]], context: AppContext
+    ) -> None:
+        """Tool names come from the user's rules and may contain anything."""
+        MissingToolDialogWindow(context, ["A&B", "C"], install_command=self.COMMAND)
+
+        assert "Install A&amp;B, C to continue" in label_texts(widgets)[0]
+
+    def test_run_and_destroy_use_the_inner_dialog(
+        self, fake_gtk: ModuleType, context: AppContext
+    ) -> None:
+        """Running returns the dialog response; destroying removes both widgets."""
+        window = MissingToolDialogWindow(context, ["rar"])
         window.dialog.run.return_value = fake_gtk.ResponseType.OK
 
         assert window.run() == fake_gtk.ResponseType.OK
