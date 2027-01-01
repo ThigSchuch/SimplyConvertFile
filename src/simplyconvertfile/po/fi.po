@@ -34,20 +34,28 @@ msgstr ""
 "{file} muotoon {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Kopioi virhe"
+msgid "_Copy Error"
+msgstr "_Kopioi virhe"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Kopioi komento"
+msgid "_Copy Command"
+msgstr "_Kopioi komento"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Raportoi virhe"
+msgid "_Report Error"
+msgstr "_Raportoi virhe"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Sulje"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Tekniset tiedot"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -79,10 +87,6 @@ msgstr "Asennusohjeita ei ole saatavilla. Asenna '{dependency}' manuaalisesti."
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "useita tiedostoja valittu"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Valitse yksi tai useampi tiedosto muunnettavaksi."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -128,19 +132,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Ei-tuettu tiedostomuoto: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"Tiedostolla '{filename}' on ei-tuettu muoto ({extension}).\n"
-"\n"
-"Tätä muotoa ei tunnisteta muuntimessa tai vaaditut työkalut eivät ole "
-"asennettu järjestelmään."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -155,10 +146,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Prosessi jatkuu vain kelvollisten tiedostojen kanssa."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Muunnos epäonnistui."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -221,17 +208,6 @@ msgstr ""
 "Muunnetaan {current}/{total} tiedostoa muotoon {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Tulostuskansion luonti tai käyttö epäonnistui.\n"
-"\n"
-"Virhe: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -260,10 +236,75 @@ msgstr "Mallivirhe: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Vaadittu työkalu '{tool}' ei ole asennettu."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
-msgstr "Muunnostyökalu '{tool}' vaaditaan mutta ei löydy järjestelmästäsi."
+msgid "Install {tools} to continue"
+msgstr "Jatka asentamalla {tools}"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Tältä tietokoneelta puuttuu jotain, mitä tämä muunnos tarvitsee."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Kopioi tämä komento:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+"2. Avaa pääte, liitä komento (Ctrl+Shift+V) ja paina Enter. Sinulta "
+"saatetaan kysyä salasanaa."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Palaa takaisin ja muunna tiedosto uudelleen."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Asennuskomento"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Muuntaminen muotoon {format} epäonnistui"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "Tiedostoa {file} ei muunnettu."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Tarkista, että tiedosto avautuu normaalisti, ja yritä uudelleen tai valitse "
+"toinen muoto."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Mikä meni vikaan:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Tiedosto: {file}\n"
+"Muunnos: {source_format} → {target_format}\n"
+"Virhe: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Muunnoskomento:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -292,44 +333,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Odottamaton virhe tapahtui muunnoksen aikana."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Vaadittua työkalua ei löydy. Varmista, että kaikki vaaditut muunnostyökalut "
-"ovat asennettu (esim. ffmpeg, convert, jne.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Komentotulkin komennon suoritus epäonnistui.\n"
-"\n"
-"Virhe: {error}\n"
-"\n"
-"Komento: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Ketjutetun komennon suoritus epäonnistui.\n"
-"\n"
-"Virhe: {error}\n"
-"\n"
-"Komento: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -340,26 +343,6 @@ msgstr ""
 "Epäonnistuneet muunnokset:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Väliaikaiskansion luonti epäonnistui"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Väliaikaiskansio ei ole saatavilla"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Väliaikaiskansio ei ole olemassa"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Arkistomallia ei ole saatavilla asetuksissa"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Puretusta arkistosta ei löytynyt sisältöä"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -516,10 +499,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Puuttuva muunnostyökalu"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Vaarallinen komento estetty"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

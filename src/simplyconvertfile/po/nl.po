@@ -34,20 +34,28 @@ msgstr ""
 "{file} naar {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Fout kopiëren"
+msgid "_Copy Error"
+msgstr "Fout _kopiëren"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Opdracht kopiëren"
+msgid "_Copy Command"
+msgstr "Opdracht _kopiëren"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Fout melden"
+msgid "_Report Error"
+msgstr "Fout _melden"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Sluiten"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Technische details"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "meerdere bestanden geselecteerd"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Selecteer een of meer bestanden om te converteren."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Niet-ondersteund bestandsformaat: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"Het bestand '{filename}' heeft een niet-ondersteund formaat ({extension}).\n"
-"\n"
-"Dit formaat wordt niet herkend door de converter of de vereiste tools zijn "
-"niet geïnstalleerd op uw systeem."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Het proces gaat verder met alleen geldige bestanden."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Conversie mislukt."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "Converteren {current} van {total} bestanden naar {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Kan uitvoermap niet maken of openen.\n"
-"\n"
-"Fout: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -262,10 +238,75 @@ msgstr "Sjabloonfout: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Vereiste tool '{tool}' is niet geïnstalleerd."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
-msgstr "De conversietool '{tool}' is vereist maar niet gevonden op uw systeem."
+msgid "Install {tools} to continue"
+msgstr "Installeer {tools} om door te gaan"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Deze computer heeft niet alles wat deze conversie nodig heeft."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Kopieer deze opdracht:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+"2. Open de terminal, plak de opdracht (Ctrl+Shift+V) en druk op Enter. "
+"Mogelijk wordt om uw wachtwoord gevraagd."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Kom terug en converteer het bestand opnieuw."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Installatieopdracht"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Converteren naar {format} is mislukt"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} is niet geconverteerd."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Controleer of het bestand normaal opent en probeer het opnieuw of kies een "
+"ander formaat."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Wat er misging:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Bestand: {file}\n"
+"Conversie: {source_format} → {target_format}\n"
+"Fout: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Conversieopdracht:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -294,44 +335,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Er is een onverwachte fout opgetreden tijdens de conversie."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Vereiste tool niet gevonden. Zorg ervoor dat alle vereiste conversietools "
-"zijn geïnstalleerd (bijv. ffmpeg, convert, etc.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Uitvoering shellopdracht mislukt.\n"
-"\n"
-"Fout: {error}\n"
-"\n"
-"Opdracht: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Uitvoering gekoppelde opdracht mislukt.\n"
-"\n"
-"Fout: {error}\n"
-"\n"
-"Opdracht: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -342,26 +345,6 @@ msgstr ""
 "Mislukte conversies:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Kan tijdelijke map niet maken"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Tijdelijke map niet beschikbaar"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Tijdelijke map bestaat niet"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Geen archiefsjaboon beschikbaar in instellingen"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Geen inhoud gevonden in uitgepakt archief"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -519,10 +502,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Ontbrekende conversietool"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Gevaarlijk commando geblokkeerd"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

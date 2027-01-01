@@ -35,20 +35,28 @@ msgstr ""
 "{file} を {extension} に"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "エラーをコピー"
+msgid "_Copy Error"
+msgstr "エラーをコピー(_C)"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "コマンドをコピー"
+msgid "_Copy Command"
+msgstr "コマンドをコピー(_C)"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "エラーを報告"
+msgid "_Report Error"
+msgstr "エラーを報告(_R)"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "閉じる(_L)"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "技術的な詳細"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -82,10 +90,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "複数のファイルが選択されました"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "変換するファイルを選択してください。"
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -131,19 +135,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "サポートされていないファイル形式: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"ファイル '{filename}' はサポートされていない形式 ({extension}) です。\n"
-"\n"
-"この形式はコンバーターで認識されないか、必要なツールがシステムにインストール"
-"されていません。"
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -158,10 +149,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "プロセスは有効なファイルのみで続行されます。"
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "変換に失敗しました。"
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -224,17 +211,6 @@ msgstr ""
 "{total} ファイル中 {current} を {extension} に変換\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"出力ディレクトリの作成またはアクセスに失敗しました。\n"
-"\n"
-"エラー: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -263,10 +239,71 @@ msgstr "テンプレートエラー: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "必要なツール '{tool}' がインストールされていません。"
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
-msgstr "変換ツール '{tool}' が必要ですが見つかりません。"
+msgid "Install {tools} to continue"
+msgstr "続けるには {tools} をインストールしてください"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "このコンピューターには、この変換に必要なものが揃っていません。"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. このコマンドをコピーします:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr "2. 端末を開き、コマンドを貼り付けて (Ctrl+Shift+V)、Enter キーを押します。パスワードを求められることがあります。"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. ここに戻って、もう一度ファイルを変換します。"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "インストールコマンド"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "{format} に変換できませんでした"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} は変換されませんでした。"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr "ファイルが正常に開けることを確認してから、もう一度試すか、別の形式を選択してください。"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "発生した問題:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"ファイル: {file}\n"
+"変換: {source_format} → {target_format}\n"
+"エラー: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"変換コマンド:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +332,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "変換中に予期しないエラーが発生しました。"
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"必要なツールが見つかりません。すべての必要な変換ツールがインストールされてい"
-"ることを確認してください (例: ffmpeg, convert, etc.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"シェルコマンドの実行に失敗しました。\n"
-"\n"
-"エラー: {error}\n"
-"\n"
-"コマンド: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"チェーンコマンドの実行に失敗しました。\n"
-"\n"
-"エラー: {error}\n"
-"\n"
-"コマンド: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +342,6 @@ msgstr ""
 "失敗した変換:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "一時ディレクトリの作成に失敗しました"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "一時ディレクトリが利用できません"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "一時ディレクトリが存在しません"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "設定にアーカイブテンプレートがありません"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "抽出されたアーカイブに内容が見つかりません"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -519,10 +498,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "欠けている変換ツール"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "危険なコマンドがブロックされました"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

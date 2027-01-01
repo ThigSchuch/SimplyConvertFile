@@ -34,20 +34,28 @@ msgstr ""
 "{file} → {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Hiba Másolása"
+msgid "_Copy Error"
+msgstr "Hiba _Másolása"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Parancs Másolása"
+msgid "_Copy Command"
+msgstr "Parancs _Másolása"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Hiba Jelentése"
+msgid "_Report Error"
+msgstr "Hiba _Jelentése"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Bezárás"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Technikai részletek"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "több fájl kiválasztva"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Válasszon ki egy vagy több konvertálandó fájlt."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Nem támogatott fájlformátum: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"A '{filename}' fájl nem támogatott formátumú ({extension}).\n"
-"\n"
-"Ezt a formátumot nem ismeri fel a konvertáló, vagy a szükséges eszközök "
-"nincsenek telepítve a rendszeren."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "A folyamat csak az érvényes fájlokkal folytatódik."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "A konvertálás sikertelen."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "{current}/{total} fájl konvertálása {extension} formátumba\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Nem sikerült létrehozni vagy elérni a kimeneti könyvtárat.\n"
-"\n"
-"Hiba: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -262,11 +238,76 @@ msgstr "Sablon hiba: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "A szükséges '{tool}' eszköz nincs telepítve."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr "A folytatáshoz telepítse: {tools}"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
 msgstr ""
-"A '{tool}' konvertálási eszköz szükséges, de nem található a rendszeren."
+"Ezen a számítógépen nincs meg minden, ami ehhez a konvertáláshoz szükséges."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Másolja ki ezt a parancsot:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+"2. Nyissa meg a terminált, illessze be a parancsot (Ctrl+Shift+V), majd "
+"nyomja meg az Entert. Lehet, hogy a rendszer kéri a jelszavát."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Térjen vissza, és konvertálja újra a fájlt."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Telepítési parancs"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Nem sikerült a konvertálás {format} formátumba"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "A(z) {file} fájl nem lett konvertálva."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Ellenőrizze, hogy a fájl rendesen megnyílik-e, majd próbálja újra, vagy "
+"válasszon másik formátumot."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Mi történt:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Fájl: {file}\n"
+"Konvertálás: {source_format} → {target_format}\n"
+"Hiba: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Konvertálási parancs:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +336,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Váratlan hiba történt a konvertálás során."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Szükséges eszköz nem található. Győződjön meg arról, hogy minden szükséges "
-"konvertálási eszköz telepítve van (pl. ffmpeg, convert, stb.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"A shell parancs végrehajtása sikertelen.\n"
-"\n"
-"Hiba: {error}\n"
-"\n"
-"Parancs: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"A láncolt parancs végrehajtása sikertelen.\n"
-"\n"
-"Hiba: {error}\n"
-"\n"
-"Parancs: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +346,6 @@ msgstr ""
 "Sikertelen konvertálások:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Nem sikerült létrehozni az ideiglenes könyvtárat"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Az ideiglenes könyvtár nem elérhető"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Az ideiglenes könyvtár nem létezik"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Nincs archív sablon elérhető a beállításokban"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Nem található tartalom a kibontott archívumban"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -519,10 +502,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Hiányzó Konvertálási Eszköz"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Veszélyes parancs blokkolva"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

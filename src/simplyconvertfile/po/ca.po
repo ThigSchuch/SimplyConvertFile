@@ -34,20 +34,28 @@ msgstr ""
 "{file} a {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Copia l'error"
+msgid "_Copy Error"
+msgstr "_Copia l'error"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Copia l'ordre"
+msgid "_Copy Command"
+msgstr "_Copia l'ordre"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Informa de l'error"
+msgid "_Report Error"
+msgstr "_Informa de l'error"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "D'acord"
+msgid "_OK"
+msgstr "D'_acord"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Tanca"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Detalls tècnics"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "múltiples fitxers seleccionats"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Selecciona un o més fitxers per convertir."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Format de fitxer no suportat: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"El fitxer '{filename}' té un format no suportat ({extension}).\n"
-"\n"
-"Aquest format no és reconegut pel convertidor o les eines requerides no "
-"estan instal·lades al teu sistema."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "El procés continuarà només amb fitxers vàlids."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "La conversió ha fallat."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "Convertint {current} de {total} fitxers a {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"No s'ha pogut crear o accedir al directori de sortida.\n"
-"\n"
-"Error: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -262,11 +238,75 @@ msgstr "Error de plantilla: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "L'eina requerida '{tool}' no està instal·lada."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr "Instal·la {tools} per continuar"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Aquest ordinador no té tot el que necessita aquesta conversió."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Copia aquesta ordre:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
 msgstr ""
-"L'eina de conversió '{tool}' és requerida però no s'ha trobat al teu sistema."
+"2. Obre el terminal, enganxa l'ordre (Ctrl+Maj+V) i prem Retorn. És "
+"possible que et demani la contrasenya."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Torna aquí i converteix el fitxer una altra vegada."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Ordre d'instal·lació"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "No s'ha pogut convertir a {format}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} no s'ha convertit."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Comprova que el fitxer s'obre amb normalitat i torna-ho a provar o tria un "
+"altre format."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Què ha fallat:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Fitxer: {file}\n"
+"Conversió: {source_format} → {target_format}\n"
+"Error: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Ordre de conversió:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +335,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "S'ha produït un error inesperat durant la conversió."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Eina requerida no trobada. Assegura't que totes les eines de conversió "
-"requerides estiguin instal·lades (p. ex., ffmpeg, convert, etc.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"L'execució de l'ordre de shell ha fallat.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Ordre: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"L'execució de l'ordre encadenada ha fallat.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Ordre: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +345,6 @@ msgstr ""
 "Conversió fallida:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "No s'ha pogut crear el directori temporal"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Directori temporal no disponible"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "El directori temporal no existeix"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "No hi ha plantilla d'arxiu disponible a la configuració"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "No s'ha trobat contingut a l'arxiu extret"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -520,10 +502,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Eina de conversió mancante"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Ordre perillosa bloquejada"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

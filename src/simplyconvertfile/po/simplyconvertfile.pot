@@ -33,19 +33,27 @@ msgid ""
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
+msgid "_Copy Error"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
+msgid "_Copy Command"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
+msgid "_Report Error"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
+msgid "_OK"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:125
@@ -77,10 +85,6 @@ msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:140
@@ -115,15 +119,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr ""
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -132,10 +127,6 @@ msgid ""
 "{errors}\n"
 "\n"
 "The process will continue with valid files only."
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:165
@@ -178,14 +169,6 @@ msgid ""
 "{file}"
 msgstr ""
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -212,9 +195,65 @@ msgstr ""
 msgid "Required tool '{tool}' is not installed."
 msgstr ""
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:206
@@ -235,58 +274,12 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr ""
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
 "Failed conversions:\n"
 "\n"
 "{errors}"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:234
@@ -427,10 +420,6 @@ msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
-msgstr ""
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
 msgstr ""
 
 #: src/simplyconvertfile/utils/text.py:299

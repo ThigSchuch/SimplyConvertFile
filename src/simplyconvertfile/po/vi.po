@@ -34,20 +34,28 @@ msgstr ""
 "{file} thành {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Sao chép lỗi"
+msgid "_Copy Error"
+msgstr "_Sao chép lỗi"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Sao chép lệnh"
+msgid "_Copy Command"
+msgstr "_Sao chép lệnh"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Báo cáo lỗi"
+msgid "_Report Error"
+msgstr "_Báo cáo lỗi"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "Đồng ý"
+msgid "_OK"
+msgstr "Đồ_ng ý"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "Đó_ng"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Chi tiết kỹ thuật"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -79,10 +87,6 @@ msgstr "Không có hướng dẫn cài đặt. Vui lòng cài đặt '{dependenc
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "đã chọn nhiều tệp"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Chọn một hoặc nhiều tệp để chuyển đổi."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -128,19 +132,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Định dạng tệp không được hỗ trợ: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"Tệp '{filename}' có định dạng không được hỗ trợ ({extension}).\n"
-"\n"
-"Định dạng này không được nhận dạng bởi trình chuyển đổi hoặc các công cụ cần "
-"thiết chưa được cài đặt trên hệ thống của bạn."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -155,10 +146,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Quy trình sẽ tiếp tục chỉ với các tệp hợp lệ."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Chuyển đổi thất bại."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -221,17 +208,6 @@ msgstr ""
 "Đang chuyển đổi {current} trong {total} tệp thành {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Không thể tạo hoặc truy cập thư mục đầu ra.\n"
-"\n"
-"Lỗi: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -261,12 +237,75 @@ msgstr "Lỗi mẫu: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Công cụ cần thiết '{tool}' chưa được cài đặt."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr "Cài đặt {tools} để tiếp tục"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Máy tính này không có đủ những gì cần cho việc chuyển đổi này."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Sao chép lệnh này:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
 msgstr ""
-"Công cụ chuyển đổi '{tool}' là cần thiết nhưng không tìm thấy trên hệ thống "
-"của bạn."
+"2. Mở terminal, dán lệnh (Ctrl+Shift+V) và nhấn Enter. Bạn có thể được yêu "
+"cầu nhập mật khẩu."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Quay lại đây và chuyển đổi tệp lần nữa."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Lệnh cài đặt"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Không thể chuyển đổi sang {format}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} chưa được chuyển đổi."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Kiểm tra xem tệp có mở được bình thường không, rồi thử lại hoặc chọn định "
+"dạng khác."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Đã xảy ra lỗi gì:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Tệp: {file}\n"
+"Chuyển đổi: {source_format} → {target_format}\n"
+"Lỗi: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Lệnh chuyển đổi:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +334,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Đã xảy ra lỗi không mong muốn trong quá trình chuyển đổi."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Không tìm thấy công cụ cần thiết. Vui lòng đảm bảo tất cả các công cụ chuyển "
-"đổi cần thiết đã được cài đặt (ví dụ: ffmpeg, convert, v.v.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Thực thi lệnh shell thất bại.\n"
-"\n"
-"Lỗi: {error}\n"
-"\n"
-"Lệnh: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Thực thi lệnh liên kết thất bại.\n"
-"\n"
-"Lỗi: {error}\n"
-"\n"
-"Lệnh: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +344,6 @@ msgstr ""
 "Chuyển đổi thất bại:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Không thể tạo thư mục tạm thời"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Thư mục tạm thời không khả dụng"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Thư mục tạm thời không tồn tại"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Không có mẫu lưu trữ khả dụng trong cài đặt"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Không tìm thấy nội dung trong lưu trữ đã giải nén"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -520,10 +501,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Thiếu công cụ chuyển đổi"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Lệnh nguy hiểm đã bị chặn"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

@@ -35,20 +35,28 @@ msgstr ""
 "{file} у {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Копіювати помилку"
+msgid "_Copy Error"
+msgstr "_Копіювати помилку"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Копіювати команду"
+msgid "_Copy Command"
+msgstr "_Копіювати команду"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Повідомити про помилку"
+msgid "_Report Error"
+msgstr "_Повідомити про помилку"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "Гаразд"
+msgid "_OK"
+msgstr "_Гаразд"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Закрити"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Технічні подробиці"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -82,10 +90,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "вибрано кілька файлів"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Виберіть один або більше файлів для конвертації."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -131,19 +135,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Непідтримуваний формат файлу: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"Файл '{filename}' має непідтримуваний формат ({extension}).\n"
-"\n"
-"Цей формат не розпізнається конвертером або необхідні інструменти не "
-"встановлені у вашій системі."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -158,10 +149,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Процес продовжиться лише з дійсними файлами."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Конвертація не вдалася."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -224,17 +211,6 @@ msgstr ""
 "Конвертування {current} з {total} файлів у {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Не вдалося створити або отримати доступ до вихідної директорії.\n"
-"\n"
-"Помилка: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -263,11 +239,75 @@ msgstr "Помилка шаблону: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Необхідний інструмент '{tool}' не встановлений."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr "Щоб продовжити, встановіть {tools}"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "На цьому комп'ютері немає всього, що потрібно для цієї конвертації."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Скопіюйте цю команду:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
 msgstr ""
-"Інструмент конвертації '{tool}' необхідний, але не знайдений у вашій системі."
+"2. Відкрийте термінал, вставте команду (Ctrl+Shift+V) і натисніть Enter. "
+"Можливо, знадобиться ввести пароль."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Поверніться та конвертуйте файл ще раз."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Команда встановлення"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Не вдалося конвертувати у {format}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "Файл {file} не конвертовано."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Перевірте, чи файл нормально відкривається, і спробуйте ще раз або виберіть "
+"інший формат."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Що пішло не так:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Файл: {file}\n"
+"Конвертація: {source_format} → {target_format}\n"
+"Помилка: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Команда конвертації:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -296,45 +336,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Під час конвертації сталася неочікувана помилка."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Необхідний інструмент не знайдено. Будь ласка, переконайтеся, що всі "
-"необхідні інструменти конвертації встановлені (наприклад, ffmpeg, convert "
-"тощо)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Виконання команди оболонки не вдалося.\n"
-"\n"
-"Помилка: {error}\n"
-"\n"
-"Команда: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Виконання ланцюгової команди не вдалося.\n"
-"\n"
-"Помилка: {error}\n"
-"\n"
-"Команда: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -345,26 +346,6 @@ msgstr ""
 "Не вдалі конвертації:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Не вдалося створити тимчасову директорію"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Тимчасова директорія недоступна"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Тимчасова директорія не існує"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Немає доступного шаблону архіву в налаштуваннях"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Не знайдено вмісту у витягнутому архіві"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -521,10 +502,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Відсутній інструмент конвертації"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Небезпечну команду заблоковано"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

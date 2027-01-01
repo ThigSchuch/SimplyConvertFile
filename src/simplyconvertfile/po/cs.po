@@ -34,20 +34,28 @@ msgstr ""
 "{file} na {extension}"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Kopírovat chybu"
+msgid "_Copy Error"
+msgstr "_Kopírovat chybu"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Kopírovat příkaz"
+msgid "_Copy Command"
+msgstr "_Kopírovat příkaz"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Nahlásit chybu"
+msgid "_Report Error"
+msgstr "_Nahlásit chybu"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "OK"
+msgid "_OK"
+msgstr "_OK"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Zavřít"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Technické podrobnosti"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "vybráno více souborů"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Vyberte jeden nebo více souborů k převodu."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Nepodporovaný formát souboru: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"Soubor '{filename}' má nepodporovaný formát ({extension}).\n"
-"\n"
-"Tento formát není rozpoznán převodníkem nebo požadované nástroje nejsou "
-"nainstalovány ve vašem systému."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Proces bude pokračovat pouze s platnými soubory."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Převod selhal."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "Převádění {current} z {total} souborů na {extension}\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Nepodařilo se vytvořit nebo přistupovat k výstupnímu adresáři.\n"
-"\n"
-"Chyba: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -262,11 +238,75 @@ msgstr "Chyba šablony: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Požadovaný nástroj '{tool}' není nainstalován."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
+msgid "Install {tools} to continue"
+msgstr "Pro pokračování nainstalujte {tools}"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "V tomto počítači chybí něco, co tento převod potřebuje."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Zkopírujte tento příkaz:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
 msgstr ""
-"Převodní nástroj '{tool}' je požadován, ale nebyl nalezen ve vašem systému."
+"2. Otevřete terminál, vložte příkaz (Ctrl+Shift+V) a stiskněte Enter. Možná "
+"budete muset zadat heslo."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Vraťte se a převeďte soubor znovu."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Instalační příkaz"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Převod do formátu {format} se nezdařil"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "Soubor {file} nebyl převeden."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Zkontrolujte, zda se soubor normálně otevře, a zkuste to znovu nebo zvolte "
+"jiný formát."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Co se pokazilo:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Soubor: {file}\n"
+"Převod: {source_format} → {target_format}\n"
+"Chyba: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Příkaz převodu:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +335,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Během převodu došlo k neočekávané chybě."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Požadovaný nástroj nebyl nalezen. Ujistěte se, že jsou nainstalovány všechny "
-"požadované převodní nástroje (např. ffmpeg, convert atd.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Spuštění shell příkazu selhalo.\n"
-"\n"
-"Chyba: {error}\n"
-"\n"
-"Příkaz: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Spuštění řetězeného příkazu selhalo.\n"
-"\n"
-"Chyba: {error}\n"
-"\n"
-"Příkaz: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +345,6 @@ msgstr ""
 "Selhavší převody:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Nepodařilo se vytvořit dočasný adresář"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Dočasný adresář není k dispozici"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Dočasný adresář neexistuje"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "V nastavení není k dispozici žádná šablona archivu"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "V rozbaleném archivu nebyl nalezen žádný obsah"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -518,10 +500,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Chybějící nástroj pro převod"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Nebezpečný příkaz zablokován"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

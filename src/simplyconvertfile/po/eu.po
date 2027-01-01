@@ -34,20 +34,28 @@ msgstr ""
 "{file} {extension} formatura"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Kopiatu errorea"
+msgid "_Copy Error"
+msgstr "_Kopiatu errorea"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Kopiatu komandoa"
+msgid "_Copy Command"
+msgstr "_Kopiatu komandoa"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Jakinarazi errorea"
+msgid "_Report Error"
+msgstr "_Jakinarazi errorea"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "Ados"
+msgid "_OK"
+msgstr "_Ados"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "_Itxi"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Xehetasun teknikoak"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "fitxategi anitz hautatu dira"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Hautatu bihurtzeko fitxategi bat edo gehiago."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Onartu gabeko fitxategi formatua: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"'{filename}' fitxategiak onartu gabeko formatua du ({extension}).\n"
-"\n"
-"Formatu hau ez da bihurtzaileak ezagutzen edo beharrezko tresnak ez daude "
-"instalatuta zure sisteman."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "Prozesua fitxategi baliozkoekin bakarrik jarraituko du."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Bihurketa huts egin du."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "{current}/{total} fitxategiak {extension} formatura bihurtzen\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Ezin izan da irteera direktorioa sortu edo atzitu.\n"
-"\n"
-"Errorea: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -262,10 +238,75 @@ msgstr "Txantiloi errorea: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Beharrezko tresna '{tool}' ez dago instalatuta."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
-msgstr "Bihurketa tresna '{tool}' behar da baina ez da aurkitu zure sisteman."
+msgid "Install {tools} to continue"
+msgstr "Instalatu {tools} jarraitzeko"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Ordenagailu honek ez du bihurketa honek behar duen guztia."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Kopiatu komando hau:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+"2. Ireki terminala, itsatsi komandoa (Ctrl+Shift+V) eta sakatu Enter. "
+"Baliteke zure pasahitza eskatzea."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Itzuli hona eta bihurtu fitxategia berriro."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Instalazio komandoa"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "Ezin izan da {format} formatura bihurtu"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} ez da bihurtu."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Egiaztatu fitxategia ondo irekitzen dela, eta saiatu berriro edo aukeratu "
+"beste formatu bat."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Zer gertatu den:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Fitxategia: {file}\n"
+"Bihurketa: {source_format} → {target_format}\n"
+"Errorea: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Bihurketa komandoa:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -294,44 +335,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Ustekabeko errore bat gertatu da bihurketan."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Beharrezko tresna ez da aurkitu. Mesedez, ziurtatu bihurketa tresna guztiak "
-"instalatuta daudela (adib. ffmpeg, convert, etab.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Shell komandoaren exekuzioak huts egin du.\n"
-"\n"
-"Errorea: {error}\n"
-"\n"
-"Komandoa: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Kateatutako komandoaren exekuzioak huts egin du.\n"
-"\n"
-"Errorea: {error}\n"
-"\n"
-"Komandoa: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -342,26 +345,6 @@ msgstr ""
 "Huts egindako bihurketak:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Ezin izan da aldi baterako direktorioa sortu"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Aldi baterako direktorioa ez dago eskuragarri"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Aldi baterako direktorioa ez da existitzen"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Ez dago artxibo txantiloirik eskuragarri ezarpenetan"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Ez da edukirik aurkitu erauzitako artxiboan"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -518,10 +501,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Bihurketa tresna falta da"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Komando arriskutsua blokeatuta"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format

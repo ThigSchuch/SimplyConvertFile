@@ -34,20 +34,28 @@ msgstr ""
 "{file} {extension} olarak"
 
 #: src/simplyconvertfile/utils/text.py:121
-msgid "Copy Error"
-msgstr "Hatayı Kopyala"
+msgid "_Copy Error"
+msgstr "Hatayı _Kopyala"
 
 #: src/simplyconvertfile/utils/text.py:122
-msgid "Copy Command"
-msgstr "Komutu Kopyala"
+msgid "_Copy Command"
+msgstr "Komutu _Kopyala"
 
 #: src/simplyconvertfile/utils/text.py:123
-msgid "Report Error"
-msgstr "Hatayı Bildir"
+msgid "_Report Error"
+msgstr "Hatayı _Bildir"
 
 #: src/simplyconvertfile/utils/text.py:124
-msgid "OK"
-msgstr "Tamam"
+msgid "_OK"
+msgstr "_Tamam"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "C_lose"
+msgstr "Ka_pat"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Technical details"
+msgstr "Teknik ayrıntılar"
 
 #: src/simplyconvertfile/utils/text.py:125
 msgid "Cancel"
@@ -81,10 +89,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:133
 msgid "multiple files selected"
 msgstr "birden fazla dosya seçildi"
-
-#: src/simplyconvertfile/utils/text.py:138
-msgid "Select one or more files to convert."
-msgstr "Dönüştürmek için bir veya daha fazla dosya seçin."
 
 #: src/simplyconvertfile/utils/text.py:140
 #, python-brace-format
@@ -130,19 +134,6 @@ msgstr ""
 msgid "Unsupported file format: {extension}"
 msgstr "Desteklenmeyen dosya formatı: {extension}"
 
-#: src/simplyconvertfile/utils/text.py:151
-#, python-brace-format
-msgid ""
-"The file '{filename}' has an unsupported format ({extension}).\n"
-"\n"
-"This format is not recognized by the converter or the required tools are not "
-"installed on your system."
-msgstr ""
-"'{filename}' dosyası desteklenmeyen bir formata sahip ({extension}).\n"
-"\n"
-"Bu format dönüştürücü tarafından tanınmıyor veya gerekli araçlar "
-"sisteminizde yüklü değil."
-
 #: src/simplyconvertfile/utils/text.py:156
 #, python-brace-format
 msgid ""
@@ -157,10 +148,6 @@ msgstr ""
 "{errors}\n"
 "\n"
 "İşlem yalnızca geçerli dosyalarda devam edecektir."
-
-#: src/simplyconvertfile/utils/text.py:164
-msgid "Conversion failed."
-msgstr "Dönüştürme başarısız oldu."
 
 #: src/simplyconvertfile/utils/text.py:165
 msgid "No converter found for this format"
@@ -223,17 +210,6 @@ msgstr ""
 "{total} dosyadan {current} tanesi {extension} olarak dönüştürülüyor\n"
 "{file}"
 
-#: src/simplyconvertfile/utils/text.py:188
-#, python-brace-format
-msgid ""
-"Failed to create or access output directory.\n"
-"\n"
-"Error: {error}"
-msgstr ""
-"Çıktı dizini oluşturulamadı veya erişilemedi.\n"
-"\n"
-"Hata: {error}"
-
 #: src/simplyconvertfile/utils/text.py:190
 #, python-brace-format
 msgid "Conversion failed: {error}"
@@ -263,10 +239,75 @@ msgstr "Şablon hatası: {error}"
 msgid "Required tool '{tool}' is not installed."
 msgstr "Gerekli araç '{tool}' yüklü değil."
 
-#: src/simplyconvertfile/utils/text.py:203
+#: src/simplyconvertfile/utils/text.py
 #, python-brace-format
-msgid "The conversion tool '{tool}' is required but not found on your system."
-msgstr "Dönüştürme aracı '{tool}' gerekli ancak sisteminizde bulunamadı."
+msgid "Install {tools} to continue"
+msgstr "Devam etmek için şunları yükleyin: {tools}"
+
+#: src/simplyconvertfile/utils/text.py
+msgid "This computer does not have everything this conversion needs."
+msgstr "Bu bilgisayarda, bu dönüştürme için gereken her şey yok."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "1. Copy this command:"
+msgstr "1. Bu komutu kopyalayın:"
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"2. Open the terminal, paste the command (Ctrl+Shift+V) and press Enter. It "
+"may ask for your password."
+msgstr ""
+"2. Terminali açın, komutu yapıştırın (Ctrl+Shift+V) ve Enter tuşuna basın. "
+"Parolanız istenebilir."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "3. Come back and convert the file again."
+msgstr "3. Geri dönün ve dosyayı yeniden dönüştürün."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "Install command"
+msgstr "Yükleme komutu"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "Could not convert to {format}"
+msgstr "{format} biçimine dönüştürülemedi"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid "{file} was not converted."
+msgstr "{file} dönüştürülmedi."
+
+#: src/simplyconvertfile/utils/text.py
+msgid ""
+"Check that the file opens normally, then try again or choose another format."
+msgstr ""
+"Dosyanın normal şekilde açıldığını kontrol edin, ardından yeniden deneyin "
+"veya başka bir biçim seçin."
+
+#: src/simplyconvertfile/utils/text.py
+msgid "What went wrong:"
+msgstr "Neyin ters gittiği:"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"File: {file}\n"
+"Conversion: {source_format} → {target_format}\n"
+"Error: {error}"
+msgstr ""
+"Dosya: {file}\n"
+"Dönüştürme: {source_format} → {target_format}\n"
+"Hata: {error}"
+
+#: src/simplyconvertfile/utils/text.py
+#, python-brace-format
+msgid ""
+"Conversion command:\n"
+"{command}"
+msgstr ""
+"Dönüştürme komutu:\n"
+"{command}"
 
 #: src/simplyconvertfile/utils/text.py:206
 #, python-brace-format
@@ -295,44 +336,6 @@ msgstr ""
 msgid "An unexpected error occurred during conversion."
 msgstr "Dönüştürme sırasında beklenmeyen bir hata oluştu."
 
-#: src/simplyconvertfile/utils/text.py:215
-msgid ""
-"Required tool not found. Please make sure all required conversion tools are "
-"installed (e.g., ffmpeg, convert, etc.)"
-msgstr ""
-"Gerekli araç bulunamadı. Lütfen tüm gerekli dönüştürme araçlarının yüklü "
-"olduğundan emin olun (örneğin, ffmpeg, convert vb.)"
-
-#: src/simplyconvertfile/utils/text.py:219
-#, python-brace-format
-msgid ""
-"Shell command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Kabuk komutu yürütme başarısız oldu.\n"
-"\n"
-"Hata: {error}\n"
-"\n"
-"Komut: {command}"
-
-#: src/simplyconvertfile/utils/text.py:222
-#, python-brace-format
-msgid ""
-"Chained command execution failed.\n"
-"\n"
-"Error: {error}\n"
-"\n"
-"Command: {command}"
-msgstr ""
-"Zincirleme komut yürütme başarısız oldu.\n"
-"\n"
-"Hata: {error}\n"
-"\n"
-"Komut: {command}"
-
 #: src/simplyconvertfile/utils/text.py:224
 #, python-brace-format
 msgid ""
@@ -343,26 +346,6 @@ msgstr ""
 "Başarısız dönüştürmeler:\n"
 "\n"
 "{errors}"
-
-#: src/simplyconvertfile/utils/text.py:225
-msgid "Failed to create temporary directory"
-msgstr "Geçici dizin oluşturulamadı"
-
-#: src/simplyconvertfile/utils/text.py:226
-msgid "Temporary directory not available"
-msgstr "Geçici dizin mevcut değil"
-
-#: src/simplyconvertfile/utils/text.py:227
-msgid "Temporary directory does not exist"
-msgstr "Geçici dizin mevcut değil"
-
-#: src/simplyconvertfile/utils/text.py:228
-msgid "No archive template available in settings"
-msgstr "Ayarlarda arşiv şablonu mevcut değil"
-
-#: src/simplyconvertfile/utils/text.py:229
-msgid "No contents found in extracted archive"
-msgstr "Çıkarılan arşivde içerik bulunamadı"
 
 #: src/simplyconvertfile/utils/text.py:234
 msgid "Operation failed"
@@ -521,10 +504,6 @@ msgstr ""
 #: src/simplyconvertfile/utils/text.py:291
 msgid "Missing Conversion Tool"
 msgstr "Eksik Dönüştürme Aracı"
-
-#: src/simplyconvertfile/utils/text.py:297
-msgid "Dangerous Command Blocked"
-msgstr "Tehlikeli komut engellendi"
 
 #: src/simplyconvertfile/utils/text.py:299
 #, python-brace-format
