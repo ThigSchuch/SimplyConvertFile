@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from unittest.mock import MagicMock, call
 
 import pytest
@@ -279,6 +279,24 @@ class TestRunStopsEarly:
         choices = ui.select.call_args.kwargs["choices"]
         assert "PNG" in choices
         assert "MP3" not in choices
+
+    @pytest.mark.parametrize("names", [("a.jpg", "b.png"), ("b.png", "a.jpg")])
+    def test_the_first_file_decides_the_preselected_format(
+        self,
+        ui: SimpleNamespace,
+        make_photos: Callable[..., List[str]],
+        monkeypatch: pytest.MonkeyPatch,
+        names: Tuple[str, str],
+        context: AppContext,
+    ) -> None:
+        """The same files always lead to the same suggestion."""
+        action = BatchAction(context, make_photos(*names))
+        select_format = MagicMock(return_value=None)
+        monkeypatch.setattr(action, "_select_format", select_format)
+
+        action.run()
+
+        assert select_format.call_args.args[0] == names[0][-3:].upper()
 
 
 class TestRunHandlesExceptions:

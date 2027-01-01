@@ -78,7 +78,6 @@ def clear_all_caches() -> None:
         SettingsManager.find_special_rule,
         SettingsManager.get_output_restricted_formats,
         SettingsManager.get_default_formats,
-        FileValidator.get_file_format,
         FileValidator.get_base_name_and_extension,
         DependencyManager.get_install_command,
         DependencyManager.get_install_instructions,

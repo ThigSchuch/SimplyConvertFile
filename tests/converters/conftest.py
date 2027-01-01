@@ -11,7 +11,7 @@ from converters.support import (
     ProgressWindowController,
 )
 
-from simplyconvertfile.converters.helpers import execution as execution_module
+from simplyconvertfile import ui
 
 
 @pytest.fixture
@@ -51,6 +51,6 @@ def progress_window(monkeypatch: pytest.MonkeyPatch) -> ProgressWindowController
         ProgressWindowController: Records and scripts the windows that get built.
     """
     controller = ProgressWindowController()
-    monkeypatch.setattr(execution_module, "ProgressbarDialogWindow", controller.create)
-    monkeypatch.setattr(execution_module, "GLib", controller.glib)
+    monkeypatch.setattr(ui, "ProgressbarDialogWindow", controller.create)
+    monkeypatch.setattr(ui, "GLib", controller.glib)
     return controller

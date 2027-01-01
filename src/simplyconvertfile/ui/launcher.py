@@ -7,7 +7,6 @@ from urllib.request import url2pathname
 
 import gi
 
-gi.require_version("Gtk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 
 from gi.repository import GdkPixbuf
@@ -26,6 +25,9 @@ WINDOW_HEIGHT = 360
 SPACING = 8
 ABOUT_LOGO_SIZE = 96
 PANGO_ELLIPSIZE_MIDDLE = 2
+NAME_COLUMN = 0
+PATH_COLUMN = 1
+REMOVE_COLUMN_WIDTH = 32
 
 FilePicker = Callable[[Gtk.Window], Optional[List[str]]]
 
@@ -50,7 +52,7 @@ class LauncherWindow:
         self.text = context.text
         self.pick_files = pick_files
         self.suffixes = tuple(f".{extension}" for extension in extensions)
-        self.rows: Dict[str, Gtk.ListBoxRow] = {}
+        self.rows: Dict[str, Gtk.TreeIter] = {}
         self.confirmed = False
 
         self.window = Gtk.Window(title=self.text.UI.APPLICATION_TITLE)
@@ -95,8 +97,7 @@ class LauncherWindow:
                 ignored_count += 1
                 continue
 
-            self.rows[file_path] = self._build_row(file_path)
-            self.file_list.add(self.rows[file_path])
+            self.rows[file_path] = self.files.append([path.name, file_path])
 
         self.logger.debug("Launcher has {} file(s)", len(self.rows))
         self.status_label.set_text(
@@ -105,8 +106,7 @@ class LauncherWindow:
             else ""
         )
         self.status_label.set_visible(bool(ignored_count))
-        self.convert_button.set_sensitive(bool(self.rows))
-        self.file_list.show_all()
+        self._on_file_count_changed()
 
     def remove_file(self, file_path: str) -> None:
         """Remove one file from the list.
@@ -114,8 +114,16 @@ class LauncherWindow:
         Args:
             file_path: Path as it was added.
         """
-        self.file_list.remove(self.rows.pop(file_path))
-        self.convert_button.set_sensitive(bool(self.rows))
+        self.files.remove(self.rows.pop(file_path))
+        self._on_file_count_changed()
+
+    def _on_file_count_changed(self) -> None:
+        """Show the list or its placeholder, and allow converting if possible."""
+        has_files = bool(self.rows)
+        self.file_area.set_visible_child(
+            self.scrolled_window if has_files else self.placeholder
+        )
+        self.convert_button.set_sensitive(has_files)
 
     def _build_header_bar(self) -> Gtk.HeaderBar:
         """Create the title bar with the three dots menu.
@@ -153,15 +161,14 @@ class LauncherWindow:
         Returns:
             Gtk.Box: The window content.
         """
-        placeholder = Gtk.Label(label=self.text.UI.DROP_FILES_PLACEHOLDER)
-        placeholder.show()
+        self.placeholder = Gtk.Label(label=self.text.UI.DROP_FILES_PLACEHOLDER)
 
-        self.file_list = Gtk.ListBox()
-        self.file_list.set_selection_mode(Gtk.SelectionMode.NONE)
-        self.file_list.set_placeholder(placeholder)
+        self.scrolled_window = Gtk.ScrolledWindow()
+        self.scrolled_window.add(self._build_file_list())
 
-        scrolled_window = Gtk.ScrolledWindow()
-        scrolled_window.add(self.file_list)
+        self.file_area = Gtk.Stack()
+        self.file_area.add(self.placeholder)
+        self.file_area.add(self.scrolled_window)
 
         self.status_label = Gtk.Label()
         self.status_label.set_no_show_all(True)
@@ -179,44 +186,119 @@ class LauncherWindow:
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=SPACING)
         content.set_border_width(SPACING)
-        content.pack_start(scrolled_window, True, True, 0)
+        content.pack_start(self.file_area, True, True, 0)
         content.pack_start(self.status_label, False, False, 0)
         content.pack_start(buttons, False, False, 0)
 
         return content
 
-    def _build_row(self, file_path: str) -> Gtk.ListBoxRow:
-        """Create the list row of one file.
-
-        Args:
-            file_path: Path of the file.
+    def _build_file_list(self) -> Gtk.TreeView:
+        """Create the list, which only draws the rows that are in view.
 
         Returns:
-            Gtk.ListBoxRow: Row with the file name and a remove button.
+            Gtk.TreeView: List with the file names and a remove icon.
         """
-        label = Gtk.Label(label=Path(file_path).name, xalign=0)
-        label.set_ellipsize(PANGO_ELLIPSIZE_MIDDLE)
-        label.set_tooltip_text(file_path)
+        self.files = Gtk.ListStore(str, str)
 
-        remove_button = Gtk.Button.new_from_icon_name(
-            "edit-delete-symbolic", Gtk.IconSize.BUTTON
+        name_column = Gtk.TreeViewColumn(
+            self.text.UI.APPLICATION_TITLE,
+            Gtk.CellRendererText(ellipsize=PANGO_ELLIPSIZE_MIDDLE),
+            text=NAME_COLUMN,
         )
-        remove_button.set_tooltip_text(self.text.UI.REMOVE_FILE_TOOLTIP)
-        file_name = Path(file_path).name
-        remove_button.get_accessible().set_name(
-            f"{self.text.UI.REMOVE_FILE_TOOLTIP}: {file_name}"
+        name_column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
+        name_column.set_expand(True)
+
+        self.remove_column = Gtk.TreeViewColumn(
+            self.text.UI.REMOVE_FILE_TOOLTIP,
+            Gtk.CellRendererPixbuf(icon_name="edit-delete-symbolic"),
         )
-        remove_button.connect("clicked", lambda _button: self.remove_file(file_path))
+        self.remove_column.set_sizing(Gtk.TreeViewColumnSizing.FIXED)
+        self.remove_column.set_fixed_width(REMOVE_COLUMN_WIDTH)
 
-        box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=SPACING)
-        box.pack_start(label, True, True, 0)
-        box.pack_end(remove_button, False, False, 0)
+        self.file_list = Gtk.TreeView(model=self.files)
+        self.file_list.append_column(name_column)
+        self.file_list.append_column(self.remove_column)
+        self.file_list.set_headers_visible(False)
+        self.file_list.set_fixed_height_mode(True)
+        self.file_list.set_search_column(NAME_COLUMN)
+        self.file_list.set_has_tooltip(True)
+        self.file_list.connect("query-tooltip", self._on_query_tooltip)
+        self.file_list.connect("button-release-event", self._on_list_clicked)
+        self.file_list.connect("key-press-event", self._on_list_key_pressed)
 
-        row = Gtk.ListBoxRow()
-        row.add(box)
-        row.get_accessible().set_name(file_name)
+        return self.file_list
 
-        return row
+    def _on_query_tooltip(
+        self,
+        _file_list: Gtk.TreeView,
+        x_position: int,
+        y_position: int,
+        is_keyboard: bool,
+        tooltip: Gtk.Tooltip,
+    ) -> bool:
+        """Explain the remove icon, or show the whole path of a file.
+
+        Returns:
+            bool: True if there is something to show.
+        """
+        # Called first, because it makes the position relative to the rows.
+        found, x_position, y_position, _files, row, _iterator = (
+            self.file_list.get_tooltip_context(x_position, y_position, is_keyboard)
+        )
+        if not found:
+            return False
+
+        tooltip_text = self.files[row][PATH_COLUMN]
+        if not is_keyboard and self._is_remove_icon(x_position, y_position):
+            delete_key = Gtk.accelerator_get_label(Gdk.KEY_Delete, 0)
+            tooltip_text = f"{self.text.UI.REMOVE_FILE_TOOLTIP} ({delete_key})"
+
+        tooltip.set_text(tooltip_text)
+        self.file_list.set_tooltip_row(tooltip, row)
+
+        return True
+
+    def _is_remove_icon(self, x_position: float, y_position: float) -> bool:
+        """Tell whether a position in the list is on the remove icon of a file."""
+        position = self.file_list.get_path_at_pos(int(x_position), int(y_position))
+        return position is not None and position[1] == self.remove_column
+
+    def _on_list_clicked(
+        self, _file_list: Gtk.TreeView, event: Gdk.EventButton
+    ) -> bool:
+        """Remove the file whose icon was clicked.
+
+        Returns:
+            bool: True if the click was on an icon.
+        """
+        if event.button != Gdk.BUTTON_PRIMARY or not self._is_remove_icon(
+            event.x, event.y
+        ):
+            return False
+
+        row = self.file_list.get_path_at_pos(int(event.x), int(event.y))[0]
+        self.remove_file(self.files[row][PATH_COLUMN])
+
+        return True
+
+    def _on_list_key_pressed(
+        self, _file_list: Gtk.TreeView, event: Gdk.EventKey
+    ) -> bool:
+        """Remove the selected file with the Delete key.
+
+        Returns:
+            bool: True if a file was removed.
+        """
+        if event.keyval not in (Gdk.KEY_Delete, Gdk.KEY_KP_Delete):
+            return False
+
+        files, selected_row = self.file_list.get_selection().get_selected()
+        if selected_row is None:
+            return False
+
+        self.remove_file(files[selected_row][PATH_COLUMN])
+
+        return True
 
     def _on_edit_settings_activated(self, _item: Gtk.MenuItem) -> None:
         """Open the user settings editor.

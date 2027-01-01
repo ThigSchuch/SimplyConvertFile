@@ -42,6 +42,11 @@ class FileValidator:
             text: Translated messages.
         """
         self.formats = formats
+        self._format_names = {
+            name.lower(): name
+            for group in formats._format_groups.values()
+            for name in group.formats
+        }
         self.logger = logger
         self.text = text
 
@@ -113,7 +118,6 @@ class FileValidator:
         )
         return True, None
 
-    @lru_cache(maxsize=512)
     def get_file_format(self, file_path: Path) -> str:
         """Get the format of a file based on its extension.
 
@@ -148,17 +152,12 @@ class FileValidator:
             self.logger.debug("File has no extension")
             return ""
 
-        filename_lower = file_path.name.lower()
-
-        all_formats = set()
-        for group in self.formats._format_groups.values():
-            all_formats.update(group.formats)
-
-        sorted_formats = sorted(all_formats, key=len, reverse=True)
-
-        for format_name in sorted_formats:
-            extension_pattern = "." + format_name.lower()
-            if filename_lower.endswith(extension_pattern):
+        # From the first dot on, so that .tar.gz is found before .gz.
+        extension = file_path.name.lower()
+        while "." in extension:
+            extension = extension.partition(".")[2]
+            format_name = self._format_names.get(extension)
+            if format_name:
                 self.logger.debug("Format recognized: {}", format_name)
                 return format_name
 

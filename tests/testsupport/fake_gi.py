@@ -76,6 +76,32 @@ class FakeWidget(metaclass=_WidgetMeta):
         self.destroy_calls += 1
 
 
+class FakeListStore:
+    """Table model that keeps its rows, with the row itself as the iterator."""
+
+    def __init__(self, *column_types: type) -> None:
+        """Start without rows.
+
+        Args:
+            *column_types: Type of each column.
+        """
+        self.column_types = column_types
+        self.rows: List[List[Any]] = []
+
+    def append(self, row: List[Any]) -> List[Any]:
+        """Add a row and return the iterator that points at it."""
+        self.rows.append(row)
+        return row
+
+    def remove(self, iterator: List[Any]) -> None:
+        """Remove the row of an iterator."""
+        self.rows = [row for row in self.rows if row is not iterator]
+
+    def __getitem__(self, key: Any) -> List[Any]:
+        """Return a row by its position or iterator."""
+        return self.rows[key] if isinstance(key, int) else key
+
+
 class _Constants:
     """Namespace for GTK enum members, filled with integer values."""
 
@@ -151,8 +177,13 @@ def _build_gtk() -> types.ModuleType:
         "MenuItem",
         "MenuButton",
         "Image",
-        "ListBox",
-        "ListBoxRow",
+        "Stack",
+        "TreeView",
+        "TreeViewColumn",
+        "TreeIter",
+        "Tooltip",
+        "CellRendererText",
+        "CellRendererPixbuf",
         "SelectionData",
         "Widget",
         "StyleContext",
@@ -190,7 +221,10 @@ def _build_gtk() -> types.ModuleType:
     gtk.STYLE_PROVIDER_PRIORITY_APPLICATION = 600
     gtk.DestDefaults = _constants("DestDefaults", ALL=7)
     gtk.IconSize = _constants("IconSize", BUTTON=4)
-    gtk.SelectionMode = _constants("SelectionMode", NONE=0)
+    gtk.TreeViewColumnSizing = _constants("TreeViewColumnSizing", FIXED=2)
+    gtk.WrapMode = _constants("WrapMode", WORD_CHAR=3)
+    gtk.ListStore = FakeListStore
+    gtk.accelerator_get_label = lambda keyval, modifiers: "Delete"
 
     gtk.main = lambda: None
     gtk.main_quit = lambda *args: None
@@ -213,6 +247,10 @@ def _build_gdk() -> types.ModuleType:
     gdk.KEY_Return = 65293
     gdk.KEY_KP_Enter = 65421
     gdk.KEY_Escape = 65307
+    gdk.KEY_Delete = 65535
+    gdk.KEY_KP_Delete = 65439
+    gdk.BUTTON_PRIMARY = 1
+    gdk.EventButton = type("EventButton", (), {})
     gdk.ModifierType = _constants("ModifierType", CONTROL_MASK=4, MOD1_MASK=8)
     gdk.keyval_to_unicode = lambda keyval: keyval if keyval < 256 else 0
     gdk.Screen = MagicMock(name="Gdk.Screen")
@@ -237,6 +275,17 @@ def _build_glib() -> types.ModuleType:
     return glib
 
 
+def _build_pango() -> types.ModuleType:
+    """Create the fake ``gi.repository.Pango`` module.
+
+    Returns:
+        types.ModuleType: Module exposing the enums the application uses.
+    """
+    pango = types.ModuleType("gi.repository.Pango")
+    pango.WrapMode = _constants("WrapMode", WORD=0, CHAR=1, WORD_CHAR=2)
+    return pango
+
+
 def _build_gdk_pixbuf() -> types.ModuleType:
     """Create the fake ``gi.repository.GdkPixbuf`` module.
 
@@ -257,12 +306,14 @@ class FakeGi:
         self.Gdk = _build_gdk()
         self.GLib = _build_glib()
         self.GdkPixbuf = _build_gdk_pixbuf()
+        self.Pango = _build_pango()
 
         self.repository = types.ModuleType("gi.repository")
         self.repository.Gtk = self.Gtk
         self.repository.Gdk = self.Gdk
         self.repository.GLib = self.GLib
         self.repository.GdkPixbuf = self.GdkPixbuf
+        self.repository.Pango = self.Pango
 
         self.gi = types.ModuleType("gi")
         self.gi.require_version = self._require_version
@@ -287,6 +338,7 @@ class FakeGi:
             "gi.repository.Gdk": self.Gdk,
             "gi.repository.GLib": self.GLib,
             "gi.repository.GdkPixbuf": self.GdkPixbuf,
+            "gi.repository.Pango": self.Pango,
         }
         sys.modules.update(modules)
 

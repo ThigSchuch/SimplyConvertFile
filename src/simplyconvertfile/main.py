@@ -234,10 +234,7 @@ def _open_file_chooser(
     Returns:
         Optional[List[str]]: List of selected file paths, or None if cancelled.
     """
-    import gi
-
-    gi.require_version("Gtk", "3.0")
-    from gi.repository import Gtk
+    from simplyconvertfile.ui import Gtk
 
     # Ensure app is initialized (icon, name)
     from simplyconvertfile.ui.icons import _ensure_app_initialized

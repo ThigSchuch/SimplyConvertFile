@@ -8,11 +8,9 @@ from xml.etree import ElementTree
 
 import pytest
 
+from simplyconvertfile import ui
 from simplyconvertfile.actions.batch_helpers import (
     BatchStateManager,
-)
-from simplyconvertfile.actions.batch_helpers import (
-    state_manager as state_manager_module,
 )
 from simplyconvertfile.actions.batch_helpers.state_manager import BatchConversionState
 from simplyconvertfile.context import AppContext
@@ -131,7 +129,7 @@ def dialog_class(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         MagicMock: Mock standing in for ``ProgressbarDialogWindow``.
     """
     dialog = MagicMock(name="ProgressbarDialogWindow")
-    monkeypatch.setattr(state_manager_module, "ProgressbarDialogWindow", dialog)
+    monkeypatch.setattr(ui, "ProgressbarDialogWindow", dialog)
     return dialog
 
 
@@ -742,6 +740,19 @@ class TestUpdateProgressDisplay:
                 FILE_NAMES[current_index], current=current_index + 1, context=context
             )
         )
+
+    def test_label_changes_only_with_the_file(
+        self, manager: BatchStateManager, window: MagicMock
+    ) -> None:
+        """Ticks during one file do not lay out the window again."""
+        for _ in range(3):
+            manager._update_progress_display(window)
+        window.set_message.assert_called_once()
+
+        manager.move_to_next_file()
+        manager._update_progress_display(window)
+
+        assert window.set_message.call_count == 2
 
     def test_pending_gtk_events_are_processed(
         self,

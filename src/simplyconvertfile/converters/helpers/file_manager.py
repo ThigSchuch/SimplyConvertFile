@@ -12,8 +12,9 @@ import re
 import shutil
 import time
 import uuid
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.temp_file import TempFileManager
@@ -22,6 +23,33 @@ NANOSECONDS_PER_SECOND = 1_000_000_000
 # Some file systems round modification times down by a couple of seconds.
 TIMESTAMP_TOLERANCE_SECONDS = 2
 WORK_FOLDER_PREFIX = ".simplyconvertfile-"
+PAGE_NUMBER_PATTERN = re.compile(r"-[0-9]+(?=\.)")
+
+
+@dataclass
+class FolderContents:
+    """What a folder holds, so that a long batch lists it only once.
+
+    Attributes:
+        names: The names this run must not delete.
+        paged_names: Stem and extension of every name with a page number, such
+            as ``("photo", ".png")`` for ``photo-1.png``.
+    """
+
+    names: Set[str]
+    paged_names: Set[Tuple[str, str]]
+
+    def add(self, name: str) -> None:
+        """Add a file or folder.
+
+        Args:
+            name: Its name, without the folder.
+        """
+        self.names.add(name)
+        self.paged_names.update(
+            (name[: page_number.start()], name[page_number.end() :])
+            for page_number in PAGE_NUMBER_PATTERN.finditer(name)
+        )
 
 
 class FileManager:
@@ -45,9 +73,8 @@ class FileManager:
         /tmp/output/video.mp3
     """
 
-    # Per folder, the names this run must not delete. Shared by every
-    # instance so that a long batch lists each folder only once.
-    _names_to_keep: Dict[Path, Set[str]] = {}
+    # Shared by every instance, since each file of a batch has its own.
+    _folders: Dict[Path, FolderContents] = {}
 
     def __init__(
         self,
@@ -159,11 +186,15 @@ class FileManager:
         Returns:
             Path: The target itself, or a file in a folder that does not exist yet.
         """
-        if not self._find_numbered_outputs(target_file):
+        folder = target_file.parent
+        self.remember_existing_files(folder)
+
+        name_parts = self.validator.get_base_name_and_extension(target_file)
+        if name_parts not in self._folders[folder].paged_names:
             return target_file
 
         folder_name = f"{WORK_FOLDER_PREFIX}{uuid.uuid4().hex}"
-        return target_file.parent / folder_name / target_file.name
+        return folder / folder_name / target_file.name
 
     def publish_outputs(self, work_folder: Path, target_file: Path) -> Path:
         """Move everything out of a work folder without replacing anything.
@@ -189,6 +220,7 @@ class FileManager:
                 destination = self.ensure_unique_filename(wanted)
 
             output.rename(destination)
+            self.keep_file(destination)
             if output.name in (target_file.name, base_name):
                 published_target = destination
 
@@ -248,13 +280,13 @@ class FileManager:
         Args:
             folder: Folder that is about to receive an output.
         """
-        if folder in self._names_to_keep:
+        if folder in self._folders:
             return
 
-        try:
-            self._names_to_keep[folder] = set(os.listdir(folder))
-        except OSError:
-            self._names_to_keep[folder] = set()
+        contents = self._folders[folder] = FolderContents(set(), set())
+        with contextlib.suppress(OSError):
+            for name in os.listdir(folder):
+                contents.add(name)
 
     def keep_file(self, output_file: Path) -> None:
         """Protect a finished output from the cleanup of a later conversion.
@@ -262,7 +294,20 @@ class FileManager:
         Args:
             output_file: File or folder that a conversion completed.
         """
-        self._names_to_keep.get(output_file.parent, set()).add(output_file.name)
+        if output_file.parent in self._folders:
+            self._folders[output_file.parent].add(output_file.name)
+
+    def note_leftover_pages(self, target_file: Path) -> None:
+        """Keep the pages of a failed conversion apart from those of a later one.
+
+        Args:
+            target_file: The file the conversion was meant to write.
+        """
+        folder = self._folders.get(target_file.parent)
+        if folder and self._find_numbered_outputs(target_file):
+            folder.paged_names.add(
+                self.validator.get_base_name_and_extension(target_file)
+            )
 
     def delete_new_numbered_outputs(self, target_file: Path, started_ns: int) -> None:
         """Delete the ``name-N`` pages an unfinished conversion wrote.
@@ -271,7 +316,8 @@ class FileManager:
             target_file: The file the conversion was meant to write.
             started_ns: ``time.time_ns()`` taken before the conversion started.
         """
-        names_to_keep = self._names_to_keep.get(target_file.parent, set())
+        folder = self._folders.get(target_file.parent)
+        names_to_keep = folder.names if folder else set()
         for numbered_file in self._find_numbered_outputs(target_file, started_ns):
             if numbered_file.name not in names_to_keep:
                 with contextlib.suppress(OSError):

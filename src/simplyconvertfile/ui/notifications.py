@@ -8,12 +8,11 @@ icons, and urgency levels for conversion operations.
 
 import contextlib
 import subprocess
+from typing import Optional
 
 from simplyconvertfile.config.settings import SettingsManager
 from simplyconvertfile.utils.logging import Logger
 from simplyconvertfile.utils.text import Text
-
-from .icons import get_notification_icon
 
 
 class NotificationService:
@@ -45,7 +44,7 @@ class NotificationService:
         self.logger = logger
         self.text = text
         self.settings: dict = settings_manager.get("notifications", {})
-        self._icon: str = get_notification_icon(logger) or "gtk-convert"
+        self._icon: Optional[str] = None
 
     def send_notification(
         self, title: str, message: str, urgency: str = "normal", icon: str = ""
@@ -73,7 +72,7 @@ class NotificationService:
             return
 
         if not icon:
-            icon = self._icon
+            icon = self._get_default_icon()
 
         with contextlib.suppress(OSError, subprocess.SubprocessError):
             subprocess.Popen(
@@ -89,6 +88,20 @@ class NotificationService:
                 stderr=subprocess.DEVNULL,
             )
             self.logger.debug("Notification sent successfully")
+
+    def _get_default_icon(self) -> str:
+        """Return the icon for the desktop theme, looked up on first use.
+
+        Returns:
+            str: Path of the icon, or the name of a fallback icon.
+        """
+        if self._icon is None:
+            # Imported here because it loads GTK.
+            from .icons import get_notification_icon
+
+            self._icon = get_notification_icon(self.logger) or "gtk-convert"
+
+        return self._icon
 
     def _notify(
         self, setting_key: str, title: str, message: str, urgency: str = "normal"
@@ -385,22 +398,4 @@ class NotificationService:
                 filename=file_name,
                 extension=extension,
             ),
-        )
-
-    def notify_corrupted_user_settings(self) -> None:
-        """Notify about corrupted user settings file.
-
-        Sends a notification when the user's settings file is found to be
-        corrupted or unreadable, prompting them to check their configuration.
-
-        Returns:
-            None
-
-        Examples:
-            >>> notification.notify_corrupted_user_settings()
-        """
-        self._notify(
-            "on_settings_corrupted",
-            self.text.Notifications.USER_SETTINGS_CORRUPTED_TITLE,
-            self.text.Notifications.USER_SETTINGS_CORRUPTED_MESSAGE,
         )

@@ -543,6 +543,73 @@ class TestCollectNumberedOutputs:
         assert (tmp_path / "anim-0.png").exists()
 
 
+class TestChooseWorkFile:
+    """Finding out whether pages could replace an existing file."""
+
+    def test_target_is_used_when_no_page_exists(
+        self, tmp_path: Path, make_files: Callable, context: AppContext
+    ) -> None:
+        """Names that only look similar do not count."""
+        make_files(tmp_path, "A.png", "A-1.jpg", "A-1-2.png", "AA-1.png", "A-x.png")
+        manager = FileManager(context, tmp_path / "A.pdf", "PNG")
+
+        assert manager.choose_work_file(tmp_path / "A.png") == tmp_path / "A.png"
+
+    @pytest.mark.parametrize("stem", ["A", "A-1", "A.B", "A (1)", "-"])
+    def test_existing_page_leads_to_a_folder_of_its_own(
+        self, tmp_path: Path, make_files: Callable, stem: str, context: AppContext
+    ) -> None:
+        """The tool writes next to the page, not over it."""
+        make_files(tmp_path, f"{stem}-10.tar.gz")
+        manager = FileManager(context, tmp_path / "A.zip", "TAR.GZ")
+
+        work_file = manager.choose_work_file(tmp_path / f"{stem}.tar.gz")
+
+        assert work_file.parent.parent == tmp_path
+        assert work_file.name == f"{stem}.tar.gz"
+
+    def test_an_output_of_this_run_counts_too(
+        self, tmp_path: Path, context: AppContext
+    ) -> None:
+        """The folder is listed once, so finished outputs are added to it."""
+        manager = FileManager(context, tmp_path / "A.pdf", "PNG")
+        assert manager.choose_work_file(tmp_path / "A.png") == tmp_path / "A.png"
+
+        manager.keep_file(tmp_path / "A-1.png")
+
+        assert manager.choose_work_file(tmp_path / "A.png") != tmp_path / "A.png"
+
+    def test_pages_of_a_failed_conversion_count_too(
+        self, tmp_path: Path, make_files: Callable, context: AppContext
+    ) -> None:
+        """They are not gathered with the pages of the next conversion."""
+        manager = FileManager(context, tmp_path / "A.pdf", "PNG")
+        manager.choose_work_file(tmp_path / "A.png")
+        make_files(tmp_path, "A-0.png")
+
+        manager.note_leftover_pages(tmp_path / "A.png")
+
+        assert manager.choose_work_file(tmp_path / "A.png") != tmp_path / "A.png"
+
+    def test_a_batch_lists_its_folder_once(
+        self,
+        tmp_path: Path,
+        make_files: Callable,
+        monkeypatch: pytest.MonkeyPatch,
+        context: AppContext,
+    ) -> None:
+        """The cost per file does not grow with the folder."""
+        make_files(tmp_path, "A.jpg", "B.jpg", "C.jpg")
+        list_folder = MagicMock(side_effect=os.listdir)
+        monkeypatch.setattr(file_manager_module.os, "listdir", list_folder)
+
+        for name in ("A", "B", "C"):
+            manager = FileManager(context, tmp_path / f"{name}.jpg", "PNG")
+            manager.choose_work_file(tmp_path / f"{name}.png")
+
+        list_folder.assert_called_once_with(tmp_path)
+
+
 class TestDeleteTargetFile:
     """Removal of a failed or cancelled output."""
 

@@ -201,13 +201,14 @@ class BatchAction(BaseAction):
         if not self.valid_files:
             return False
 
-        source_formats = set()
-        for file_path in self.valid_files:
-            format_ext = self.validator.get_file_format(file_path)
-            if format_ext:
-                source_formats.add(format_ext)
+        # A list, not a set, so that the first file decides the preselected format.
+        source_formats = list(
+            dict.fromkeys(
+                filter(None, map(self.validator.get_file_format, self.valid_files))
+            )
+        )
 
-        format_list = self.format_validator.get_common_formats(list(source_formats))
+        format_list = self.format_validator.get_common_formats(source_formats)
         if not format_list:
             self._show_error(
                 message=self.text.Conversion.NO_CONVERSION_OPTIONS_MESSAGE.format(
@@ -217,8 +218,7 @@ class BatchAction(BaseAction):
             )
             return False
 
-        first_format = next(iter(source_formats))
-        self.target_format = self._select_format(first_format, format_list)
+        self.target_format = self._select_format(source_formats[0], format_list)
         return self.target_format is not None
 
     def _setup_output_directory(self) -> bool:

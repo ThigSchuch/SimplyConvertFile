@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.ui import Gtk, ProgressbarDialogWindow
 
 
 @dataclass
@@ -91,10 +91,11 @@ class BatchStateManager:
         self.valid_files = valid_files
         self.target_format = target_format
         self.state = BatchConversionState()
-        self._progress_window: Optional[ProgressbarDialogWindow] = None
+        self._progress_window: Optional[ui.ProgressbarDialogWindow] = None
         self._cancelling_timeout_counter = self.CANCELLING_TIMEOUT_COUNTER
         self._max_cancelling_timeouts = self.MAX_CANCELLING_TIMEOUTS
         self._progress_update_timeout_ms = self.PROGRESS_UPDATE_TIMEOUT_MS
+        self._shown_index: Optional[int] = None
 
         self._on_cancel_callback: Optional[Callable[[], None]] = None
         self._on_progress_update_callback: Optional[Callable[[], None]] = None
@@ -143,7 +144,7 @@ class BatchStateManager:
             len(self.valid_files),
             self.target_format,
         )
-        self._progress_window = ProgressbarDialogWindow(
+        self._progress_window = ui.ProgressbarDialogWindow(
             self.context,
             message=self.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
                 file=self.valid_files[0].name,
@@ -172,8 +173,8 @@ class BatchStateManager:
 
         def on_response(dialog, response_id) -> None:
             if response_id in (
-                Gtk.ResponseType.CANCEL,
-                Gtk.ResponseType.DELETE_EVENT,
+                ui.Gtk.ResponseType.CANCEL,
+                ui.Gtk.ResponseType.DELETE_EVENT,
             ):
                 self.state.cancelled = True
                 self.state.cancelling = True
@@ -262,7 +263,9 @@ class BatchStateManager:
 
         if self._cancelling_timeout_counter >= self._max_cancelling_timeouts:
             if self._progress_window:
-                self._progress_window.dialog.emit("response", Gtk.ResponseType.CANCEL)
+                self._progress_window.dialog.emit(
+                    "response", ui.Gtk.ResponseType.CANCEL
+                )
             return False
 
         if self._progress_window:
@@ -315,7 +318,7 @@ class BatchStateManager:
             >>> print(f"Batch complete: {not finished}")
         """
         self.state.running = False
-        progress_window.dialog.emit("response", Gtk.ResponseType.OK)
+        progress_window.dialog.emit("response", ui.Gtk.ResponseType.OK)
         return False
 
     def _update_progress_display(self, progress_window) -> None:
@@ -336,17 +339,21 @@ class BatchStateManager:
         """
         progress_fraction = self.state.current_index / len(self.valid_files)
         progress_window.progressbar.set_fraction(progress_fraction)
-        progress_window.set_message(
-            self.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
-                file=self.valid_files[self.state.current_index].name,
-                extension=self.target_format,
-                current=self.state.current_index + 1,
-                total=len(self.valid_files),
-            )
-        )
 
-        while Gtk.events_pending():
-            Gtk.main_iteration()
+        # Setting the same text again would lay out the whole window every tick.
+        if self._shown_index != self.state.current_index:
+            self._shown_index = self.state.current_index
+            progress_window.set_message(
+                self.text.Conversion.BATCH_CONVERSION_PROGRESS_MESSAGE.format(
+                    file=self.valid_files[self.state.current_index].name,
+                    extension=self.target_format,
+                    current=self.state.current_index + 1,
+                    total=len(self.valid_files),
+                )
+            )
+
+        while ui.Gtk.events_pending():
+            ui.Gtk.main_iteration()
 
         if self.state.cancelled:
             raise Exception(self.text.Operations.BATCH_CONVERSION_CANCELLED_MESSAGE)
@@ -368,15 +375,15 @@ class BatchStateManager:
         if action_area:
             buttons = action_area.get_children()
             for button in buttons:
-                if isinstance(button, Gtk.Button):
+                if isinstance(button, ui.Gtk.Button):
                     label = button.get_label()
                     if label == self.text.UI.CANCEL_BUTTON_LABEL:
                         button.set_label(self.text.UI.CANCELLING_BUTTON_LABEL)
                         button.set_sensitive(False)
                         break
 
-        while Gtk.events_pending():
-            Gtk.main_iteration()
+        while ui.Gtk.events_pending():
+            ui.Gtk.main_iteration()
 
     def is_cancelled(self) -> bool:
         """Check if the conversion has been cancelled.

@@ -14,13 +14,8 @@ import traceback
 from pathlib import Path
 from typing import Optional, Tuple
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.ui import (
-    ErrorDialogWindow,
-    Gtk,
-    InfoDialogWindow,
-    SelectDropdownDialogWindow,
-)
 
 
 class BaseAction:
@@ -73,9 +68,9 @@ class BaseAction:
             >>> self._show_error("Conversion failed", "ffmpeg returned error code 1")
         """
         dialog = (
-            ErrorDialogWindow(self.context, message=message, error_details=details)
+            ui.ErrorDialogWindow(self.context, message=message, error_details=details)
             if details
-            else InfoDialogWindow(self.context, message=message)
+            else ui.InfoDialogWindow(self.context, message=message)
         )
         dialog.run()
         dialog.destroy()
@@ -248,7 +243,7 @@ class BaseAction:
 
         self.logger.debug("Final default choice: {}", default_choice)
 
-        dialog = SelectDropdownDialogWindow(
+        dialog = ui.SelectDropdownDialogWindow(
             self.context,
             label=self.text.UI.FORMAT_SELECTION_LABEL,
             choices=available_formats,
@@ -258,7 +253,7 @@ class BaseAction:
 
         response = dialog.run()
         target_format = (
-            dialog.get_selected() if response == Gtk.ResponseType.OK else None
+            dialog.get_selected() if response == ui.Gtk.ResponseType.OK else None
         )
         dialog.destroy()
 

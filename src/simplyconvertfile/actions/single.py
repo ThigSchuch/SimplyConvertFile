@@ -12,7 +12,6 @@ from typing import Optional
 
 from simplyconvertfile.actions import BaseAction
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.converters import Converter
 from simplyconvertfile.core import ConverterFactory
 
 
@@ -31,8 +30,6 @@ class Action(BaseAction):
 
     Attributes:
         file: Path to the file being converted.
-        last_converter: Reference to the converter used for the last conversion,
-                       useful for error reporting and debugging.
 
     Examples:
         >>> action = Action(context, Path("document.pdf"))
@@ -56,7 +53,6 @@ class Action(BaseAction):
         """
         super().__init__(context)
         self.file: Path = file
-        self.last_converter: Optional[Converter] = None
 
     def run(self) -> bool:
         """Execute the complete single file conversion workflow.
@@ -125,7 +121,6 @@ class Action(BaseAction):
                 )
                 return False
 
-            self.last_converter = converter
             self.logger.debug(
                 "Converter created successfully: {}", type(converter).__name__
             )

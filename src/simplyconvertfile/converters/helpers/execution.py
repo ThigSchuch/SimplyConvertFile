@@ -7,16 +7,18 @@ progress tracking, cancellation, and different execution modes.
 """
 
 import contextlib
+import locale
 import os
+import select
 import shlex
 import signal
 import subprocess
 import threading
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Union
+from typing import IO, Callable, List, Optional, Sequence, Union
 
+from simplyconvertfile import ui
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.ui import GLib, Gtk, ProgressbarDialogWindow
 
 from .commands import Step
 from .constants import SHELL_BUILTINS
@@ -25,8 +27,64 @@ from .sanitizer import CommandSanitizer
 # How long to wait for a killed command to be reaped (seconds)
 PROCESS_REAP_TIMEOUT_SECONDS = 2
 
-# How many times per poll interval a running command checks for cancellation
-CANCEL_CHECKS_PER_POLL = 5
+# How many times per poll interval a running command checks whether it ended,
+# on systems that cannot tell when it does
+EXIT_CHECKS_PER_POLL = 5
+MILLISECONDS_PER_SECOND = 1000
+
+READ_SIZE_BYTES = 64 * 1024
+# The first error is often the useful one, and the last lines say how it ended.
+KEPT_START_BYTES = 64 * 1024
+KEPT_END_BYTES = 256 * 1024
+LEFT_OUT_MARK = "\n[…]\n"
+
+
+class BoundedOutput:
+    """The output of a command, without the middle part once it gets too long."""
+
+    def __init__(self) -> None:
+        """Start with no output."""
+        self._start = bytearray()
+        self._end = bytearray()
+        self._left_out = False
+
+    def read_from(self, stream: IO[bytes]) -> None:
+        """Collect everything a command writes until it closes the stream.
+
+        Args:
+            stream: Buffered end of the pipe the command writes to.
+        """
+        with contextlib.suppress(OSError, ValueError):
+            while chunk := stream.read1(READ_SIZE_BYTES):
+                self.add(chunk)
+
+    def add(self, chunk: bytes) -> None:
+        """Add the next part of the output.
+
+        Args:
+            chunk: Bytes as the command wrote them.
+        """
+        free_bytes = KEPT_START_BYTES - len(self._start)
+        self._start += chunk[:free_bytes]
+        self._end += chunk[free_bytes:]
+
+        # Trimmed only at twice the size, so that few bytes are moved around.
+        if len(self._end) > 2 * KEPT_END_BYTES:
+            del self._end[:-KEPT_END_BYTES]
+            self._left_out = True
+
+    @property
+    def text(self) -> str:
+        """Return the output as text, marking the place where some is left out."""
+        if self._left_out:
+            return self._decode(self._start) + LEFT_OUT_MARK + self._decode(self._end)
+        return self._decode(self._start + self._end)
+
+    @staticmethod
+    def _decode(output: bytearray) -> str:
+        """Decode output and turn every kind of line end into a newline."""
+        text = output.decode(locale.getencoding(), "replace")
+        return text.replace("\r\n", "\n").replace("\r", "\n")
 
 
 class CommandExecutionResult:
@@ -40,6 +98,7 @@ class CommandExecutionResult:
         error_message: Error message if execution failed.
         command: The command string that was executed.
         cancelled: Whether the execution was cancelled by the user.
+        tool_output: What the tool itself printed, without the step or command.
 
     Examples:
         >>> result = CommandExecutionResult(
@@ -56,6 +115,7 @@ class CommandExecutionResult:
         error_message: Optional[str] = None,
         command: Optional[str] = None,
         cancelled: bool = False,
+        tool_output: Optional[str] = None,
     ):
         """Initialize command execution result.
 
@@ -64,11 +124,13 @@ class CommandExecutionResult:
             error_message: Error message if the command failed.
             command: The command string that was executed.
             cancelled: True if the execution was cancelled.
+            tool_output: What the tool itself printed.
         """
         self.success = success
         self.error_message = error_message
         self.command = command
         self.cancelled = cancelled
+        self.tool_output = tool_output
 
 
 class SubprocessResult:
@@ -333,6 +395,9 @@ class CommandExecutor:
                     ),
                     command=result.command,
                     cancelled=self._cancelled,
+                    tool_output=self._failed_tool(
+                        step, result, previous_result
+                    ).error_output,
                 )
 
             previous_result = result
@@ -343,6 +408,28 @@ class CommandExecutor:
             command=result.command if result else None,
             cancelled=self._cancelled,
         )
+
+    @staticmethod
+    def _failed_tool(
+        step: Step,
+        result: SubprocessResult,
+        previous_result: Optional[SubprocessResult],
+    ) -> SubprocessResult:
+        """Find the tool to blame for a failed step.
+
+        Args:
+            step: The step that failed.
+            result: Outcome of the failed step.
+            previous_result: Outcome of the step before it, if any.
+
+        Returns:
+            SubprocessResult: The step before a failed ``test -f`` check, which did
+                not write its file, else the failed step.
+        """
+        argv = step.argv
+        is_validation_step = len(argv) >= 3 and argv[0] == "test" and argv[1] == "-f"
+
+        return previous_result if is_validation_step and previous_result else result
 
     def _step_error_message(
         self,
@@ -366,12 +453,11 @@ class CommandExecutor:
                 for a failed ``test -f`` check, else the step number with the
                 tool's output.
         """
-        argv = step.argv
-        is_validation_step = len(argv) >= 3 and argv[0] == "test" and argv[1] == "-f"
+        failed_tool = self._failed_tool(step, result, previous_result)
 
-        if is_validation_step and previous_result:
+        if failed_tool is not result:
             return self.text.Operations.FILE_VALIDATION_FAILED_MESSAGE.format(
-                file=argv[2], previous_error=previous_result.error_output or ""
+                file=step.argv[2], previous_error=failed_tool.error_output or ""
             )
 
         if total_steps == 1:
@@ -440,8 +526,6 @@ class CommandExecutor:
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 stdin=subprocess.DEVNULL,
-                text=True,
-                errors="replace",
                 cwd=str(cwd) if cwd else None,
                 start_new_session=True,
             )
@@ -450,64 +534,43 @@ class CommandExecutor:
             # pipe buffer deadlock (OS pipe buffer is ~64KB on Linux;
             # ffmpeg can easily fill it with progress output on stderr,
             # causing the process to block on write() and appear hung).
-            stdout_chunks = []
-            stderr_chunks = []
+            stdout_output = BoundedOutput()
+            stderr_output = BoundedOutput()
 
-            def _drain_stdout():
-                try:
-                    for line in process.stdout:
-                        stdout_chunks.append(line)
-                except Exception:
-                    pass
-
-            def _drain_stderr():
-                try:
-                    for line in process.stderr:
-                        stderr_chunks.append(line)
-                except Exception:
-                    pass
-
-            stdout_thread = threading.Thread(target=_drain_stdout, daemon=True)
-            stderr_thread = threading.Thread(target=_drain_stderr, daemon=True)
+            stdout_thread = threading.Thread(
+                target=stdout_output.read_from, args=(process.stdout,), daemon=True
+            )
+            stderr_thread = threading.Thread(
+                target=stderr_output.read_from, args=(process.stderr,), daemon=True
+            )
             stdout_thread.start()
             stderr_thread.start()
 
-            cancel_check_interval = poll_interval / CANCEL_CHECKS_PER_POLL
-
-            while True:
-                try:
-                    process.wait(timeout=cancel_check_interval)
-                    break
-                except subprocess.TimeoutExpired:
-                    pass
-
-                if cancel_check and cancel_check():
-                    self.logger.info("Command cancelled during execution")
-                    self._kill_process_tree(process)
-                    # Wait for drain threads to finish after kill
-                    stdout_thread.join(timeout=2)
-                    stderr_thread.join(timeout=2)
-                    return SubprocessResult(
-                        returncode=-1,
-                        stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
-                        command=cmd_str,
-                        failed_message=self.text.Operations.FAILED_MESSAGE,
-                    )
+            if not self._wait_until_done(process, cancel_check, poll_interval):
+                self.logger.info("Command cancelled during execution")
+                self._kill_process_tree(process)
+                # Wait for drain threads to finish after kill
+                stdout_thread.join(timeout=2)
+                stderr_thread.join(timeout=2)
+                return SubprocessResult(
+                    returncode=-1,
+                    stderr=self.text.Operations.CANCELLED_BY_USER_MESSAGE,
+                    command=cmd_str,
+                    failed_message=self.text.Operations.FAILED_MESSAGE,
+                )
 
             # Wait for drain threads to finish
             stdout_thread.join(timeout=5)
             stderr_thread.join(timeout=5)
 
-            stdout = "".join(stdout_chunks)
-            stderr = "".join(stderr_chunks)
             self.logger.debug(
                 "Command completed with return code: {}", process.returncode
             )
 
             return SubprocessResult(
                 returncode=process.returncode,
-                stdout=stdout,
-                stderr=stderr,
+                stdout=stdout_output.text,
+                stderr=stderr_output.text,
                 command=cmd_str,
                 failed_message=self.text.Operations.FAILED_MESSAGE,
             )
@@ -520,6 +583,47 @@ class CommandExecutor:
                 command=cmd_str,
                 failed_message=self.text.Operations.FAILED_MESSAGE,
             )
+
+    @staticmethod
+    def _wait_until_done(
+        process: subprocess.Popen,
+        cancel_check: Optional[Callable[[], bool]],
+        poll_interval: float,
+    ) -> bool:
+        """Wait until a command ends or is cancelled.
+
+        Args:
+            process: The running command.
+            cancel_check: Callback function that returns True to cancel.
+            poll_interval: Seconds between cancellation checks.
+
+        Returns:
+            bool: True if the command ended, False if it has to be stopped.
+        """
+        try:
+            process_descriptor = os.pidfd_open(process.pid)
+        except (AttributeError, OSError):
+            # Older kernels and some sandboxes do not have it.
+            exit_check_interval = poll_interval / EXIT_CHECKS_PER_POLL
+            while True:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.wait(timeout=exit_check_interval)
+                    return True
+                if cancel_check and cancel_check():
+                    return False
+
+        try:
+            # Becomes readable the moment the command ends.
+            poller = select.poll()
+            poller.register(process_descriptor, select.POLLIN)
+            while not poller.poll(poll_interval * MILLISECONDS_PER_SECOND):
+                if cancel_check and cancel_check():
+                    return False
+        finally:
+            os.close(process_descriptor)
+
+        process.wait()
+        return True
 
     @staticmethod
     def _kill_process_tree(process: subprocess.Popen) -> None:
@@ -657,7 +761,7 @@ class ProgressManager:
         self.logger = context.logger
         self.text = context.text
         self.batch_mode = batch_mode
-        self._progress_window: Optional[ProgressbarDialogWindow] = None
+        self._progress_window: Optional[ui.ProgressbarDialogWindow] = None
         self._cancelled = False
         self._cancelling = False
         self._cancel_callback = cancel_callback
@@ -697,7 +801,7 @@ class ProgressManager:
         if self.batch_mode:
             return execution_func()
 
-        self._progress_window = ProgressbarDialogWindow(
+        self._progress_window = ui.ProgressbarDialogWindow(
             self.context,
             message=message,
             timeout_callback=self._make_progress_callback(timeout_callback),
@@ -705,7 +809,10 @@ class ProgressManager:
         )
 
         def on_response(dialog, response_id) -> None:
-            if response_id in (Gtk.ResponseType.CANCEL, Gtk.ResponseType.DELETE_EVENT):
+            if response_id in (
+                ui.Gtk.ResponseType.CANCEL,
+                ui.Gtk.ResponseType.DELETE_EVENT,
+            ):
                 self._cancelled = True
                 self._cancelling = True
                 if self._cancel_callback:
@@ -728,7 +835,6 @@ class ProgressManager:
 
         self._execution_result = None
         self._execution_thread = None
-        self._execution_started = False
 
         def run_execution() -> None:
             try:
@@ -738,7 +844,7 @@ class ProgressManager:
                     success=False,
                     error_message=str(e),
                 )
-            GLib.idle_add(self._close_progress_window_when_done)
+            ui.GLib.idle_add(self._close_progress_window_when_done)
 
         self._execution_thread = threading.Thread(target=run_execution, daemon=True)
         self._execution_thread.start()
@@ -747,7 +853,7 @@ class ProgressManager:
         self._progress_window.destroy()
 
         if (
-            response in (Gtk.ResponseType.CANCEL, Gtk.ResponseType.DELETE_EVENT)
+            response in (ui.Gtk.ResponseType.CANCEL, ui.Gtk.ResponseType.DELETE_EVENT)
             or self._cancelled
         ):
             return CommandExecutionResult(
@@ -768,7 +874,7 @@ class ProgressManager:
             bool: False, so GLib removes the idle source.
         """
         if self._progress_window and not self._cancelling and not self._cancelled:
-            self._progress_window.dialog.emit("response", Gtk.ResponseType.OK)
+            self._progress_window.dialog.emit("response", ui.Gtk.ResponseType.OK)
         return False
 
     def _handle_cancellation_ui(self) -> None:
@@ -784,31 +890,15 @@ class ProgressManager:
         if action_area:
             buttons = action_area.get_children()
             for button in buttons:
-                if isinstance(button, Gtk.Button):
+                if isinstance(button, ui.Gtk.Button):
                     label = button.get_label()
                     if label == self.text.UI.CANCEL_BUTTON_LABEL:
                         button.set_label(self.text.UI.CANCELLING_BUTTON_LABEL)
                         button.set_sensitive(False)
                         break
 
-        while Gtk.events_pending():
-            Gtk.main_iteration()
-
-    def _force_cancellation_cleanup(self) -> None:
-        """Force cleanup when cancellation times out.
-
-        Performs emergency cleanup when cancellation takes too long,
-        abandoning the execution thread and relying on converter cleanup.
-        """
-        pass
-
-    def _final_cancellation_cleanup(self) -> None:
-        """Final cleanup when thread finishes normally during cancellation.
-
-        Performs cleanup when the execution thread completes during
-        the cancellation process.
-        """
-        pass
+        while ui.Gtk.events_pending():
+            ui.Gtk.main_iteration()
 
     def _make_progress_callback(self, user_callback: Optional[Callable]) -> Callable:
         """Create progress callback that handles cancellation and completion checking.
@@ -832,10 +922,9 @@ class ProgressManager:
                         self._cancelling_timeout_counter
                         >= self._max_cancelling_timeouts
                     ):
-                        self._force_cancellation_cleanup()
                         if self._progress_window:
                             self._progress_window.dialog.emit(
-                                "response", Gtk.ResponseType.CANCEL
+                                "response", ui.Gtk.ResponseType.CANCEL
                             )
                         return False
 
@@ -843,18 +932,17 @@ class ProgressManager:
                         self._progress_window.progressbar.pulse()
                     return True
                 else:
-                    self._final_cancellation_cleanup()
                     if self._progress_window:
                         self._progress_window.dialog.emit(
-                            "response", Gtk.ResponseType.CANCEL
+                            "response", ui.Gtk.ResponseType.CANCEL
                         )
                     return False
 
             if self._cancelled:
                 return False
 
-            while Gtk.events_pending():
-                Gtk.main_iteration()
+            while ui.Gtk.events_pending():
+                ui.Gtk.main_iteration()
 
             if self._execution_thread and self._execution_thread.is_alive():
                 if self._progress_window:
@@ -862,7 +950,9 @@ class ProgressManager:
                 return True
             elif self._execution_result is not None:
                 if self._progress_window:
-                    self._progress_window.dialog.emit("response", Gtk.ResponseType.OK)
+                    self._progress_window.dialog.emit(
+                        "response", ui.Gtk.ResponseType.OK
+                    )
                 return False
 
             if user_callback:

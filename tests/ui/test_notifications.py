@@ -127,16 +127,6 @@ NOTIFY_CASES = [
         "Failed to convert photo.jpg to PNG",
         id="batch-step-failure",
     ),
-    pytest.param(
-        "notify_corrupted_user_settings",
-        (),
-        "on_settings_corrupted",
-        "Settings Error",
-        "User settings file is corrupted\n"
-        "(~/.config/simplyconvertfile/user_settings.json)\n"
-        "Using default settings instead.",
-        id="corrupted-user-settings",
-    ),
 ]
 
 AWKWARD_FILE_NAMES = [
@@ -517,7 +507,8 @@ class TestNotifyMethods:
         """The table above exercises each documented setting at least once."""
         covered_keys = {case.values[2] for case in NOTIFY_CASES}
 
-        assert covered_keys == set(NOTIFICATION_KEYS)
+        # The settings manager sends this one, before the service exists.
+        assert covered_keys == set(NOTIFICATION_KEYS) - {"on_settings_corrupted"}
 
     def test_cases_cover_every_public_notify_method(self) -> None:
         """A new ``notify_*`` method must get a row in the table above."""
@@ -753,7 +744,7 @@ class TestDefaults:
         self, service: NotificationService
     ) -> None:
         """The service picks one of the shipped icons, not the fallback."""
-        default_icon = Path(service._icon)
+        default_icon = Path(service._get_default_icon())
 
         assert default_icon.name in {"icon_dark.png", "icon_light.png"}
         assert default_icon.is_file()

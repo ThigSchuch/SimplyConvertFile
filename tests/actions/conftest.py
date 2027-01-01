@@ -6,7 +6,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from simplyconvertfile.actions import base as base_module
+from simplyconvertfile import ui
 from simplyconvertfile.actions.batch_helpers import (
     BatchStateManager,
 )
@@ -50,7 +50,7 @@ def error_dialog_class(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         MagicMock: Mock standing in for the dialog class.
     """
     dialog_class = MagicMock(name="ErrorDialogWindow")
-    monkeypatch.setattr(base_module, "ErrorDialogWindow", dialog_class)
+    monkeypatch.setattr(ui, "ErrorDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -65,7 +65,7 @@ def info_dialog_class(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
         MagicMock: Mock standing in for the dialog class.
     """
     dialog_class = MagicMock(name="InfoDialogWindow")
-    monkeypatch.setattr(base_module, "InfoDialogWindow", dialog_class)
+    monkeypatch.setattr(ui, "InfoDialogWindow", dialog_class)
     return dialog_class
 
 
@@ -83,7 +83,7 @@ def select_dialog_class(monkeypatch: pytest.MonkeyPatch) -> MagicMock:
     """
     dialog_class = MagicMock(name="SelectDropdownDialogWindow")
     dialog_class.return_value.run.return_value = Gtk.ResponseType.OK
-    monkeypatch.setattr(base_module, "SelectDropdownDialogWindow", dialog_class)
+    monkeypatch.setattr(ui, "SelectDropdownDialogWindow", dialog_class)
     return dialog_class
 
 

@@ -1,5 +1,6 @@
 """Tests for command execution, cancellation and progress handling."""
 
+import os
 import shlex
 import subprocess
 import threading
@@ -19,6 +20,10 @@ from testsupport.services import shared_context
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.converters.helpers.commands import Step
 from simplyconvertfile.converters.helpers.execution import (
+    KEPT_END_BYTES,
+    KEPT_START_BYTES,
+    LEFT_OUT_MARK,
+    BoundedOutput,
     CommandExecutionResult,
     CommandExecutor,
     ProgressManager,
@@ -558,6 +563,98 @@ class TestRunCancellableCommand:
         assert result.success is True
         assert time.monotonic() - started < PROMPT_RETURN_SECONDS
 
+    @pytest.fixture
+    def without_pidfd(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        """Behave like a system that cannot watch a process through a file."""
+        monkeypatch.setattr(os, "pidfd_open", MagicMock(side_effect=OSError("ENOSYS")))
+
+    @pytest.mark.usefixtures("without_pidfd")
+    def test_a_command_is_awaited_without_pidfd(self, context: AppContext) -> None:
+        """Older kernels still run a command to its end."""
+        result = CommandExecutor(context).run_cancellable_command(
+            ["sh", "-c", f"sleep {SHORT_COMMAND_SECONDS}; echo A"],
+            cancel_check=lambda: False,
+        )
+
+        assert result.success is True
+        assert result.stdout == "A\n"
+
+    @pytest.mark.usefixtures("without_pidfd")
+    def test_a_command_is_cancelled_without_pidfd(
+        self, cancel_after: Callable[[float], Callable[[], bool]], context: AppContext
+    ) -> None:
+        """Older kernels still stop a command."""
+        started = time.monotonic()
+
+        result = CommandExecutor(context).run_cancellable_command(
+            ["sleep", "10"], cancel_check=cancel_after(0.1)
+        )
+
+        assert time.monotonic() - started < PROMPT_RETURN_SECONDS
+        assert result.stderr == context.text.Operations.CANCELLED_BY_USER_MESSAGE
+
+    def test_waiting_leaves_no_file_open(self, context: AppContext) -> None:
+        """A long batch does not run out of file descriptors."""
+        watched: List[int] = []
+        real_open = os.pidfd_open
+
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(
+                os,
+                "pidfd_open",
+                lambda pid: watched.append(real_open(pid)) or watched[-1],
+            )
+            CommandExecutor(context).run_cancellable_command(["true"])
+
+        assert len(watched) == 1
+        with pytest.raises(OSError):
+            os.fstat(watched[0])
+
+
+class TestBoundedOutput:
+    """The captured output keeps its start and end."""
+
+    def test_short_output_is_kept_whole(self) -> None:
+        """Nothing is marked as left out."""
+        output = BoundedOutput()
+
+        output.add(b"A\n")
+        output.add(b"B\n")
+
+        assert output.text == "A\nB\n"
+
+    def test_long_output_keeps_its_start_and_end(self) -> None:
+        """The first error and the last lines survive a flood in between."""
+        output = BoundedOutput()
+
+        output.add(b"first error\n")
+        for _ in range(100):
+            output.add(b"x" * KEPT_START_BYTES)
+        output.add(b"last line\n")
+
+        assert output.text.startswith("first error\n")
+        assert output.text.endswith("last line\n")
+        assert output.text.count(LEFT_OUT_MARK) == 1
+        kept_bytes = KEPT_START_BYTES + 2 * KEPT_END_BYTES + len(LEFT_OUT_MARK)
+        assert len(output.text) <= kept_bytes
+
+    def test_output_split_at_the_limit_stays_whole(self) -> None:
+        """A character that spans both kept parts is not damaged."""
+        output = BoundedOutput()
+
+        output.add(b"x" * (KEPT_START_BYTES - 1) + "é".encode())
+
+        assert output.text == "x" * (KEPT_START_BYTES - 1) + "é"
+
+    def test_every_kind_of_line_end_becomes_a_newline(self) -> None:
+        """Progress lines that end in a carriage return are separate lines."""
+        output = BoundedOutput()
+
+        output.add(b"A\rB\r")
+        output.add(b"\nC\n")
+
+        assert output.text == "A\nB\nC\n"
+
 
 class TestCancellationState:
     """The latch behind ``_is_cancelled``."""
@@ -666,6 +763,7 @@ class TestExecuteSeveralSteps:
         assert "Step 2/2 failed." in result.error_message
         assert "Error: broken" in result.error_message
         assert "Command: sh -c 'echo broken >&2; exit 5'" in result.error_message
+        assert result.tool_output == "broken\n"
 
     @pytest.mark.parametrize(
         ("previous_step", "previous_output"),
@@ -699,6 +797,7 @@ class TestExecuteSeveralSteps:
                 file=str(missing), previous_error=previous_output
             )
         )
+        assert result.tool_output == previous_output
 
     def test_validation_step_as_first_step_is_an_ordinary_failure(
         self, tmp_path: Path, context: AppContext
@@ -1651,13 +1750,6 @@ class TestProgressCallback:
             manager._progress_window.dialog.emit.assert_called_once_with(
                 "response", Gtk.ResponseType.CANCEL
             )
-
-    def test_cleanup_hooks_do_nothing(self, context: AppContext) -> None:
-        """The two cleanup hooks are placeholders that only return."""
-        manager = ProgressManager(context)
-
-        assert manager._force_cancellation_cleanup() is None
-        assert manager._final_cancellation_cleanup() is None
 
 
 class TestCancellationUi:
