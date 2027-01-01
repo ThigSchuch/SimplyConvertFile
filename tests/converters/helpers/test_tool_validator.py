@@ -8,12 +8,22 @@ from unittest.mock import MagicMock
 import pytest
 
 from simplyconvertfile.context import AppContext
-from simplyconvertfile.converters.helpers.commands import CommandTemplate, Step
+from simplyconvertfile.converters.helpers.commands import (
+    CommandTemplate,
+    Step,
+    split_steps,
+    tokenize,
+)
 from simplyconvertfile.converters.helpers.validation import ToolValidator
 from simplyconvertfile.utils import dependencies as dependencies_module
 from simplyconvertfile.utils.dependencies import DependencyManager
 
 MANUAL_MESSAGE = "No installation instructions available. Please install '{}' manually."
+
+
+def check_command_line(validator: ToolValidator, command: str) -> bool:
+    """Check the tools of a command line the way a conversion runs it."""
+    return validator.check_steps(split_steps(tokenize(command)))
 
 
 @pytest.fixture
@@ -311,7 +321,7 @@ class TestCheckShellCommand:
         """Every tool named in the command exists."""
         installed_tools(*tools)
 
-        assert ToolValidator(context).check_shell_command(command) is True
+        assert check_command_line(ToolValidator(context), command) is True
 
     def test_missing_tool_in_a_later_step_fails_the_check(
         self, installed_tools: Callable[..., MagicMock], context: AppContext
@@ -321,13 +331,13 @@ class TestCheckShellCommand:
         callback = MagicMock()
         validator = ToolValidator(context, show_missing_dialog_fn=callback)
 
-        assert validator.check_shell_command("tar -cf - . | xz -c > a.tar.xz") is False
+        assert check_command_line(validator, "tar -cf - . | xz -c > a.tar.xz") is False
 
         callback.assert_called_once_with("sudo apt install xz-utils")
 
     def test_command_without_tools_is_valid(self, context: AppContext) -> None:
         """An empty command has no requirements."""
-        assert ToolValidator(context).check_shell_command("") is True
+        assert check_command_line(ToolValidator(context), "") is True
 
     def test_pipe_inside_a_quoted_file_name_does_not_require_another_tool(
         self, installed_tools: Callable[..., MagicMock], context: AppContext
@@ -337,7 +347,7 @@ class TestCheckShellCommand:
         callback = MagicMock()
         validator = ToolValidator(context, show_missing_dialog_fn=callback)
 
-        result = validator.check_shell_command("ffmpeg -i 'Artist | Title.mp3' out.mp3")
+        result = check_command_line(validator, "ffmpeg -i 'Artist | Title.mp3' out.mp3")
 
         assert result is True
         callback.assert_not_called()
@@ -353,7 +363,7 @@ class TestChainedCommandLines:
         installed_tools("ffmpeg", "lame")
 
         assert (
-            ToolValidator(context).check_shell_command("ffmpeg -i a b && lame b c")
+            check_command_line(ToolValidator(context), "ffmpeg -i a b && lame b c")
             is True
         )
 
@@ -365,7 +375,7 @@ class TestChainedCommandLines:
         callback = MagicMock()
         validator = ToolValidator(context, show_missing_dialog_fn=callback)
 
-        assert validator.check_shell_command("ffmpeg -i a b && pandoc b c") is False
+        assert check_command_line(validator, "ffmpeg -i a b && pandoc b c") is False
 
         callback.assert_called_once_with("sudo apt install pandoc")
 
@@ -375,14 +385,14 @@ class TestChainedCommandLines:
         """A chain of one step is valid."""
         installed_tools("ffmpeg")
 
-        assert ToolValidator(context).check_shell_command("ffmpeg -i a b") is True
+        assert check_command_line(ToolValidator(context), "ffmpeg -i a b") is True
 
     @pytest.mark.parametrize(
         "command", ["", "   ", " && "], ids=["empty", "blank", "only-separator"]
     )
     def test_empty_steps_are_skipped(self, command: str, context: AppContext) -> None:
         """Nothing to run means nothing is required."""
-        assert ToolValidator(context).check_shell_command(command) is True
+        assert check_command_line(ToolValidator(context), command) is True
 
     def test_empty_step_between_two_commands_is_ignored(
         self, installed_tools: Callable[..., MagicMock], context: AppContext
@@ -390,7 +400,7 @@ class TestChainedCommandLines:
         """Only real steps contribute a tool."""
         installed_tools("a", "b")
 
-        assert ToolValidator(context).check_shell_command("a &&  && b") is True
+        assert check_command_line(ToolValidator(context), "a &&  && b") is True
 
     def test_indented_steps_are_stripped_before_the_tool_is_read(
         self, installed_tools: Callable[..., MagicMock], context: AppContext
@@ -398,7 +408,7 @@ class TestChainedCommandLines:
         """Leading whitespace does not hide the tool name."""
         installed_tools("ffmpeg")
 
-        assert ToolValidator(context).check_shell_command("   ffmpeg -i a b") is True
+        assert check_command_line(ToolValidator(context), "   ffmpeg -i a b") is True
 
     def test_shell_builtins_are_not_treated_as_tools(
         self, installed_tools: Callable[..., MagicMock], context: AppContext

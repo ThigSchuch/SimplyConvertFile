@@ -307,7 +307,6 @@ class FormatConfiguration:
 
         Note:
             Falls back to empty list if settings cannot be loaded.
-            Handles both string and list command templates.
         """
         try:
             special_rules_data = self.settings_manager.get_special_rules()
@@ -317,21 +316,14 @@ class FormatConfiguration:
             for rule_data in special_rules_data:
                 from_format = rule_data.get("from", "").upper()
                 to_format = rule_data.get("to", "").upper()
-                command_template = rule_data.get("command")
-                temp_file_suffix = rule_data.get("temp_file_suffix")
 
-                if not from_format or not to_format or not command_template:
+                if not from_format or not to_format or not rule_data.get("command"):
                     continue
-
-                if isinstance(command_template, list):
-                    command_template = " && ".join(command_template)
 
                 rule = ConversionRule(
                     from_format=from_format,
                     to_format=to_format,
                     converter_type=ConverterType.SPECIAL,
-                    command_template=command_template,
-                    temp_file_suffix=temp_file_suffix,
                 )
 
                 conversion_rules.append(rule)
@@ -499,16 +491,10 @@ class FormatConfiguration:
         with contextlib.suppress(ImportError):
             user_rule = self.settings_manager.find_special_rule(from_format, to_format)
             if user_rule:
-                command_template = user_rule.get("command")
-                if isinstance(command_template, list):
-                    command_template = " && ".join(command_template)
-
                 return ConversionRule(
                     from_format=from_format,
                     to_format=to_format,
                     converter_type=ConverterType.SPECIAL,
-                    command_template=command_template,
-                    temp_file_suffix=user_rule.get("temp_file_suffix"),
                 )
 
         exact_rule = next(
@@ -534,16 +520,10 @@ class FormatConfiguration:
                     canonical_from, canonical_to
                 )
                 if user_rule:
-                    command_template = user_rule.get("command")
-                    if isinstance(command_template, list):
-                        command_template = " && ".join(command_template)
-
                     return ConversionRule(
                         from_format=from_format,  # Keep original format
                         to_format=to_format,  # Keep original format
                         converter_type=ConverterType.SPECIAL,
-                        command_template=command_template,
-                        temp_file_suffix=user_rule.get("temp_file_suffix"),
                     )
 
             canonical_rule = next(
@@ -562,8 +542,6 @@ class FormatConfiguration:
                     from_format=from_format,
                     to_format=to_format,
                     converter_type=canonical_rule.converter_type,
-                    command_template=canonical_rule.command_template,
-                    temp_file_suffix=canonical_rule.temp_file_suffix,
                 )
 
         return None

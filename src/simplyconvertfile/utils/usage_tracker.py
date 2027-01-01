@@ -210,31 +210,3 @@ class UsageTracker:
             target_stats[most_used],
         )
         return most_used
-
-    def get_usage_count(self, source_format: str, target_format: str) -> int:
-        """Get the usage count for a specific conversion pair.
-
-        Returns how many times the given source→target conversion has been
-        performed according to tracked usage history.
-
-        Args:
-            source_format: Source format (case-insensitive).
-            target_format: Target format (case-insensitive).
-
-        Returns:
-            int: Number of times this conversion has been performed (0 if never).
-
-        Examples:
-            >>> tracker.record_conversion("JPEG", "PNG")
-            >>> count = tracker.get_usage_count("JPEG", "PNG")
-            >>> print(count)
-            1
-        """
-        source_upper = source_format.upper()
-        target_upper = target_format.upper()
-
-        count = self._usage_data.get(source_upper, {}).get(target_upper, 0)
-        self.logger.debug(
-            "Usage count for {} -> {}: {}", source_upper, target_upper, count
-        )
-        return count

@@ -77,7 +77,6 @@ def test_init_stores_the_file_without_validating_it(
     action = Action(context, missing)
 
     assert action.file == missing
-    assert action.last_converter is None
     assert isinstance(action, BaseAction)
 
 
@@ -173,7 +172,6 @@ class TestRunStopsEarly:
 
         converter_factory.create_converter.assert_not_called()
         assert notification_mock.mock_calls == []
-        assert action.last_converter is None
 
     def test_missing_converter_shows_the_converter_error(
         self,
@@ -200,7 +198,6 @@ class TestRunStopsEarly:
         )
         error_dialog_class.return_value.run.assert_called_once_with()
         error_dialog_class.return_value.destroy.assert_called_once_with()
-        assert action.last_converter is None
         assert notification_mock.mock_calls == []
 
 
@@ -248,7 +245,6 @@ class TestRunConverts:
             call.convert(),
             call.notify_conversion_success(file_name="photo.jpg", extension="PNG"),
         ]
-        assert action.last_converter is converter
 
     def test_failure_notifies_the_start_but_not_the_success(
         self,
@@ -271,7 +267,6 @@ class TestRunConverts:
         assert notification_mock.mock_calls == [
             call.notify_conversion_started(file_name="photo.jpg", extension="PNG")
         ]
-        assert action.last_converter is converter
         assert_no_dialog_was_built(error_dialog_class, info_dialog_class)
 
     def test_the_real_factory_builds_a_converter_for_the_chosen_format(
@@ -282,17 +277,19 @@ class TestRunConverts:
         notification_mock: MagicMock,
         context: AppContext,
     ) -> None:
-        """With the real factory the action keeps a ready converter."""
+        """With the real factory the action runs a ready converter."""
         choose_format("PNG")
-        monkeypatch.setattr(Converter, "convert", MagicMock(return_value=True))
+        convert = MagicMock(return_value=True)
+        monkeypatch.setattr(Converter, "convert", lambda converter: convert(converter))
         action = Action(context, photo)
 
         assert action.run() is True
 
-        assert isinstance(action.last_converter, Converter)
-        assert action.last_converter.file == photo
-        assert action.last_converter.format == "PNG"
-        assert action.last_converter.target_file == photo.with_name("photo.png")
+        (used_converter,) = convert.call_args.args
+        assert isinstance(used_converter, Converter)
+        assert used_converter.file == photo
+        assert used_converter.format == "PNG"
+        assert used_converter.target_file == photo.with_name("photo.png")
         notification_mock.notify_conversion_success.assert_called_once_with(
             file_name="photo.jpg", extension="PNG"
         )
@@ -343,7 +340,6 @@ class TestRunHandlesExceptions:
 
         assert_no_dialog_was_built(error_dialog_class, info_dialog_class)
         notification_mock.notify_conversion_success.assert_not_called()
-        assert action.last_converter is converter
 
     @pytest.mark.parametrize(
         "message",

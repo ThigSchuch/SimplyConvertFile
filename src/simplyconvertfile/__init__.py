@@ -11,11 +11,7 @@ now available as a standalone Linux application with GTK 3 UI.
 
 FALLBACK_VERSION = "2.2.0"  # For editable/dev installs
 
-APP_NAME = "SimplyConvertFile"
 APP_ID = "simplyconvertfile"
-APP_DISPLAY_NAME = "Simply Convert File"
-APP_DESCRIPTION = "Converts a file to a different format"
-APP_AUTHOR = "thigschuch"
 APP_URL = "https://github.com/ThigSchuch/SimplyConvertFile"
 
 

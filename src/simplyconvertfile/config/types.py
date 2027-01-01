@@ -8,7 +8,7 @@ the converter system for type safety and clear interfaces.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import List, Optional, Set
+from typing import List, Set
 
 
 class ConverterType(Enum):
@@ -44,15 +44,11 @@ class ConversionRule:
         from_format: Source format (e.g., "GIF")
         to_format: Target format (e.g., "MP4")
         converter_type: Template category to use (determines which settings section)
-        command_template: Custom command template (optional)
-        temp_file_suffix: Extension for temporary files (optional)
     """
 
     from_format: str
     to_format: str
     converter_type: ConverterType
-    command_template: Optional[str] = None
-    temp_file_suffix: Optional[str] = None
 
     def __post_init__(self) -> None:
         """Normalize format names to uppercase."""

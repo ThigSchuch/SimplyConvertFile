@@ -115,32 +115,3 @@ class ErrorHandler:
         error_msg = self.text.Errors.MISSING_TOOL_MESSAGE.format(tool=tool_name)
         self.set_error(error_msg, tool_name)
         self.show_error_if_needed(error_msg, show_dialog_fn)
-
-    def handle_file_not_found(
-        self,
-        error: FileNotFoundError,
-        show_dialog_fn: Optional[Callable[[str], None]] = None,
-    ) -> str:
-        """Handle FileNotFoundError exceptions and extract tool information.
-
-        Processes FileNotFoundError exceptions to identify missing tools,
-        formats appropriate error messages, and optionally shows dialogs.
-
-        Args:
-            error: The FileNotFoundError exception that was raised.
-            show_dialog_fn: Optional callback to display the error dialog.
-
-        Returns:
-            str: The name of the tool that was not found.
-
-        Examples:
-            >>> try:
-            ...     subprocess.run(["nonexistent_tool"])
-            ... except FileNotFoundError as e:
-            ...     tool = handler.handle_file_not_found(e)
-            ...     print(f"Missing tool: {tool}")
-            Missing tool: nonexistent_tool
-        """
-        tool_name = str(error).split("'")[1] if "'" in str(error) else "unknown"
-        self.handle_missing_tool(tool_name, show_dialog_fn)
-        return tool_name

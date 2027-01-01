@@ -12,6 +12,11 @@ from simplyconvertfile.utils.usage_tracker import UsageTracker
 TrackerFactory = Callable[[], UsageTracker]
 
 
+def usage_count(tracker: UsageTracker, source_format: str, target_format: str) -> int:
+    """Return how many conversions of a pair a tracker holds in memory."""
+    return tracker._usage_data.get(source_format, {}).get(target_format, 0)
+
+
 @pytest.fixture(autouse=True)
 def _private_home(isolated_home: Path) -> None:
     """Give every test an empty home so no history leaks between tests.
@@ -78,7 +83,7 @@ class TestInitialisation:
 
         tracker = UsageTracker(context.logger)
 
-        assert tracker.get_usage_count("JPG", "PNG") == 3
+        assert usage_count(tracker, "JPG", "PNG") == 3
         assert tracker.get_most_used_format("JPG") == "PNG"
 
     @pytest.mark.parametrize(
@@ -110,7 +115,7 @@ class TestInitialisation:
         tracker = UsageTracker(context.logger)
 
         assert tracker.get_most_used_format("JPG") is None
-        assert tracker.get_usage_count("JPG", "PNG") == 0
+        assert usage_count(tracker, "JPG", "PNG") == 0
 
     @pytest.mark.parametrize(
         "content",
@@ -131,10 +136,9 @@ class TestInitialisation:
         tracker = UsageTracker(context.logger)
 
         tracker.get_most_used_format("JPG")
-        tracker.get_usage_count("JPG", "PNG")
         tracker.record_conversion("JPG", "PNG")
 
-        assert tracker.get_usage_count("JPG", "PNG") >= 1
+        assert usage_count(tracker, "JPG", "PNG") >= 1
 
     def test_unreadable_file_starts_empty(
         self, write_usage: Callable[[Any], Path], context: AppContext
@@ -172,7 +176,7 @@ class TestRecordConversion:
 
         tracker.record_conversion("JPG", "PNG")
 
-        assert tracker.get_usage_count("JPG", "PNG") == 1
+        assert usage_count(tracker, "JPG", "PNG") == 1
         assert json.loads(usage_file.read_text(encoding="utf-8")) == {"JPG": {"PNG": 1}}
 
     def test_repeated_conversions_accumulate(
@@ -184,7 +188,7 @@ class TestRecordConversion:
         for _ in range(3):
             tracker.record_conversion("JPG", "PNG")
 
-        assert tracker.get_usage_count("JPG", "PNG") == 3
+        assert usage_count(tracker, "JPG", "PNG") == 3
         assert json.loads(usage_file.read_text(encoding="utf-8")) == {"JPG": {"PNG": 3}}
 
     def test_case_does_not_matter(self, context: AppContext) -> None:
@@ -194,7 +198,7 @@ class TestRecordConversion:
         tracker.record_conversion("jpg", "png")
         tracker.record_conversion("JPG", "PNG")
 
-        assert tracker.get_usage_count("Jpg", "pNg") == 2
+        assert usage_count(tracker, "JPG", "PNG") == 2
 
     def test_pairs_are_counted_separately(
         self, usage_file: Path, context: AppContext
@@ -215,7 +219,7 @@ class TestRecordConversion:
         """A new tracker reads what the previous one saved."""
         UsageTracker(context.logger).record_conversion("JPG", "PNG")
 
-        assert UsageTracker(context.logger).get_usage_count("JPG", "PNG") == 1
+        assert usage_count(UsageTracker(context.logger), "JPG", "PNG") == 1
 
     def test_unwritable_location_does_not_raise(
         self, isolated_home: Path, context: AppContext
@@ -226,7 +230,7 @@ class TestRecordConversion:
 
         tracker.record_conversion("JPG", "PNG")
 
-        assert tracker.get_usage_count("JPG", "PNG") == 1
+        assert usage_count(tracker, "JPG", "PNG") == 1
 
     def test_recording_replaces_a_damaged_file(
         self, write_usage: Callable[[Any], Path], usage_file: Path, context: AppContext
@@ -297,22 +301,3 @@ class TestGetMostUsedFormat:
             tracker.record_conversion("PNG", "JPG")
 
         assert tracker.get_most_used_format("JPG") is None
-
-
-class TestGetUsageCount:
-    """Reading counters."""
-
-    def test_unknown_pair_is_zero(self, context: AppContext) -> None:
-        """Never used means zero."""
-        tracker = UsageTracker(context.logger)
-        tracker.record_conversion("JPG", "PNG")
-
-        assert tracker.get_usage_count("JPG", "WEBP") == 0
-        assert tracker.get_usage_count("GIF", "PNG") == 0
-
-    def test_lookup_ignores_case(self, context: AppContext) -> None:
-        """Counts are found whatever the case of the query."""
-        tracker = UsageTracker(context.logger)
-        tracker.record_conversion("JPG", "PNG")
-
-        assert tracker.get_usage_count("jpg", "png") == 1

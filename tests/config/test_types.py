@@ -93,40 +93,22 @@ class TestConversionRule:
 
         assert (rule.from_format, rule.to_format) == expected
 
-    def test_optional_fields_default_to_none(self) -> None:
-        """Command template and temp file suffix are optional."""
-        rule = ConversionRule("GIF", "MP4", ConverterType.VIDEO)
-
-        assert rule.command_template is None
-        assert rule.temp_file_suffix is None
-
     def test_other_fields_are_stored_unchanged(self) -> None:
         """Only the two format names are normalised."""
         rule = ConversionRule(
             from_format="mobi",
             to_format="docx",
             converter_type=ConverterType.SPECIAL,
-            command_template="Convert '{input}' '{temp_file}.Epub'",
-            temp_file_suffix=".Epub",
         )
 
         assert rule.converter_type is ConverterType.SPECIAL
-        assert rule.command_template == "Convert '{input}' '{temp_file}.Epub'"
-        assert rule.temp_file_suffix == ".Epub"
 
     def test_rules_differing_only_in_name_case_are_equal(self) -> None:
         """Dataclass equality sees the normalised names."""
-        lower = ConversionRule("gif", "mp4", ConverterType.VIDEO, "ffmpeg")
-        upper = ConversionRule("GIF", "MP4", ConverterType.VIDEO, "ffmpeg")
+        lower = ConversionRule("gif", "mp4", ConverterType.VIDEO)
+        upper = ConversionRule("GIF", "MP4", ConverterType.VIDEO)
 
         assert lower == upper
-
-    def test_rules_with_different_templates_are_not_equal(self) -> None:
-        """The command template takes part in equality."""
-        first = ConversionRule("GIF", "MP4", ConverterType.VIDEO, "ffmpeg")
-        second = ConversionRule("GIF", "MP4", ConverterType.VIDEO, "convert")
-
-        assert first != second
 
 
 class TestFormatGroup:

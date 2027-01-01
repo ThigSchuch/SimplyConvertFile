@@ -751,36 +751,7 @@ class TestConversionRule:
             from_format="SVG",
             to_format="PNG",
             converter_type=ConverterType.SPECIAL,
-            command_template="convert '{input}' '{output}'",
-            temp_file_suffix=".tmp",
         )
-
-    def test_list_commands_are_joined_with_and_and(
-        self, build_config: Callable[..., FormatConfiguration]
-    ) -> None:
-        """Multi-step commands become a single ``&&`` chain."""
-        config = build_config(
-            special_rules=[
-                make_rule("MOBI", "PDF", ["step one", "step two", "step three"])
-            ]
-        )
-
-        result = config.get_conversion_rule("MOBI", "PDF")
-
-        assert result.command_template == "step one && step two && step three"
-
-    def test_user_rule_takes_priority_over_the_built_in_rule(
-        self,
-        build_config: Callable[..., FormatConfiguration],
-        override_settings: Callable[..., Dict[str, Any]],
-    ) -> None:
-        """The settings are consulted before the rules cached at start-up."""
-        config = build_config(special_rules=[make_rule("PDF", "JPEG", "built-in")])
-        override_settings(special_rules=[make_rule("PDF", "JPEG", "user")])
-
-        result = config.get_conversion_rule("PDF", "JPEG")
-
-        assert result.command_template == "user"
 
     def test_built_in_rule_is_used_when_the_settings_have_no_rule(
         self,
@@ -797,9 +768,7 @@ class TestConversionRule:
 
         result = config.get_conversion_rule("pdf", "jpeg")
 
-        assert result == ConversionRule(
-            "PDF", "JPEG", ConverterType.SPECIAL, "first && second", ".pdf"
-        )
+        assert result == ConversionRule("PDF", "JPEG", ConverterType.SPECIAL)
 
     @pytest.mark.parametrize(
         ("from_format", "to_format"),
@@ -820,7 +789,6 @@ class TestConversionRule:
         assert result is not None
         assert (result.from_format, result.to_format) == ("JPG", "PDF")
         assert result.converter_type is ConverterType.SPECIAL
-        assert result.command_template == "convert '{input}' '{output}'"
 
     def test_alias_target_resolves_through_the_canonical_rule(
         self, build_config: Callable[..., FormatConfiguration]
@@ -832,14 +800,13 @@ class TestConversionRule:
 
         assert result is not None
         assert (result.from_format, result.to_format) == ("PDF", "JPG")
-        assert result.command_template == "pdf-to-jpeg"
 
-    def test_user_rule_found_through_an_alias_joins_list_commands(
+    def test_user_rule_is_found_through_an_alias(
         self,
         build_config: Callable[..., FormatConfiguration],
         override_settings: Callable[..., Dict[str, Any]],
     ) -> None:
-        """A multi-step user rule written for the canonical name is chained too."""
+        """A user rule written for the canonical name applies to its aliases."""
         config = build_config(special_rules=[])
         override_settings(
             special_rules=[
@@ -849,22 +816,7 @@ class TestConversionRule:
 
         result = config.get_conversion_rule("jpg", "pdf")
 
-        assert result == ConversionRule(
-            "JPG", "PDF", ConverterType.SPECIAL, "first && second", ".x"
-        )
-
-    def test_exact_user_rule_beats_the_alias_fallback(
-        self, build_config: Callable[..., FormatConfiguration]
-    ) -> None:
-        """A rule written for the alias itself is preferred."""
-        config = build_config(
-            special_rules=[
-                make_rule("JPEG", "PDF", "canonical"),
-                make_rule("JPG", "PDF", "alias"),
-            ]
-        )
-
-        assert config.get_conversion_rule("JPG", "PDF").command_template == "alias"
+        assert result == ConversionRule("JPG", "PDF", ConverterType.SPECIAL)
 
     def test_built_in_rule_is_found_through_the_alias_fallback(
         self,
@@ -881,9 +833,7 @@ class TestConversionRule:
 
         result = config.get_conversion_rule("jpg", "pdf")
 
-        assert result == ConversionRule(
-            "JPG", "PDF", ConverterType.SPECIAL, "first && second", ".x"
-        )
+        assert result == ConversionRule("JPG", "PDF", ConverterType.SPECIAL)
 
     def test_unrelated_alias_request_returns_none(
         self, config: FormatConfiguration
@@ -906,8 +856,8 @@ class TestConversionRule:
         exact = config.get_conversion_rule("JPEG", "PDF")
         through_alias = config.get_conversion_rule("JPG", "PDF")
 
-        assert exact.command_template == "built-in"
-        assert through_alias.command_template == "built-in"
+        assert exact is not None
+        assert through_alias is not None
         assert (through_alias.from_format, through_alias.to_format) == ("JPG", "PDF")
 
 
@@ -1129,27 +1079,17 @@ class TestSetupSpecialRules:
 
         assert config._conversion_rules == []
 
-    def test_formats_are_upper_cased_and_commands_are_kept(
+    def test_formats_are_upper_cased(
         self, build_config: Callable[..., FormatConfiguration]
     ) -> None:
-        """Rule fields are normalised and the temp suffix is carried over."""
+        """Rule fields are normalised."""
         config = build_config(
             special_rules=[make_rule("svg", "Png", "tool 'x'", temp_file_suffix=".svg")]
         )
 
         assert config._conversion_rules == [
-            ConversionRule(
-                "SVG", "PNG", ConverterType.SPECIAL, "tool 'x'", temp_file_suffix=".svg"
-            )
+            ConversionRule("SVG", "PNG", ConverterType.SPECIAL)
         ]
-
-    def test_list_commands_are_joined_with_and_and(
-        self, build_config: Callable[..., FormatConfiguration]
-    ) -> None:
-        """A list of steps becomes one ``&&`` chain."""
-        config = build_config(special_rules=[make_rule("MOBI", "PDF", ["one", "two"])])
-
-        assert config._conversion_rules[0].command_template == "one && two"
 
     def test_valid_rules_around_skipped_ones_are_kept_in_order(
         self, build_config: Callable[..., FormatConfiguration]
@@ -1206,7 +1146,7 @@ class TestSetupSpecialRules:
 
 
 class TestShippedRulesEndToEnd:
-    """Shipped special rules resolve to the commands written in the file."""
+    """Shipped special rules are found by their formats."""
 
     @pytest.mark.parametrize(
         "rule",
@@ -1216,16 +1156,11 @@ class TestShippedRulesEndToEnd:
             if "from" in rule
         ],
     )
-    def test_conversion_rule_matches_the_shipped_command(
+    def test_conversion_rule_is_found(
         self, rule: Dict[str, Any], config: FormatConfiguration
     ) -> None:
-        """Lookup by source and target returns the command from the file."""
-        command = rule["command"]
-        expected = " && ".join(command) if isinstance(command, list) else command
-
+        """Lookup by source and target returns a special rule."""
         result = config.get_conversion_rule(rule["from"], rule["to"])
 
         assert result is not None
         assert result.converter_type is ConverterType.SPECIAL
-        assert result.command_template == expected
-        assert result.temp_file_suffix == rule.get("temp_file_suffix")

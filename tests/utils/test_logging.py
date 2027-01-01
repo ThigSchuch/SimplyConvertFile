@@ -18,9 +18,8 @@ LEVELS = [
     pytest.param("info", "INFO", LogColors.INFO, id="info"),
     pytest.param("warning", "WARNING", LogColors.WARNING, id="warning"),
     pytest.param("error", "ERROR", LogColors.ERROR, id="error"),
-    pytest.param("critical", "CRITICAL", LogColors.CRITICAL, id="critical"),
 ]
-METHOD_NAMES = ["debug", "info", "warning", "error", "critical"]
+METHOD_NAMES = ["debug", "info", "warning", "error"]
 FROZEN_MOMENT = datetime(2026, 12, 26, 12, 34, 56, 789000)
 FROZEN_TIMESTAMP = "12:34:56.789"
 TIMESTAMP_PATTERN = re.compile(r"\d{2}:\d{2}:\d{2}\.\d{3}")
@@ -160,7 +159,6 @@ def test_log_colors_are_the_documented_ansi_codes() -> None:
     assert LogColors.INFO == "\033[32m"
     assert LogColors.WARNING == "\033[33m"
     assert LogColors.ERROR == "\033[31m"
-    assert LogColors.CRITICAL == "\033[31;1m"
 
 
 def test_debug_file_path_is_in_the_user_config_directory(isolated_home: Path) -> None:
@@ -377,7 +375,7 @@ def test_print_failures_are_swallowed(
 
     monkeypatch.setattr(logging_module, "print", failing_print, raising=False)
 
-    debug_logger.critical("cannot be written {}", "anywhere")
+    debug_logger.error("cannot be written {}", "anywhere")
 
     assert len(attempts) == 1
 
@@ -398,12 +396,12 @@ def test_entries_are_printed_in_call_order(
     """Consecutive calls produce consecutive lines."""
     debug_logger.debug("one")
     debug_logger.warning("two {}", 2)
-    debug_logger.critical("three")
+    debug_logger.error("three")
 
     assert capsys.readouterr().out == (
         expected_line(LogColors.DEBUG, "DEBUG", "one")
         + expected_line(LogColors.WARNING, "WARNING", "two 2")
-        + expected_line(LogColors.CRITICAL, "CRITICAL", "three")
+        + expected_line(LogColors.ERROR, "ERROR", "three")
     )
 
 

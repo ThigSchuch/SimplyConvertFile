@@ -30,7 +30,6 @@ class LogColors:
     INFO = "\033[32m"  # Green
     WARNING = "\033[33m"  # Yellow
     ERROR = "\033[31m"  # Red
-    CRITICAL = "\033[31;1m"  # Red + Bold
 
 
 class Logger:
@@ -44,7 +43,6 @@ class Logger:
     - INFO: Green
     - WARNING: Yellow
     - ERROR: Red
-    - CRITICAL: Red (bold)
 
     When absent, all logging methods become no-ops.
 
@@ -191,20 +189,3 @@ class Logger:
             >>> logger.error("Invalid format: {}", extension)
         """
         self._print_log_message("ERROR", message, *args)
-
-    def critical(self, message: str, *args) -> None:
-        """Log a critical error message.
-
-        Records severe error conditions that may cause application
-        instability or complete failure. Use sparingly for the most
-        serious issues.
-
-        Args:
-            message: Critical message with optional format placeholders.
-            *args: Arguments to format into the message.
-
-        Examples:
-            >>> logger.critical("Application encountered fatal error")
-            >>> logger.critical("Required system dependency missing: {}", tool_name)
-        """
-        self._print_log_message("CRITICAL", message, *args)

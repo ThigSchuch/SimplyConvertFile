@@ -9,7 +9,7 @@ from typing import Callable, List, Optional, Sequence
 
 from simplyconvertfile.context import AppContext
 
-from .commands import Step, split_steps, tokenize
+from .commands import Step
 from .constants import SHELL_BUILTINS
 
 
@@ -124,26 +124,3 @@ class ToolValidator:
             if executable not in SHELL_BUILTINS
         ]
         return self.check_tools(tools)
-
-    def check_shell_command(self, command: str) -> bool:
-        """Check all tools referenced in a command line.
-
-        Pipes, redirects and ``&&`` chains are understood, and operators inside
-        quotes are plain text.
-
-        Args:
-            command: Command line containing one or more tool calls.
-
-        Returns:
-            bool: True if all tools in the command are available, False otherwise.
-
-        Raises:
-            ValueError: If the command line has an unclosed quote.
-
-        Examples:
-            >>> validator = ToolValidator(context)
-            >>> cmd = "ffmpeg -i input.mp4 output.mp3 && rm temp.mp4"
-            >>> valid = validator.check_shell_command(cmd)
-            >>> print(f"Command tools available: {valid}")
-        """
-        return self.check_steps(split_steps(tokenize(command)))
