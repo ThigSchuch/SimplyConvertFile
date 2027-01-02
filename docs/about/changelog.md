@@ -16,10 +16,11 @@ nav_order: 1
 - **New** — The application menu entry offers **Choose files…** and **Settings** (`--settings`)
 - **New** — Settings form with **Reset to default**, and an About dialog
 - **New** — `--to` converts from the command line with no windows
-- **New** — File managers offer the app under **Open With**
 - **New** — Every window works with the keyboard alone: the focused control is outlined, Ctrl+W and Ctrl+Q close windows, and typing jumps to a format
+- **New** — The missing tool window lists the steps to install it, and the conversion error window shows what went wrong, with the full output and command under **Technical details**
 - **Changed** — Enter presses the focused button, and the progress dialog opens with nothing focused
-- **Translations** — The new window, form and command line messages are translated
+- **Faster** — GTK is only loaded when a window is needed, and long batches have less overhead per file
+- **Translations** — The new window, form, error and command line messages are translated
 
 ## Version 2.1.0
 
