@@ -44,4 +44,17 @@ SimplyConvertFile supports multiple languages through gettext translations.
 
 2. Translate the strings in the new `.po` file
 
-3. Submit a pull request
+3. [Test the translation](#testing-a-translation)
+
+4. Submit a pull request
+
+## Testing a Translation
+
+Compile the translations, then run the app in the language you changed. For French:
+
+```bash
+make compile-po
+LANGUAGE=fr venv/bin/python -m simplyconvertfile
+```
+
+This needs `msgfmt` (`gettext` package) and the [development setup]({% link contributing/development.md %}#development-setup). Your system must use a locale other than `C`, such as `en_US.UTF-8`.

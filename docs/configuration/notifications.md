@@ -2,7 +2,7 @@
 layout: default
 title: Notifications
 parent: Configuration
-nav_order: 4
+nav_order: 5
 ---
 
 # Notification Settings

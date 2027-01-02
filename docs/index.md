@@ -14,6 +14,8 @@ A GTK 3 front end that converts files on Linux with the command-line tools insta
 [Get Started]({% link getting-started/installation.md %}){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
 [View on GitHub](https://github.com/ThigSchuch/SimplyConvertFile){: .btn .fs-5 .mb-4 .mb-md-0 }
 
+![Start window with a list of files to convert]({% link assets/images/start-window.png %})
+
 ---
 
 ## Overview
@@ -26,9 +28,11 @@ Whether you need to convert a single image to a different format or batch-proces
 
 ## Key Features
 
-- **Single & Batch Conversion** — Convert one file or process multiple files simultaneously with intelligent grouping and sequential processing
+- **Single & Batch Conversion** — Convert one file or hundreds at once
 - **Smart Format Detection** — Automatically detects file types and suggests contextually appropriate target formats
-- **File Picker** — Launch without arguments to select files via a native GTK file chooser
+- **Drag and Drop Window** — Launch without arguments to drop or pick files
+- **Settings Form** — Edit preferences, notifications and custom rules without touching JSON
+- **Command Line Mode** — Convert with `--to` in scripts and cron jobs, with no windows
 - **Real-time Progress Tracking** — Visual progress bars with detailed status information and cancellation support
 - **Comprehensive Error Handling** — Detailed error reporting with expandable details, copy-to-clipboard, and GitHub issue reporting
 - **Custom Conversion Rules** — Define your own conversion templates with specific quality settings
@@ -51,7 +55,7 @@ See [Installation]({% link getting-started/installation.md %}) for all install m
 ## Quick Start
 
 ```bash
-# Open file picker
+# Open the drag and drop window
 simplyconvertfile
 
 # Convert a file
@@ -59,6 +63,9 @@ simplyconvertfile document.pdf
 
 # Batch convert
 simplyconvertfile *.heic
+
+# Convert without any window
+simplyconvertfile --to webp *.png
 ```
 
 See [Usage]({% link usage/single-conversion.md %}) for detailed guides.

@@ -34,7 +34,7 @@ Settings are stored in `~/.config/simplyconvertfile/`:
 
 ### Settings Window
 
-Run `simplyconvertfile`, open the three dots menu and choose **Settings**. The form has four tabs:
+Run `simplyconvertfile`, open the three dots menu and choose **Settings**, or run `simplyconvertfile --settings`. The form has four tabs:
 
 | Tab | Settings |
 |:----|:---------|
@@ -42,6 +42,8 @@ Run `simplyconvertfile`, open the three dots menu and choose **Settings**. The f
 | **Notifications** | The master switch and each event |
 | **Default formats** | The preferred formats of each group, separated by commas |
 | **Custom rules** | Your own [special rules]({% link configuration/special-rules.md %}) |
+
+![General tab of the settings]({% link assets/images/settings-general.png %})
 
 - **Save** validates the values and applies them right away. Invalid values show an error and nothing is written.
 - Only the fields you change are written. A value the app couldn't use is removed from the file.
@@ -82,10 +84,12 @@ User settings in `user_settings.json` are merged with the defaults from `setting
 
 When determining which command to use for a conversion, the system follows this priority (highest to lowest):
 
-1. Special rules (for cross-format conversions)
-2. User settings overrides
-3. `by_target` specific entries
-4. `default` fallback
+1. Your [special rules]({% link configuration/special-rules.md %})
+2. The special rules that come with the app
+3. The `by_target` entry for the target format, yours if you changed it
+4. The `default` command of the format group
+
+If a change to a [format template]({% link configuration/format-templates.md %}) has no effect, a special rule that comes with the app probably handles that conversion. Add your own special rule for it instead.
 
 ## Available Placeholders
 

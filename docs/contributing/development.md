@@ -40,3 +40,11 @@ nav_order: 1
 5. Test with various file types
 
 6. Submit a pull request
+
+## Building a .deb Package
+
+```bash
+make deb
+```
+
+The package is created in `dist/`.

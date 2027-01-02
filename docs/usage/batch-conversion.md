@@ -18,7 +18,7 @@ nav_order: 2
 
 ## Overview
 
-Efficiently process multiple files at once with advanced batch processing capabilities.
+Convert many files to the same format in one go.
 
 ## Workflow
 
@@ -34,8 +34,11 @@ Efficiently process multiple files at once with advanced batch processing capabi
 4. **Monitor progress** through the batch conversion dialog
    - Shows current file being processed
    - Overall progress (e.g., "3 of 10 files")
-   - Real-time progress updates with sequential processing
 5. **Review results**: Summary shows successful conversions and any errors
+
+![Batch progress dialog]({% link assets/images/batch-progress.png %})
+
+Files are converted one at a time. If one fails, the others are still converted, and the errors are listed at the end. You can cancel at any time; files that are already converted are kept.
 
 ## Example
 
@@ -48,23 +51,6 @@ simplyconvertfile *.heic
 Choose "JPEG" format → Files are automatically organized in a "converted_files" directory (configurable).
 
 To convert a batch from a script, see [Command Line]({% link usage/command-line.md %}).
-
-## Advanced Batch Features
-
-**Sequential Processing**
-: Files are processed one at a time with real-time progress updates.
-
-**Cancellation Support**
-: Cancel at any time with proper cleanup and progress updates.
-
-**Error Collection**
-: Detailed error reporting for each failed conversion. The batch continues even if individual files fail.
-
-**Mixed Format Support**
-: Cross-format conversions within batch operations with intelligent target format filtering.
-
-**Progress Tracking**
-: Real-time updates with timeout callbacks and UI responsiveness.
 
 ## Output Directory Settings
 

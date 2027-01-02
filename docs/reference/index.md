@@ -7,4 +7,4 @@ has_children: true
 
 # Reference
 
-Troubleshooting, FAQ, performance tips, and debug mode.
+Troubleshooting and frequently asked questions.

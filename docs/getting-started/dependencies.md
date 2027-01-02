@@ -21,6 +21,7 @@ nav_order: 2
 - **[Python 3](https://www.python.org/)** — Core runtime (3.11 or higher)
 - **[GTK 3](https://www.gtk.org/)** — User interface library
 - **[GObject Introspection](https://gi.readthedocs.io/)** — Python bindings for GTK (`python3-gi` package)
+- **`notify-send`** — Desktop notifications (`libnotify-bin` package)
 
 ## Format-Specific Tools
 
@@ -127,13 +128,13 @@ sudo apt install imagemagick ffmpeg libreoffice pandoc texlive-latex-recommended
 sudo apt install imagemagick ffmpeg
 
 # For Python/GTK dependencies (if not present)
-sudo apt install python3 python3-gi gir1.2-gtk-3.0 gir1.2-notify-0.7
+sudo apt install python3 python3-gi gir1.2-gtk-3.0 libnotify-bin
 ```
 
 ### Fedora / RHEL
 
 ```bash
-sudo dnf install ImageMagick ffmpeg libreoffice pandoc calibre poppler-tools weasyprint librsvg2-tools libheif-tools dpkg p7zip rpm cpio lzop xz
+sudo dnf install ImageMagick ffmpeg libreoffice pandoc calibre poppler-utils weasyprint librsvg2-tools libheif-tools dpkg p7zip rpm cpio lzop xz
 ```
 
 ### Arch Linux

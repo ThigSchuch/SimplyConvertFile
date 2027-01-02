@@ -36,7 +36,7 @@ SimplyConvertFile supports file formats across 9 categories. Conversions can occ
 - Video extraction (MP4/AVI/MKV → MP3/WAV/FLAC)
 - Quality optimization (various bitrate settings for MP3, AAC)
 
-## Video (11 formats)
+## Video
 
 `AVI` `M4V` `MKV` `MOV` `MP4` `MPEG` `MPG` `MTS` `TS` `WEBM` `WMV`
 
@@ -52,7 +52,7 @@ SimplyConvertFile supports file formats across 9 categories. Conversions can occ
 
 **Common conversions:**
 - Office formats → PDF (DOC/DOCX/ODT → PDF)
-- PDF → JPEG (first page extraction)
+- PDF → JPEG ([one image per page]({% link usage/single-conversion.md %}#files-with-several-pages))
 - Images → PDF (single or multi-page)
 - RTF ↔ DOCX (document format interchange)
 
@@ -85,4 +85,4 @@ SimplyConvertFile supports file formats across 9 categories. Conversions can occ
 - Various → TAR/TGZ/TAR.XZ (Linux-friendly archives)
 
 {: .note }
-> Some formats are **output-restricted** (can be converted from but not to): DMG, DEB, RPM, RAW, CR2. See [Special Rules]({% link configuration/special-rules.md %}#output-restricted-formats) for details.
+> Some formats are **output-restricted** (can be converted from but not to): DMG, DEB, RPM, RAW, CR2. See [Format Options]({% link configuration/format-options.md %}#output-restricted-formats) for details.

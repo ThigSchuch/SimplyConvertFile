@@ -2,7 +2,7 @@
 layout: default
 title: Command Security
 parent: Configuration
-nav_order: 5
+nav_order: 6
 ---
 
 # Command Security
@@ -20,13 +20,13 @@ Protection against dangerous commands in conversion templates.
 
 ## Overview
 
-Since conversion commands are defined in JSON templates and executed via shell, a malicious or accidental template could run destructive operations on your system. The command security system inspects every command **before execution** and blocks anything deemed dangerous.
+Since conversion commands are defined in JSON templates and run on your system, a malicious or accidental template could be destructive. The command security system inspects every command **before execution** and blocks anything deemed dangerous.
 
 This protection applies to all commands — from default `settings.json`, user overrides in `user_settings.json`, and special rules.
 
 ## How It Works
 
-Every command passes through a single execution chokepoint (`CommandExecutor`). Before any command runs, the sanitizer:
+Commands run directly, without a shell, unless they use shell operators such as `|` or `&&`. Before any command runs, the app:
 
 1. Splits each step on shell operators (`&&`, `||`, `|`, `;`). Operators inside quotes, such as a file name containing `&&`, are plain text
 2. Extracts the executable name from each sub-command
@@ -55,8 +55,6 @@ Common tools used in legitimate conversion templates are **not** blocked:
 - `python3`, `perl`, `ruby` — scripting interpreters used in templates
 - `mv`, `cp`, `cat`, `cd` — file operations used in multi-step conversions
 - `bash`, `sh`, `test` — shell utilities
-
-These pass through with zero overhead.
 
 ## Configuration
 

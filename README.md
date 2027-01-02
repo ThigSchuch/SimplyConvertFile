@@ -49,7 +49,7 @@ sudo apt install ./simplyconvertfile_*.deb
 
 Every release also ships an `.rpm` package and an AppImage on the [Releases page](https://github.com/ThigSchuch/SimplyConvertFile/releases). See the [installation guide](https://thigschuch.github.io/SimplyConvertFile/getting-started/installation) for the commands.
 
-### Via pip
+### From source
 
 ```bash
 git clone https://github.com/ThigSchuch/SimplyConvertFile.git
@@ -111,7 +111,7 @@ See the [full format list](https://thigschuch.github.io/SimplyConvertFile/format
 | Dependencies | [Required Tools](https://thigschuch.github.io/SimplyConvertFile/getting-started/dependencies) |
 | Usage Guide | [Single](https://thigschuch.github.io/SimplyConvertFile/usage/single-conversion) · [Batch](https://thigschuch.github.io/SimplyConvertFile/usage/batch-conversion) · [Shortcuts](https://thigschuch.github.io/SimplyConvertFile/usage/keyboard-shortcuts) · [Command Line](https://thigschuch.github.io/SimplyConvertFile/usage/command-line) |
 | Configuration | [Overview](https://thigschuch.github.io/SimplyConvertFile/configuration/overview) · [Templates](https://thigschuch.github.io/SimplyConvertFile/configuration/format-templates) · [Notifications](https://thigschuch.github.io/SimplyConvertFile/configuration/notifications) |
-| Reference | [Troubleshooting](https://thigschuch.github.io/SimplyConvertFile/reference/troubleshooting) · [FAQ](https://thigschuch.github.io/SimplyConvertFile/reference/faq) · [Performance](https://thigschuch.github.io/SimplyConvertFile/reference/performance) |
+| Reference | [Troubleshooting](https://thigschuch.github.io/SimplyConvertFile/reference/troubleshooting) · [FAQ](https://thigschuch.github.io/SimplyConvertFile/reference/faq) |
 | Contributing | [Development](https://thigschuch.github.io/SimplyConvertFile/contributing/development) · [Translations](https://thigschuch.github.io/SimplyConvertFile/contributing/translations) |
 | Architecture | [Project Structure](https://thigschuch.github.io/SimplyConvertFile/architecture) |
 

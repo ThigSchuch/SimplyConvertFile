@@ -1,7 +1,8 @@
 ---
 layout: default
 title: Architecture
-nav_order: 7
+parent: Contributing
+nav_order: 3
 ---
 
 # Architecture
@@ -37,6 +38,7 @@ src/simplyconvertfile/
 ├── cli.py               # Conversion without windows (--to)
 ├── config/              # Configuration and format definitions
 │   ├── formats.py       # Format groups and conversion rules
+│   ├── schema.py        # Settings validation
 │   ├── settings.json    # Default system settings (read-only)
 │   ├── settings.py      # Settings file parser and manager
 │   ├── types.py         # Type definitions and enums

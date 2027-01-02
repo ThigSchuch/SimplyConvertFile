@@ -26,6 +26,8 @@ simplyconvertfile
 
 Opens a window where you collect the files to convert:
 
+![Start window with a list of files]({% link assets/images/start-window.png %})
+
 - **Drag and drop** files onto the window, from as many folders as you like
 - **Add files** opens the file picker
 - The button on each row removes that file
@@ -67,8 +69,12 @@ To convert without any window, see [Command Line]({% link usage/command-line.md 
 2. **Choose** your desired output format from the dropdown list
    - Formats are displayed in alphabetical order
    - The dropdown comes pre-selected with default formats for each file group (configurable)
-3. **Click** "Convert" and wait for the progress dialog
+3. **Click** "Start" and wait for the progress dialog
 4. The converted file will appear in the **same directory** with the new extension
+
+![Format selection dialog]({% link assets/images/format-dialog.png %})
+
+Existing files are never overwritten. If `photo.jpeg` is already there, the new file is called `photo (1).jpeg`.
 
 ### Example
 
@@ -78,7 +84,11 @@ Converting `photo.heic` to JPEG:
 simplyconvertfile photo.heic
 ```
 
-Select "JPEG" → Convert → Result: `photo.jpeg` created in the same folder.
+Select "JPEG" → Start → Result: `photo.jpeg` created in the same folder.
+
+### Files With Several Pages
+
+Converting a file with several pages or frames to an image format, such as a PDF to JPEG, creates one image per page. They go into a folder named after the file: `report.pdf` becomes `report/report-0.jpeg`, `report/report-1.jpeg` and so on.
 
 ## Cross-Format Conversions
 
@@ -93,9 +103,15 @@ SimplyConvertFile supports conversions between different format groups:
 
 If a conversion fails:
 
-1. Check the error dialog for specific missing dependencies
-2. Install the required tool (see [Dependencies]({% link getting-started/dependencies.md %}))
-3. Retry the conversion
+**A tool is missing:** the window lists the steps to install it, with the command for your system.
+
+![Window that explains how to install LibreOffice]({% link assets/images/missing-tool.png %})
+
+**The conversion failed:** the window shows what the tool reported. **Technical details** has the full output and the command.
+
+![Window that explains a failed conversion]({% link assets/images/conversion-error.png %})
+
+See [Troubleshooting]({% link reference/troubleshooting.md %}) for common problems.
 
 ## Cancel Anytime
 

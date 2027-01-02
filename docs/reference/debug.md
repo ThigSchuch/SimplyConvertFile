@@ -1,23 +1,7 @@
 ---
-layout: default
+layout: redirect
 title: Debug Mode
-parent: Reference
-nav_order: 4
+nav_exclude: true
+search_exclude: true
+redirect_to: /reference/troubleshooting.html#debug-mode
 ---
-
-# Debug Mode
-
-Enable verbose logging by creating the DEBUG trigger file:
-
-```bash
-mkdir -p ~/.config/simplyconvertfile
-touch ~/.config/simplyconvertfile/DEBUG
-```
-
-Logs are printed to stdout with color-coded levels.
-
-To disable debug mode, simply remove the file:
-
-```bash
-rm ~/.config/simplyconvertfile/DEBUG
-```

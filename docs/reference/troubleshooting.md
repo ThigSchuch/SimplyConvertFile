@@ -52,16 +52,7 @@ See [Dependencies]({% link getting-started/dependencies.md %}) for the full list
 
 **Problem:** LibreOffice returns success even when conversion fails, causing misleading errors.
 
-**Solution:** This is automatically handled by the [file validation system]({% link usage/advanced.md %}#automatic-file-validation). If you see errors like "File validation failed: /tmp/file.odt", check the previous command's output shown in the error dialog for the actual LibreOffice error.
-
-## Batch conversion stops after one file
-
-**Problem:** An error occurred and wasn't handled properly.
-
-**Solutions:**
-1. Check the error dialog for specific information
-2. Try converting files individually to identify the problematic one
-3. Ensure all selected files are valid and not corrupted
+**Solution:** The app checks the files between the steps of a conversion, so the error window shows the real LibreOffice error. If you see "File validation failed", an earlier step didn't create its file. Look for the cause under **Technical details**.
 
 ## Low quality output
 
@@ -79,18 +70,32 @@ See [Dependencies]({% link getting-started/dependencies.md %}) for the full list
 
 **Solutions:**
 1. For video: Use faster presets (`-preset fast` or `-preset ultrafast`)
-2. Enable hardware acceleration in FFmpeg (if supported)
-3. Process fewer files at once
+2. For video: Use your graphics card. [Format Templates]({% link configuration/format-templates.md %}#example-customizations) has an example for NVIDIA
+3. For WEBP images: Lower `webp:method`, which trades file size for speed
 4. Close other resource-intensive applications
 
-See also [Performance Tips]({% link reference/performance.md %}).
+## Debug Mode
+
+To see what the app does, create a file called `DEBUG` and run the app from a terminal:
+
+```bash
+mkdir -p ~/.config/simplyconvertfile
+touch ~/.config/simplyconvertfile/DEBUG
+simplyconvertfile
+```
+
+The log is printed to the terminal, in colors. Delete the file to turn it off:
+
+```bash
+rm ~/.config/simplyconvertfile/DEBUG
+```
 
 ## Getting Help
 
 If you encounter issues not covered here:
 
 1. **Check the error message** — it often contains specific information about what went wrong
-2. **Enable debug mode** — create `~/.config/simplyconvertfile/DEBUG` for detailed logs (see [Debug Mode]({% link reference/debug.md %}))
+2. **Enable debug mode** — see [Debug Mode](#debug-mode)
 3. **Verify dependencies** — run the conversion command manually in terminal to test
 4. **Report bugs** — [open an issue on GitHub](https://github.com/ThigSchuch/SimplyConvertFile/issues) with:
    - Operating system and version

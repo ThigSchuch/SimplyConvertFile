@@ -82,7 +82,9 @@ chmod +x appimageupdatetool-x86_64.AppImage
 
 Use the name of the file you have. The new version is saved as a separate file in the current folder, and the old one is kept.
 
-## Via pip
+## From Source
+
+Clone the repository and install it with pip:
 
 ```bash
 git clone https://github.com/ThigSchuch/SimplyConvertFile.git
@@ -99,17 +101,30 @@ gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor/
 update-desktop-database ~/.local/share/applications/
 ```
 
-## System-wide Install
+### System-wide
+
+Or install it for every user, from the same folder:
 
 ```bash
 sudo make install
 ```
 
-## Build .deb Package
+## Development Builds
 
-```bash
-make deb
-```
+Every change to the `development` branch that passes the tests is published as a pre-release, such as `v2.2.0-dev1`, on the [Releases page](https://github.com/ThigSchuch/SimplyConvertFile/releases). Use one to try a feature or a fix before it is released, and install it like any other package above.
+
+{: .warning }
+> Development builds may be unstable. Use the latest release for everyday work.
+
+A `.deb` development build is replaced by the final version when that is released, if you use the APT repository. With [AppImageUpdate](#updating-the-appimage), a development AppImage updates to the newest build, whether that is a development build or a release.
+
+## Verification
+
+After installation, run `simplyconvertfile` from the terminal or find it in your application menu.
+
+## Nemo File Manager Integration
+
+To convert files from Nemo's context menu, see [Nemo Integration]({% link getting-started/nemo.md %}).
 
 ## Uninstall
 
@@ -124,42 +139,3 @@ pip uninstall simplyconvertfile
 # Also delete config files
 rm -rf ~/.config/simplyconvertfile
 ```
-
-
-## Nemo File Manager Integration
-
-If you use the Cinnamon desktop, you can integrate SimplyConvertFile into Nemo's context menu.
-
-
-**Cinnamon Spices (recommended)**
-
-1. Search in the Menu for "Actions" and open it.
-2. Go to the "Download" tab and search for "Simply".
-3. Click to install "SimplyConvertFile" to your actions.
-4. Back to the "Installed" tab, find "SimplyConvertFile" and click "Enable".
-
-You can get more information on [Cinnamon Spices here](https://cinnamon-spices.linuxmint.com/actions/view/69).
-
-
-**If installed from source / pip** (the `packaging/` directory is available):
-
-```bash
-cp packaging/simplyconvertfile.nemo_action ~/.local/share/nemo/actions/
-```
-
-**If installed via APT or .deb**:
-
-```bash
-mkdir -p ~/.local/share/nemo/actions
-curl -fsSL https://raw.githubusercontent.com/ThigSchuch/SimplyConvertFile/main/packaging/simplyconvertfile.nemo_action -o ~/.local/share/nemo/actions/simplyconvertfile.nemo_action
-```
-
-**To Uninstall the Nemo Action**:
-
-```bash
-rm -rf ~/.local/share/nemo/actions/simplyconvertfile*
-```
-
-## Verification
-
-After installation, run `simplyconvertfile` from the terminal or find it in your application menu.

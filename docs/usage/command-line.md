@@ -2,7 +2,7 @@
 layout: default
 title: Command Line
 parent: Usage
-nav_order: 4
+nav_order: 3
 ---
 
 # Command Line
