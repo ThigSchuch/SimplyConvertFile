@@ -8,7 +8,7 @@ permalink: /
 # SimplyConvertFile
 {: .fs-9 }
 
-A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphical interface.
+A GTK 3 front end that converts files on Linux with the command-line tools installed on your system.
 {: .fs-6 .fw-300 }
 
 [Get Started]({% link getting-started/installation.md %}){: .btn .btn-primary .fs-5 .mb-4 .mb-md-0 .mr-2 }
@@ -18,7 +18,7 @@ A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphic
 
 ## Overview
 
-SimplyConvertFile supports **70+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
+SimplyConvertFile supports images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives. It has no conversion engine of its own: for each file it runs a command template (editable in your settings) with a tool installed on your system, such as FFmpeg, ImageMagick, LibreOffice or Pandoc. Install only the [tools]({% link getting-started/dependencies.md %}) for the conversions you need.
 
 Originally developed as a [Nemo file manager action](https://github.com/linuxmint/cinnamon-spices-actions) (`convert-file@thigschuch`), now available as a **standalone Linux application**.
 

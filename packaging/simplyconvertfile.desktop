@@ -2,7 +2,7 @@
 Type=Application
 Name=Simply Convert File
 GenericName=File Converter
-Comment=Convert files between 80+ formats - images, videos, audio, documents, and archives
+Comment=Convert files with the command-line tools installed on your system
 Exec=simplyconvertfile %F
 Icon=simplyconvertfile
 Terminal=false

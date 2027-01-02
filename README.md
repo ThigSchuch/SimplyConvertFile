@@ -1,6 +1,6 @@
 # SimplyConvertFile
 
-A powerful and comprehensive file conversion tool for Linux with a GTK 3 graphical interface. Supports **70+ formats** across images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
+A GTK 3 front end that converts files on Linux with the command-line tools installed on your system, such as FFmpeg, ImageMagick, LibreOffice and Pandoc. It picks the right tool for each file, runs it, and shows progress and errors. Supports images, videos, audio, documents, spreadsheets, presentations, markup, data formats, and archives.
 
 Originally developed as a [Nemo file manager action](https://github.com/linuxmint/cinnamon-spices-actions) (`convert-file@thigschuch`), now available as a **standalone Linux application**.
 

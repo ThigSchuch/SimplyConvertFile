@@ -1,9 +1,10 @@
 """
-SimplyConvertFile - Universal File Format Converter for Linux.
+SimplyConvertFile - GTK Front End for Converting Files on Linux.
 
-A standalone application for converting files between 80+ formats including
-images, videos, audio, documents, spreadsheets, presentations, markup,
-data formats, and archives.
+A standalone application that converts images, videos, audio, documents,
+spreadsheets, presentations, markup, data formats, and archives, using the
+command-line tools installed on the system (FFmpeg, ImageMagick, LibreOffice,
+Pandoc and others).
 
 Originally developed as a Nemo file manager action (convert-file@thigschuch),
 now available as a standalone Linux application with GTK 3 UI.

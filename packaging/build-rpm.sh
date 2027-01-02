@@ -26,12 +26,13 @@ else
 fi
 ARCH="noarch"  # Pure Python = architecture-independent
 MAINTAINER="thigschuch"
-DESCRIPTION="Universal file format converter for Linux"
-LONG_DESCRIPTION="SimplyConvertFile supports 80+ formats including images, videos,
-audio, documents, spreadsheets, presentations, markup, data formats, and
-archives. It provides a GTK 3 graphical interface with single and batch
-conversion, progress tracking, desktop notifications, and intelligent
-format detection."
+DESCRIPTION="GTK front end for converting files with command-line tools"
+LONG_DESCRIPTION="SimplyConvertFile is a GTK 3 front end that converts files with the
+command-line tools installed on your system, such as FFmpeg, ImageMagick,
+LibreOffice and Pandoc. It supports images, videos, audio, documents,
+spreadsheets, presentations, markup, data formats, and archives. It offers
+single and batch conversion, progress tracking, desktop notifications, and
+intelligent format detection."
 HOMEPAGE="https://github.com/ThigSchuch/SimplyConvertFile"
 PYTHON_VERSION="3"
 

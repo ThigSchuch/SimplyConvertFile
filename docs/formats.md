@@ -7,7 +7,7 @@ nav_order: 5
 # Supported Formats
 {: .no_toc }
 
-SimplyConvertFile supports over 70 different file formats across 9 categories. Conversions can occur within the same category or between different categories using [special conversion rules]({% link configuration/special-rules.md %}).
+SimplyConvertFile supports file formats across 9 categories. Conversions can occur within the same category or between different categories using [special conversion rules]({% link configuration/special-rules.md %}).
 
 ## Table of Contents
 {: .no_toc .text-delta }
@@ -17,7 +17,7 @@ SimplyConvertFile supports over 70 different file formats across 9 categories. C
 
 ---
 
-## Images (15 formats)
+## Images
 
 `AVIF` `BMP` `CR2` `GIF` `HEIC` `HEIF` `ICO` `JPEG` `JPG` `PNG` `RAW` `SVG` `TIF` `TIFF` `WEBP`
 
@@ -27,7 +27,7 @@ SimplyConvertFile supports over 70 different file formats across 9 categories. C
 - Any format → ICO (for icons)
 - GIF → MP4/WEBM (animated GIFs to video)
 
-## Audio (13 formats)
+## Audio
 
 `AAC` `AC3` `AIFF` `ALAC` `CAF` `FLAC` `M4A` `MKA` `MP3` `OGG` `OPUS` `WAV` `WMA`
 
@@ -75,7 +75,7 @@ SimplyConvertFile supports over 70 different file formats across 9 categories. C
 
 `JSON` `TXT` `YAML` `YML`
 
-## Archives (14 formats)
+## Archives
 
 `7Z` `DEB` `DMG` `ISO` `RAR` `RPM` `TAR` `TAR.BZ2` `TAR.GZ` `TAR.LZMA` `TAR.LZO` `TAR.XZ` `TGZ` `ZIP`
 

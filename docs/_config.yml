@@ -1,8 +1,8 @@
 title: SimplyConvertFile
 description: >-
-  Universal file format converter for Linux — supports 80+ formats including
-  images, videos, audio, documents, spreadsheets, presentations, markup,
-  data formats, and archives.
+  GTK front end that converts files with the command-line tools installed on
+  your system. Supports images, videos, audio, documents, spreadsheets,
+  presentations, markup, data formats, and archives.
 
 url: https://thigschuch.github.io
 baseurl: /SimplyConvertFile

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-SimplyConvertFile - Universal File Format Converter for Linux.
+SimplyConvertFile - GTK Front End for Converting Files on Linux.
 
 This module serves as the main entry point for the SimplyConvertFile application,
 providing a unified interface for both single file and batch file conversions.
