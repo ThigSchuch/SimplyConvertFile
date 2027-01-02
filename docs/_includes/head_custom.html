@@ -1,0 +1,11 @@
+<script>
+  /* Open links to other sites in a new tab. The theme joins all lines, so no // comments. */
+  document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('a[href^="http"]').forEach((link) => {
+      if (link.host !== window.location.host) {
+        link.target = "_blank";
+        link.relList.add("noopener");
+      }
+    });
+  });
+</script>
