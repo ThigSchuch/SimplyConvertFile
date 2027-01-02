@@ -79,6 +79,17 @@ chmod +x simplyconvertfile_*_x86_64.AppImage
 
 The AppImage contains the application only. It uses the Python 3, GTK 3 and PyGObject installed on your system, plus the conversion tools listed in [Dependencies]({% link getting-started/dependencies.md %}).
 
+### Updating the AppImage
+
+AppImages from version 2.2.0 onwards can be updated with [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate/releases), which downloads only the parts that changed:
+
+```bash
+chmod +x appimageupdatetool-x86_64.AppImage
+./appimageupdatetool-x86_64.AppImage simplyconvertfile_2.2.0_x86_64.AppImage
+```
+
+Use the name of the file you have. The new version is saved as a separate file in the current folder, and the old one is kept.
+
 ## Via pip
 
 ```bash

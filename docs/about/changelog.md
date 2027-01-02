@@ -18,6 +18,7 @@ nav_order: 1
 - **New** — `--to` converts from the command line with no windows
 - **New** — Every window works with the keyboard alone: the focused control is outlined, Ctrl+W and Ctrl+Q close windows, and typing jumps to a format
 - **New** — The missing tool window lists the steps to install it, and the conversion error window shows what went wrong, with the full output and command under **Technical details**
+- **New** — The AppImage can be updated with AppImageUpdate, downloading only what changed
 - **Changed** — Enter presses the focused button, and the progress dialog opens with nothing focused
 - **Faster** — GTK is only loaded when a window is needed, and long batches have less overhead per file
 - **Translations** — The new window, form, error and command line messages are translated

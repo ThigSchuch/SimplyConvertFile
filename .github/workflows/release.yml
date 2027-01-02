@@ -84,7 +84,11 @@ jobs:
           wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O ~/tools/linuxdeploy-x86_64.AppImage
           chmod +x ~/tools/linuxdeploy-x86_64.AppImage
 
+      # The .zsync file stores the AppImage's name, so renaming it later breaks updates.
       - name: Build AppImage
+        env:
+          LDAI_OUTPUT: simplyconvertfile_${{ steps.version.outputs.VERSION }}_x86_64.AppImage
+          LDAI_UPDATE_INFORMATION: gh-releases-zsync|ThigSchuch|SimplyConvertFile|latest|simplyconvertfile_*_x86_64.AppImage.zsync
         run: |
           rm -rf AppDir
           mkdir -p AppDir/usr/bin AppDir/usr/lib/python3/dist-packages AppDir/usr/share/applications AppDir/usr/share/icons/hicolor/48x48/apps
@@ -107,13 +111,13 @@ jobs:
             --icon-file AppDir/usr/share/icons/hicolor/48x48/apps/simplyconvertfile.png \
             --output appimage
           mkdir -p dist
-          mv Simply_Convert_File-x86_64.AppImage dist/simplyconvertfile_${{ steps.version.outputs.VERSION }}_x86_64.AppImage
+          mv "$LDAI_OUTPUT" "$LDAI_OUTPUT.zsync" dist/
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v7
         with:
           name: appimage-package-${{ steps.sha.outputs.short_sha }}
-          path: dist/*.AppImage
+          path: dist/*.AppImage*
 
   build-rpm:
     name: Build RPM Package
@@ -273,6 +277,7 @@ jobs:
           files: |
             artifacts/deb/*.deb
             artifacts/appimage/*.AppImage
+            artifacts/appimage/*.zsync
             artifacts/rpm/*.rpm
           generate_release_notes: true
         env:
