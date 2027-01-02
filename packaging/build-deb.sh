@@ -25,7 +25,7 @@ else
     fi
 fi
 
-# Dev builds are named 2.1.0.dev0+gabc1234 (PEP 440), which dpkg sorts after the
+# Dev builds are named 2.1.0.dev1 (PEP 440), which dpkg sorts after the
 # release 2.1.0. A tilde sorts before it, so dev builds still upgrade to the release.
 DEB_VERSION="${APP_VERSION/.dev/\~dev}"
 

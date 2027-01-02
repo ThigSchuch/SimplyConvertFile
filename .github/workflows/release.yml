@@ -18,6 +18,7 @@ on:
   push:
     tags:
       - "v*"
+      - "!v*-dev*"
 
 permissions:
   contents: write

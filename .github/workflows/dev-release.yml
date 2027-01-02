@@ -1,8 +1,9 @@
 # =============================================================================
-# SimplyConvertFile — Build dev packages and publish a rolling pre-release
+# SimplyConvertFile — Build dev packages and publish a numbered pre-release
 # =============================================================================
 # Triggered on every push to the development branch.
-# Produces a rolling pre-release tagged `dev-latest` that is replaced each run.
+# Each run publishes its own pre-release, tagged v2.2.0-dev1, v2.2.0-dev2 and so
+# on, and keeps the previous ones. The number restarts with each new version.
 # =============================================================================
 
 name: Dev Release
@@ -21,8 +22,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  prepare:
+    name: Choose Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.VERSION }}
+      tag: ${{ steps.version.outputs.TAG }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Choose the next dev version
+        id: version
+        run: |
+          BASE_VERSION=$(grep -Po '(?<=^version = ")[^"]+' pyproject.toml)
+          LAST_NUMBER=$(git tag --list "v${BASE_VERSION}-dev*" | sed 's/.*-dev//' | sort -n | tail -n 1)
+          DEV_NUMBER=$(( ${LAST_NUMBER:-0} + 1 ))
+          echo "VERSION=${BASE_VERSION}.dev${DEV_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "TAG=v${BASE_VERSION}-dev${DEV_NUMBER}" >> "$GITHUB_OUTPUT"
+
   build-deb:
     name: Build .deb Package
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -32,21 +55,15 @@ jobs:
         id: sha
         run: echo "short_sha=$(git rev-parse --short=7 HEAD)" >> $GITHUB_OUTPUT
 
-      - name: Extract version
-        id: version
-        run: |
-          VERSION=$(grep -Po '(?<=^version = ")[^"]+' pyproject.toml).dev0+g$(git rev-parse --short=7 HEAD)
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-
       - name: Update version in pyproject.toml
         run: |
-          sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.VERSION }}\"/" pyproject.toml
+          sed -i "s/^version = \".*\"/version = \"${{ needs.prepare.outputs.version }}\"/" pyproject.toml
 
       - name: Install build dependencies
         run: sudo apt-get update && sudo apt-get install -y gettext
 
       - name: Build .deb package
-        run: bash packaging/build-deb.sh "${{ steps.version.outputs.VERSION }}"
+        run: bash packaging/build-deb.sh "${{ needs.prepare.outputs.version }}"
 
       - name: Upload .deb artifact
         uses: actions/upload-artifact@v7
@@ -56,6 +73,7 @@ jobs:
 
   build-appimage:
     name: Build AppImage
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -65,15 +83,9 @@ jobs:
         id: sha
         run: echo "short_sha=$(git rev-parse --short=7 HEAD)" >> $GITHUB_OUTPUT
 
-      - name: Extract version
-        id: version
-        run: |
-          VERSION=$(grep -Po '(?<=^version = ")[^"]+' pyproject.toml).dev0+g$(git rev-parse --short=7 HEAD)
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-
       - name: Update version in pyproject.toml
         run: |
-          sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.VERSION }}\"/" pyproject.toml
+          sed -i "s/^version = \".*\"/version = \"${{ needs.prepare.outputs.version }}\"/" pyproject.toml
 
       - name: Install dependencies
         run: |
@@ -105,7 +117,7 @@ jobs:
             --icon-file AppDir/usr/share/icons/hicolor/48x48/apps/simplyconvertfile.png \
             --output appimage
           mkdir -p dist
-          mv Simply_Convert_File-x86_64.AppImage dist/simplyconvertfile_${{ steps.version.outputs.VERSION }}_x86_64.AppImage
+          mv Simply_Convert_File-x86_64.AppImage dist/simplyconvertfile_${{ needs.prepare.outputs.version }}_x86_64.AppImage
 
       - name: Upload AppImage artifact
         uses: actions/upload-artifact@v7
@@ -115,6 +127,7 @@ jobs:
 
   build-rpm:
     name: Build RPM Package
+    needs: prepare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -124,15 +137,9 @@ jobs:
         id: sha
         run: echo "short_sha=$(git rev-parse --short=7 HEAD)" >> $GITHUB_OUTPUT
 
-      - name: Extract version
-        id: version
-        run: |
-          VERSION=$(grep -Po '(?<=^version = ")[^"]+' pyproject.toml).dev0+g$(git rev-parse --short=7 HEAD)
-          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-
       - name: Update version in pyproject.toml
         run: |
-          sed -i "s/^version = \".*\"/version = \"${{ steps.version.outputs.VERSION }}\"/" pyproject.toml
+          sed -i "s/^version = \".*\"/version = \"${{ needs.prepare.outputs.version }}\"/" pyproject.toml
 
       - name: Install build dependencies
         run: |
@@ -140,7 +147,7 @@ jobs:
           sudo gem install fpm
 
       - name: Build RPM package
-        run: bash packaging/build-rpm.sh "${{ steps.version.outputs.VERSION }}"
+        run: bash packaging/build-rpm.sh "${{ needs.prepare.outputs.version }}"
 
       - name: Upload RPM artifact
         uses: actions/upload-artifact@v7
@@ -150,11 +157,13 @@ jobs:
 
   create-dev-release:
     name: Publish Dev Pre-Release
-    needs: [build-deb, build-appimage, build-rpm]
+    needs: [prepare, build-deb, build-appimage, build-rpm]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Get short SHA
         id: sha
@@ -178,28 +187,30 @@ jobs:
           name: rpm-package-${{ steps.sha.outputs.short_sha }}
           path: artifacts/rpm/
 
-      # The release and its tag are recreated on every run, so the assets and
-      # the tag always match this commit instead of piling up. The tag is
-      # deleted on its own because it can outlive its release, and a release
-      # created on an existing tag keeps the tag where it was.
-      - name: Publish rolling dev pre-release
+      # The notes list the commits since the previous version or dev build. The
+      # search starts at the parent, so a repeated run skips its own commit's tag.
+      - name: Publish dev pre-release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          if gh release view dev-latest >/dev/null 2>&1; then
-            gh release delete dev-latest --yes
-          fi
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 --match 'v*' HEAD^)
 
-          if gh api "repos/${GH_REPO}/git/ref/tags/dev-latest" >/dev/null 2>&1; then
-            gh api --method DELETE "repos/${GH_REPO}/git/refs/tags/dev-latest"
-          fi
+          {
+            echo "Development build for testing. It may be unstable."
+            echo
+            echo "## Changes since ${PREVIOUS_TAG}"
+            echo
+            git log --no-merges --format='- %s (%h)' "${PREVIOUS_TAG}..HEAD"
+            echo
+            echo "**All changes:** https://github.com/${GH_REPO}/compare/${PREVIOUS_TAG}...${TAG}"
+          } > release-notes.md
 
-          printf 'Automated development build from the `development` branch.\nCommit: %s\n' \
-            "$GITHUB_SHA" | gh release create dev-latest \
-              artifacts/deb/*.deb artifacts/appimage/*.AppImage artifacts/rpm/*.rpm \
-              --target "$GITHUB_SHA" \
-              --title "Development Build (latest)" \
-              --notes-file - \
-              --prerelease \
-              --latest=false
+          gh release create "$TAG" \
+            artifacts/deb/*.deb artifacts/appimage/*.AppImage artifacts/rpm/*.rpm \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --notes-file release-notes.md \
+            --prerelease \
+            --latest=false
