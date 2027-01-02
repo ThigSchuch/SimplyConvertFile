@@ -661,11 +661,11 @@ msgstr "危険な操作"
 
 #: src/simplyconvertfile/utils/text.py:348
 msgid ""
-"Universal file format converter for Linux. Supports images, videos, audio, "
-"documents, and archives."
+"GTK front end that converts files with the command-line tools installed on "
+"your system. Supports images, videos, audio, documents, and archives."
 msgstr ""
-"Linux向けの汎用ファイル形式コンバーター。画像、ビデオ、オーディオ、ドキュメン"
-"ト、アーカイブに対応。"
+"システムにインストールされているコマンドラインツールでファイルを変換するGTKフ"
+"ロントエンド。画像、ビデオ、オーディオ、ドキュメント、アーカイブに対応。"
 
 #: src/simplyconvertfile/utils/text.py:351
 msgid "File paths to convert (optional; opens a window if none)"

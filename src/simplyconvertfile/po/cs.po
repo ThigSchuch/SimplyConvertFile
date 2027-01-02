@@ -663,11 +663,12 @@ msgstr "nebezpečná operace"
 
 #: src/simplyconvertfile/utils/text.py:348
 msgid ""
-"Universal file format converter for Linux. Supports images, videos, audio, "
-"documents, and archives."
+"GTK front end that converts files with the command-line tools installed on "
+"your system. Supports images, videos, audio, documents, and archives."
 msgstr ""
-"Univerzální převodník formátů souborů pro Linux. Podporuje obrázky, videa, "
-"zvuk, dokumenty a archivy."
+"Grafické rozhraní GTK, které převádí soubory pomocí nástrojů příkazového "
+"řádku nainstalovaných ve vašem systému. Podporuje obrázky, videa, zvuk, "
+"dokumenty a archivy."
 
 #: src/simplyconvertfile/utils/text.py:351
 msgid "File paths to convert (optional; opens a window if none)"

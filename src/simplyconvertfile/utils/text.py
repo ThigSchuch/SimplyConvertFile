@@ -446,7 +446,9 @@ class Text:
         """Command-line interface messages."""
 
         APPLICATION_DESCRIPTION = _(
-            "Universal file format converter for Linux. Supports images, videos, audio, documents, and archives."
+            "GTK front end that converts files with the command-line tools "
+            "installed on your system. Supports images, videos, audio, "
+            "documents, and archives."
         )
         FILES_ARGUMENT_HELP = _(
             "File paths to convert (optional; opens a window if none)"

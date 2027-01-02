@@ -665,10 +665,11 @@ msgstr "veszélyes művelet"
 
 #: src/simplyconvertfile/utils/text.py:348
 msgid ""
-"Universal file format converter for Linux. Supports images, videos, audio, "
-"documents, and archives."
+"GTK front end that converts files with the command-line tools installed on "
+"your system. Supports images, videos, audio, documents, and archives."
 msgstr ""
-"Univerzális fájlformátum-konvertáló Linuxra. Támogatja a képeket, videókat, "
+"GTK alapú grafikus felület, amely a rendszeren telepített parancssori "
+"eszközökkel konvertálja a fájlokat. Támogatja a képeket, videókat, "
 "hangfájlokat, dokumentumokat és archívumokat."
 
 #: src/simplyconvertfile/utils/text.py:351
