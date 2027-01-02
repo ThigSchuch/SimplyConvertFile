@@ -24,6 +24,11 @@ else
         exit 1
     fi
 fi
+
+# Dev builds are named 2.1.0.dev1 (PEP 440), which rpm sorts after the
+# release 2.1.0. A tilde sorts before it, so dev builds still upgrade to the release.
+RPM_VERSION="${APP_VERSION/.dev/\~dev}"
+
 ARCH="noarch"  # Pure Python = architecture-independent
 MAINTAINER="thigschuch"
 DESCRIPTION="GTK front end for converting files with command-line tools"
@@ -103,11 +108,11 @@ cp "$PROJECT_DIR/README.md" "$PKG_DIR/usr/share/doc/$APP_NAME/"
 
 # --- Build the RPM using FPM ---
 echo "[5/5] Building RPM package..."
-RPM_FILE="$DIST_DIR/${APP_NAME}-${APP_VERSION}-1.${ARCH}.rpm"
+RPM_FILE="$DIST_DIR/${APP_NAME}-${RPM_VERSION}-1.${ARCH}.rpm"
 
 fpm -s dir -t rpm \
     -n "$APP_NAME" \
-    -v "$APP_VERSION" \
+    -v "$RPM_VERSION" \
     -a "$ARCH" \
     --iteration 1 \
     --description "$DESCRIPTION" \
