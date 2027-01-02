@@ -43,10 +43,6 @@ simplyconvertfile --pick
 
 The entry in your application menu also has **Choose files…** and **Settings** actions, usually under right-click. **Settings** opens only the settings editor, as does `simplyconvertfile --settings`.
 
-### Open With
-
-With the packaged desktop file installed, file managers offer **Simply Convert File** under **Open With** for supported file types. A file whose type your system does not recognise, such as CAF on some distributions, is not offered.
-
 ### File Arguments
 
 ```bash

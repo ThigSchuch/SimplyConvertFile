@@ -13,7 +13,6 @@ Originally developed as a [Nemo file manager action](https://github.com/linuxmin
 - **Drag and Drop Window** — Launch without arguments to drop or pick files, or with `--pick` to go straight to the file picker
 - **Settings Form** — Edit preferences, notifications and custom rules without touching JSON
 - **Command Line Mode** — Convert with `--to` in scripts and cron jobs, with no windows
-- **Open With** — Offered by file managers for supported file types
 - **Real-time Progress Tracking** — Visual progress bars with cancellation support
 - **Custom Conversion Rules** — Define your own templates with specific quality settings
 - **Desktop Notifications** — Configurable notification system with granular control
