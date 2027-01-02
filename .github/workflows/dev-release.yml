@@ -1,7 +1,8 @@
 # =============================================================================
 # SimplyConvertFile — Build dev packages and publish a numbered pre-release
 # =============================================================================
-# Triggered on every push to the development branch.
+# Triggered on every push to the development branch. The tests must pass before
+# anything is built.
 # Each run publishes its own pre-release, tagged v2.2.0-dev1, v2.2.0-dev2 and so
 # on, and keeps the previous ones. The number restarts with each new version.
 # =============================================================================
@@ -22,8 +23,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: Run tests
+    uses: ./.github/workflows/tests.yml
+
   prepare:
     name: Choose Version
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.VERSION }}

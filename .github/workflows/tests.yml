@@ -2,7 +2,7 @@
 # SimplyConvertFile — Run the test suite
 # =============================================================================
 # Triggered on pushes to main and development, on every pull request, by hand
-# and by the release workflow, which needs them to pass before it builds.
+# and by the release workflows, which need them to pass before they build.
 # Runs on the oldest supported Python (the `requires-python` floor) and the newest.
 # Tests marked `real_tools` run the shipped templates against the command-line
 # tools installed on the machine, so their result depends on the runner image and
