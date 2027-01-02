@@ -16,6 +16,7 @@ from unittest.mock import MagicMock
 import pytest
 
 import simplyconvertfile
+from simplyconvertfile import bootstrap
 from simplyconvertfile.cli import SUCCESS_EXIT_CODE, convert_headless
 from simplyconvertfile.context import AppContext
 from simplyconvertfile.core import ConverterFactory
@@ -407,6 +408,8 @@ def test_corrupted_settings_send_no_notification(
     settings_directory = isolated_home / ".config" / "simplyconvertfile"
     settings_directory.mkdir(parents=True)
     (settings_directory / "user_settings.json").write_text("{")
+    # A fresh checkout has no compiled translations, and msgfmt also uses Popen.
+    monkeypatch.setattr(bootstrap, "setup_translations", lambda: None)
     popen = MagicMock(name="Popen")
     monkeypatch.setattr(subprocess, "Popen", popen)
     monkeypatch.setattr(
